@@ -43,10 +43,14 @@ export const placeStyle = (p: Place) => ({ left: pct(p.at.x, MAP_W), top: pct(p.
  * 홈에서 문을 지나 지도로 막 도착했는지. 전환이 끝나는 순간 표시해 두면,
  * 지도 화면이 그 직후에 열릴 때 제목이 부드럽게 나오고 건물이 살짝 통통 튄다 (바로 들어온 경우엔 그냥 보인다)
  */
-let arrivedAt = 0;
+// 화면을 그리는 중에 Date.now()를 읽으면 배포 빌드(미리 그리기)가 멈춘다: 표시를 켰다가 1.5초 뒤 끈다
+let arrived = false;
 export function markVillageArrival() {
-  arrivedAt = Date.now();
+  arrived = true;
+  setTimeout(() => {
+    arrived = false;
+  }, 1500);
 }
 export function justArrivedInVillage() {
-  return Date.now() - arrivedAt < 1500;
+  return arrived;
 }
