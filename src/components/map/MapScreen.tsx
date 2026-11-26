@@ -10,7 +10,7 @@ import { ROUND } from '@/components/ui/RoundButton';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { useLockScroll } from '@/lib/useLockScroll';
-import { justArrivedInVillage, MAP_BOX_STYLE, PLACES, placeStyle, SKY } from './village';
+import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOX_STYLE, PLACES, placeStyle, SKY } from './village';
 
 /** 마음 마을: 마을 그림 위 장소를 누르면 각 기능으로 들어간다. 그림은 public/village에서 교체 가능 */
 export function MapScreen() {
@@ -117,7 +117,18 @@ export function MapScreen() {
             return (
               <li key={p.name}>
                 {p.href ? (
-                  <Link href={p.href} aria-label={p.name} className={className} style={style}>
+                  <Link
+                    href={p.href}
+                    aria-label={p.name}
+                    className={className}
+                    style={style}
+                    onClick={(e) => {
+                      // 오목이 집은 문을 열고 걸어 들어가는 전환으로 (하단 바가 띄운다)
+                      if (p.href !== '/') return;
+                      e.preventDefault();
+                      window.dispatchEvent(new Event(ENTER_HOME_EVENT));
+                    }}
+                  >
                     {content}
                   </Link>
                 ) : (

@@ -4,7 +4,7 @@
 export const MAP_W = 941;
 export const MAP_H = 1672;
 /** 화면이 그림보다 짧으면 위쪽 하늘을 이만큼까지 잘라 낸다 (그 이상 짧으면 그림 전체가 작아진다) */
-const SKY_CROP = 0.12;
+export const SKY_CROP = 0.12;
 /** 그림 맨 위 하늘색: 키 큰 휴대폰에서 그림 위로 남는 자리를 이 색으로 이어 칠한다 */
 export const SKY = '#d3d4ea';
 
@@ -54,3 +54,6 @@ export function markVillageArrival() {
 export function justArrivedInVillage() {
   return arrived;
 }
+
+/** 지도에서 오목이 집을 누르면 보내는 신호: 하단 바(TabBar)가 받아 '지도 → 집' 문 전환을 띄운다 (화면이 바뀌어도 전환이 이어지게) */
+export const ENTER_HOME_EVENT = 'village:enter-home';
