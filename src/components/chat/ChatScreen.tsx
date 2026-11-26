@@ -16,6 +16,15 @@ const MAX_LENGTH = 500;
 /** 대화가 이만큼 쌓일 때마다 오목이 메모 갱신 */
 const NOTE_EVERY = 20;
 
+/** 시간대에 맞는 첫인사 (아침·낮·저녁·밤) */
+function timeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 11) return '좋은 아침! 오늘 하루, 어떤 마음으로 시작하고 있어?';
+  if (hour >= 11 && hour < 17) return '오늘 하루, 지금까지는 어때? 얘기해 줘.';
+  if (hour >= 17 && hour < 22) return '하루 마무리할 시간이네. 오늘은 어떤 하루였어?';
+  return '이 시간까지 안 잤구나. 무슨 생각 하고 있었어?';
+}
+
 /** 처음 들어올 때 한 번 보여 주는 안내 팝업을 봤는지 */
 const NOTICE_KEY = 'chat-notice-seen';
 const noopSubscribe = () => () => {};
@@ -160,10 +169,10 @@ export function ChatScreen() {
         {messages?.length === 0 && (
           <div className="flex items-center gap-2 pt-2">
             <Omok pose="hello" height={48} />
-            <p className="rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5">
+            <p className="rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5 whitespace-pre-wrap">
               {hasNote
-                ? '오늘 하루는 어땠어? 편하게 이야기해 줘.'
-                : '안녕, 나는 오목이야! 흰머리 오목눈이 새고, 네 마음 이야기를 듣는 친구야. 고민도 자랑도 다 괜찮아 — 오늘 하루는 어땠어?'}
+                ? timeGreeting()
+                : `안녕! 난 오목이야.\n네 얘기 듣는 걸 세상에서 제일 좋아해. 여기선 뭐든 편하게, 네 속도대로 이야기하자.\n${timeGreeting()}`}
             </p>
           </div>
         )}
