@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { XIcon } from '@phosphor-icons/react';
+import { UserIcon, XIcon } from '@phosphor-icons/react';
 import { getMood } from '@/data/moods';
 import { getTest, getTestResult } from '@/data/tests';
 import { FortuneNote } from '@/components/home/FortuneNote';
@@ -12,7 +12,8 @@ import { marbleFilter } from '@/components/jar/marbleStyle';
 import { MoodJar } from '@/components/jar/MoodJar';
 import { VillageGuide } from '@/components/layout/VillageGuide';
 import { JarBanner } from '@/components/me/JarBanner';
-import { MusicButton } from '@/components/ui/RoundButton';
+import { ProfileDialog } from '@/components/me/ProfileDialog';
+import { MusicButton, ROUND } from '@/components/ui/RoundButton';
 import { todayKey } from '@/lib/date';
 import { cn } from '@/lib/cn';
 import { currentJar, type Jar, JAR_SIZE, jarFilledOn, shelfMoods, streakSteps } from '@/lib/jar';
@@ -152,6 +153,7 @@ export function OmokRoom() {
   const streaks = useApp((s) => streakSteps(s.moods));
   const bubble = useApp(bubbleLine);
   const [jarOpen, setJarOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const { drop, celebration } = useMarbleMotion();
   const phase = celebration?.phase;
   // 14일차에는 지금 병이 이미 새 빈 병이라, 연출이 끝날 때까지 방금 다 찬 병의 구슬을 선반과 병에 그대로 보여 준다
@@ -174,6 +176,17 @@ export function OmokRoom() {
 
       {/* ? 버튼 아래: 오하아사 쪽지 (누르면 팝업) */}
       <FortuneNote className="absolute top-[calc(env(safe-area-inset-top)+76px)] left-4 z-20 w-[60px]" />
+
+      {/* 내 기록 아래: 내 정보 (마음 마을 오른쪽 위와 같은 버튼·팝업). 오하아사 쪽지와 같은 높이, 내 기록 그림 가운데 아래 */}
+      <button
+        type="button"
+        aria-label="내 정보 보기"
+        onClick={() => setProfileOpen(true)}
+        className={cn(ROUND, 'absolute top-[calc(env(safe-area-inset-top)+76px)] right-6 z-20')}
+      >
+        <UserIcon size={24} aria-hidden />
+      </button>
+      {profileOpen && <ProfileDialog onClose={() => setProfileOpen(false)} />}
 
       {/* 방 그림: 화면 맨 위부터 탭 바(68px) 위까지 덮는다. 가운데 기준으로 좌우·바닥이 잘릴 수 있다 */}
       <div

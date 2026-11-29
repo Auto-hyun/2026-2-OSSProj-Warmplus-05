@@ -3,14 +3,13 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { UserIcon, XIcon } from '@phosphor-icons/react';
-import { AccountCard } from '@/components/me/AccountCard';
-import { ProfileCard } from '@/components/me/ProfileCard';
+import { UserIcon } from '@phosphor-icons/react';
+import { ProfileDialog } from '@/components/me/ProfileDialog';
 import { ROUND } from '@/components/ui/RoundButton';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { useLockScroll } from '@/lib/useLockScroll';
-import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOX_STYLE, PLACES, placeStyle, SKY } from './village';
+import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, PLACES, placeStyle, SKY } from './village';
 
 /**
  * 이름표 그림(public/village/name-sign.webp, 480×161)을 9분할로 늘린다. 원본 기준 위 44px(고리 포함)·아래 28px·양옆 90px는 그대로 두고
@@ -31,11 +30,20 @@ export function MapScreen() {
   useLockScroll();
 
   return (
-    // 휴대폰 한 화면에 고정: 스크롤되지 않는다. 지도는 화면 아래에 붙고, 남는 위쪽은 하늘색으로 이어진다
+    // 휴대폰 한 화면에 고정: 스크롤되지 않는다. 지도는 아래 여백(MAP_BOTTOM) 위에 붙고, 남는 위쪽은 하늘색으로 이어진다
     <section aria-label="마음 마을" className="relative -mb-44 h-dvh overflow-hidden" style={{ background: SKY }}>
+      {/* 휴대폰 맨 위(상태 표시줄 자리)를 하늘색으로 채운다. iOS Safari 26은 위 가장자리에 고정된 요소의 색을 상태 표시줄 자리까지 늘려 칠하고,
+          그런 요소가 없으면 페이지 바탕색(크림)으로 흐리게 덮어 하늘 위쪽이 뿌옇게 보인다. 경계에서 색을 읽어도 잡히게 제목 위 여백(12px)까지 덮고,
+          상태 표시줄 여백이 없는 화면(안드로이드·PC)에서는 높이 0이라 아무것도 덮지 않는다 */}
+      <span
+        aria-hidden
+        className="fixed inset-x-0 top-0 z-30 mx-auto max-w-[480px]"
+        style={{ background: SKY, height: 'calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 12px))' }}
+      />
+      {/* 제목은 누르는 곳이 아니라 터치가 아래 지도로 지나간다 (짧은 화면에서 제목 밑에 깔린 오목이네도 눌리게). 내 정보 버튼만 받는다 */}
       <header
         className={cn(
-          'absolute inset-x-0 top-0 z-20 grid grid-cols-[48px_1fr_48px] items-start px-5 pt-[calc(env(safe-area-inset-top)+12px)]',
+          'pointer-events-none absolute inset-x-0 top-0 z-20 grid grid-cols-[48px_1fr_48px] items-start px-5 pt-[calc(env(safe-area-inset-top)+12px)]',
           arrived && 'motion-safe:animate-[village-arrive_0.5s_ease-out_both]',
         )}
       >
@@ -48,46 +56,27 @@ export function MapScreen() {
           type="button"
           aria-label="내 정보 보기"
           onClick={() => setProfileOpen(true)}
-          className={cn(ROUND, 'justify-self-end')}
+          className={cn(ROUND, 'pointer-events-auto justify-self-end')}
         >
           <UserIcon size={24} aria-hidden />
         </button>
       </header>
 
-      {/* 내 정보 팝업: 지도를 밀지 않고 위에 뜬다 (홈 유리병 팝업과 같은 방식) */}
-      {profileOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="내 정보"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5"
-          onClick={() => setProfileOpen(false)}
-        >
-          <div className="max-h-[85dvh] w-full max-w-[400px] overflow-y-auto rounded-3xl bg-bg p-4" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-1 pb-2">
-              <h2 className="text-lg font-bold text-cocoa-900">내 정보</h2>
-              <button
-                type="button"
-                aria-label="닫기"
-                onClick={() => setProfileOpen(false)}
-                className="grid size-9 place-items-center rounded-xl text-taupe-500 active:bg-black/5"
-              >
-                <XIcon size={20} aria-hidden />
-              </button>
-            </div>
-            <div className="space-y-3">
-              <ProfileCard />
-              <AccountCard />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 내 정보 팝업: 헤더(도착 효과로 움직임) 밖에 두어 화면 전체에 뜬다 */}
+      {profileOpen && <ProfileDialog onClose={() => setProfileOpen(false)} />}
 
-      {/* 지도: 폭에 맞추되, 화면이 짧으면 위 하늘을 잘라 내고 그래도 모자라면 작아진다 (MAP_BOX_STYLE) */}
-      <nav aria-label="마음 마을 장소" className="absolute bottom-0 left-1/2 isolate -translate-x-1/2" style={MAP_BOX_STYLE}>
+      {/* 지도: 아래 여백 위에 붙여 폭에 맞추되, 화면이 짧으면 위 하늘을 잘라 내고 그래도 모자라면 작아진다 (MAP_BOX_STYLE) */}
+      <nav aria-label="마음 마을 장소" className="absolute left-1/2 isolate -translate-x-1/2" style={MAP_BOX_STYLE}>
         <Image src="/village/village-map.webp" alt="" fill preload sizes="480px" className="-z-10 object-cover" />
         {/* 그림 위 끝을 하늘색으로 부드럽게 이어 붙인다 */}
         <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[8%]" style={{ background: `linear-gradient(${SKY}, transparent)` }} />
+        {/* 지도 아래 여백: 그림 아랫부분을 거울처럼 뒤집어 이어 붙여 바닥(개울·풀)이 끊기지 않게 한다 (전환 화면에도 같은 것이 있다) */}
+        <span aria-hidden className="absolute inset-x-0 top-full -z-10 overflow-hidden" style={{ height: MAP_BOTTOM }}>
+          <span className="absolute top-0 left-0 w-full -scale-y-100" style={{ aspectRatio: MAP_BOX_STYLE.aspectRatio }}>
+            {/* 첫 화면에 보이고 위 지도 그림과 같은 주소라 lazy면 Next가 지도 그림을 LCP 경고로 잘못 본다 */}
+            <Image src="/village/village-map.webp" alt="" fill loading="eager" sizes="480px" className="object-cover" />
+          </span>
+        </span>
 
         <ul>
           {PLACES.map((p, i) => {
