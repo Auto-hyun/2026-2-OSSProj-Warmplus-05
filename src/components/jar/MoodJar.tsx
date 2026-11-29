@@ -2,115 +2,106 @@
 
 import type { CSSProperties } from 'react';
 import { getMood } from '@/data/moods';
-import { todayKey } from '@/lib/date';
-import { currentJar, JAR_SIZE } from '@/lib/jar';
+import { JAR_SIZE, streakSteps } from '@/lib/jar';
+import type { MoodEntry } from '@/lib/storage/types';
 import { useApp } from '@/lib/storage/useApp';
 import { cn } from '@/lib/cn';
+import { marbleFilter } from './marbleStyle';
 
-/** 병 안 구슬 자리: 아래 줄부터 5개·4개 번갈아 (어긋나게 쌓기), viewBox 100×140 기준 */
-const R = 7;
-const SLOTS: { cx: number; cy: number }[] = [];
-for (let row = 0; SLOTS.length < JAR_SIZE; row++) {
-  const odd = row % 2 === 1;
-  for (let col = 0; col < (odd ? 4 : 5) && SLOTS.length < JAR_SIZE; col++) {
-    SLOTS.push({ cx: 22 + (odd ? R : 0) + col * (2 * R + 0.5), cy: 124 - row * (2 * R - 1.5) });
-  }
-}
+/** 병 그림 크기 (viewBox). 옆으로 넓은 코르크 유리병: 몸통 안쪽 x 14~122, 바닥 y 132 */
+export const JAR_VIEW = { w: 136, h: 140 };
+const BODY = 'M30 30 Q12 32 12 46 V124 Q12 134 24 134 H112 Q124 134 124 124 V46 Q124 32 106 30 Z';
+
+/**
+ * 병 안 구슬 반지름과 자리 (viewBox 기준). 기록한 순서대로 채워지는 자리라서, 바닥에 먼저 흩어 놓이고
+ * 그 틈 위에 얹히는 식으로 쌓인다 (아래 → 위로 줄 맞춰 쌓지 않는다). 자리마다 위치를 조금씩 흩뜨려 겹치게 했다.
+ * 받쳐 주는 구슬이 먼저 있는 자리만 뒤에 오도록 순서를 짠 것이니 순서를 바꿀 때 주의
+ */
+export const JAR_MARBLE_R = 10;
+export const JAR_SLOTS: { cx: number; cy: number }[] = [
+  { cx: 63, cy: 122.5 }, // 바닥 가운데
+  { cx: 84, cy: 123.5 },
+  { cx: 43, cy: 122 },
+  { cx: 71, cy: 104 }, // 앞의 두 구슬 틈 위에 얹힘
+  { cx: 103, cy: 122.5 },
+  { cx: 24, cy: 123 },
+  { cx: 52.5, cy: 106.5 },
+  { cx: 92, cy: 106 },
+  { cx: 33, cy: 105 },
+  { cx: 62, cy: 88.5 },
+  { cx: 82, cy: 89.5 },
+  { cx: 111, cy: 106.5 },
+  { cx: 43, cy: 90.5 },
+  { cx: 101, cy: 89 },
+];
 
 type Props = {
+  /** 병에 담긴 구슬 (기록한 순서대로 JAR_SLOTS에 놓인다) */
+  entries?: MoodEntry[];
+  /** 이 날의 구슬은 위에서 톡 떨어지며 들어간다 (오늘 막 기록했을 때) */
+  dropDay?: string | null;
   className?: string;
   style?: CSSProperties;
-  caption?: boolean;
-  /** 병 그림 없이 구슬만 그린다. 배경 그림 속 병 안쪽에 겹쳐 놓을 때 쓴다 */
-  bare?: boolean;
-  /** 구슬 없이 빈 병만. 모으는 구슬은 선반에 쌓이고, 14일차에 병으로 옮겨 담는다 (연출은 나중에) */
-  empty?: boolean;
 };
 
-/** 감정 유리병 (코르크 뚜껑·리본). 기록한 날마다 감정 색 구슬이 하나씩 쌓인다 */
-export function MoodJar({ className, style, caption = true, bare = false, empty = false }: Props) {
-  const jar = useApp((s) => currentJar(s.moods));
-  if (!jar) return null;
-  const today = todayKey();
-
-  const marbles = (empty ? [] : jar.entries).map((entry, i) => {
-    const { cx, cy } = SLOTS[i];
-    const color = getMood(entry.mood).color;
-    const fresh = entry.day === today;
-    return (
-      <g key={entry.day} className={cn(fresh && 'motion-safe:animate-[jar-drop_0.7s_ease-out]')}>
-        <circle cx={cx} cy={cy} r={R} fill={color} />
-        <circle cx={cx} cy={cy} r={R} fill="url(#jar-marble-shade)" />
-        <circle cx={cx - 2.2} cy={cy - 0.4} r={0.85} fill="#3b2a20" />
-        <circle cx={cx + 2.2} cy={cy - 0.4} r={0.85} fill="#3b2a20" />
-        <path d={`M${cx - 1.4} ${cy + 1.6} Q${cx} ${cy + 3} ${cx + 1.4} ${cy + 1.6}`} fill="none" stroke="#3b2a20" strokeWidth="0.7" strokeLinecap="round" />
-      </g>
-    );
-  });
-
-  const marbleShade = (
-    <radialGradient id="jar-marble-shade" cx="0.35" cy="0.3" r="0.75">
-      <stop offset="0" stopColor="#ffffff" stopOpacity="0.55" />
-      <stop offset="0.55" stopColor="#ffffff" stopOpacity="0" />
-      <stop offset="1" stopColor="#5a3a20" stopOpacity="0.18" />
-    </radialGradient>
-  );
-
-  if (bare) {
-    return (
-      <svg
-        viewBox="14 40 74 92"
-        preserveAspectRatio="xMidYMax meet"
-        role="img"
-        aria-label={`감정 유리병 ${jar.entries.length}/${JAR_SIZE}`}
-        className={cn('pointer-events-none overflow-visible', className)}
-        style={style}
-      >
-        <defs>{marbleShade}</defs>
-        <g opacity="0.94">{marbles}</g>
-      </svg>
-    );
-  }
+/** 감정 유리병 (코르크 뚜껑·리본). 기록한 날마다 선반과 같은 구슬이 병에도 자연스럽게 쌓인다 */
+export function MoodJar({ entries = [], dropDay = null, className, style }: Props) {
+  const streaks = useApp((s) => streakSteps(s.moods));
 
   return (
-    <figure className={cn('pointer-events-none flex flex-col items-center', className)} aria-label={`감정 유리병 ${jar.entries.length}/${JAR_SIZE}`}>
-      <svg viewBox="0 0 100 140" className="h-full w-auto overflow-visible" aria-hidden>
-        <defs>
-          <linearGradient id="jar-glass" x1="0" x2="1">
-            <stop offset="0" stopColor="#ffffff" stopOpacity="0.75" />
-            <stop offset="0.5" stopColor="#fff6ea" stopOpacity="0.3" />
-            <stop offset="1" stopColor="#ffffff" stopOpacity="0.65" />
-          </linearGradient>
-          <linearGradient id="jar-cork" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#d7a874" />
-            <stop offset="1" stopColor="#b98450" />
-          </linearGradient>
-          {marbleShade}
-          <clipPath id="jar-inside">
-            <path d="M24 30 Q12 32 12 46 V124 Q12 134 24 134 H76 Q88 134 88 124 V46 Q88 32 76 30 Z" />
-          </clipPath>
-        </defs>
-        {/* 병 몸통 */}
-        <path d="M24 30 Q12 32 12 46 V124 Q12 134 24 134 H76 Q88 134 88 124 V46 Q88 32 76 30 Z" fill="url(#jar-glass)" stroke="#e6d6c2" strokeWidth="2" />
-        {/* 구슬: 감정 색 털뭉치에 작은 얼굴 */}
-        <g clipPath="url(#jar-inside)">{marbles}</g>
-        {/* 유리 반사광 */}
-        <path d="M19 52 Q19 42 26 38" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" opacity="0.85" />
-        <path d="M19 60 V100" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.45" />
-        {/* 병목, 코르크 뚜껑, 리본 */}
-        <rect x="26" y="20" width="48" height="11" rx="3" fill="url(#jar-glass)" stroke="#e6d6c2" strokeWidth="2" />
-        <rect x="29" y="4" width="42" height="17" rx="4" fill="url(#jar-cork)" stroke="#a87443" strokeWidth="1" />
-        {[34, 42, 51, 60, 66].map((x, k) => (
-          <circle key={x} cx={x} cy={k % 2 ? 9 : 15} r="0.9" fill="#9c6a3c" opacity="0.6" />
-        ))}
-        <path d="M26 25 H74" stroke="#a9bf9f" strokeWidth="3" />
-        <path d="M74 25 q8 -7 10 -1 q-4 4 -10 1 Z M74 25 q9 2 7 8 q-5 -1 -7 -8 Z" fill="#a9bf9f" stroke="#8aa580" strokeWidth="0.8" />
-      </svg>
-      {caption && (
-        <figcaption className="mt-1 text-xs font-semibold text-ink-600">
-          {jar.entries.length}/{JAR_SIZE}
-        </figcaption>
-      )}
-    </figure>
+    <svg
+      viewBox={`0 0 ${JAR_VIEW.w} ${JAR_VIEW.h}`}
+      role="img"
+      aria-label={`감정 유리병 ${entries.length}/${JAR_SIZE}`}
+      className={cn('pointer-events-none overflow-visible', className)}
+      style={style}
+    >
+      <defs>
+        <linearGradient id="jar-glass" x1="0" x2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.75" />
+          <stop offset="0.5" stopColor="#fff6ea" stopOpacity="0.3" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0.65" />
+        </linearGradient>
+        <linearGradient id="jar-cork" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#d7a874" />
+          <stop offset="1" stopColor="#b98450" />
+        </linearGradient>
+        <clipPath id="jar-inside">
+          <path d={BODY} />
+        </clipPath>
+      </defs>
+      {/* 병 몸통 */}
+      <path d={BODY} fill="url(#jar-glass)" stroke="#e6d6c2" strokeWidth="2" />
+      {/* 구슬: 선반과 같은 감정별 유리구슬 그림, 같은 감정이 연속되면 채도가 올라간다 */}
+      <g clipPath="url(#jar-inside)">
+        {entries.slice(0, JAR_SLOTS.length).map((entry, i) => {
+          const { cx, cy } = JAR_SLOTS[i];
+          return (
+            <image
+              key={entry.day}
+              href={getMood(entry.mood).marble}
+              x={cx - JAR_MARBLE_R}
+              y={cy - JAR_MARBLE_R}
+              width={JAR_MARBLE_R * 2}
+              height={JAR_MARBLE_R * 2}
+              // 선반 구슬이 선반에 닿은 뒤(0.75초 뒤) 병 입구로 떨어져 들어간다
+              className={entry.day === dropDay ? 'animate-[jar-marble-drop_0.75s_ease-in_0.75s_both]' : undefined}
+              style={{ filter: marbleFilter(streaks?.get(entry.day) ?? 0) }}
+            />
+          );
+        })}
+      </g>
+      {/* 유리 반사광 */}
+      <path d="M19 52 Q19 42 28 38" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" opacity="0.85" />
+      <path d="M19 60 V100" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.45" />
+      {/* 병목, 코르크 뚜껑, 리본 */}
+      <rect x="34" y="20" width="68" height="11" rx="3" fill="url(#jar-glass)" stroke="#e6d6c2" strokeWidth="2" />
+      <rect x="37" y="4" width="62" height="17" rx="4" fill="url(#jar-cork)" stroke="#a87443" strokeWidth="1" />
+      {[43, 52, 61, 70, 79, 88, 94].map((x, k) => (
+        <circle key={x} cx={x} cy={k % 2 ? 9 : 15} r="0.9" fill="#9c6a3c" opacity="0.6" />
+      ))}
+      <path d="M34 25 H102" stroke="#a9bf9f" strokeWidth="3" />
+      <path d="M102 25 q8 -7 10 -1 q-4 4 -10 1 Z M102 25 q9 2 7 8 q-5 -1 -7 -8 Z" fill="#a9bf9f" stroke="#8aa580" strokeWidth="0.8" />
+    </svg>
   );
 }

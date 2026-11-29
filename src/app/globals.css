@@ -151,22 +151,126 @@ body {
   }
 }
 
-/* 유리병: 오늘 넣은 구슬이 위에서 떨어진다 */
-@keyframes jar-drop {
+/* 선반 구슬: 마음날씨를 기록하면 위에서 톡 떨어져 통통 튄다 (transform-origin: bottom). 그림자는 떨어질수록 커진다 */
+@keyframes marble-drop {
   0% {
     opacity: 0;
-    transform: translateY(-90px);
+    transform: translateY(-260%);
+    animation-timing-function: ease-in;
   }
-  70% {
+  10% {
     opacity: 1;
-    transform: translateY(3px);
+    transform: translateY(-210%);
+    animation-timing-function: ease-in;
+  }
+  45% {
+    transform: translateY(0) scale(1, 1);
+    animation-timing-function: ease-out;
+  }
+  50% {
+    transform: translateY(0) scale(1.15, 0.82);
+    animation-timing-function: ease-out;
+  }
+  65% {
+    transform: translateY(-45%) scale(0.95, 1.05);
+    animation-timing-function: ease-in;
+  }
+  78% {
+    transform: translateY(0) scale(1.08, 0.9);
+    animation-timing-function: ease-out;
+  }
+  88% {
+    transform: translateY(-14%) scale(1, 1);
+    animation-timing-function: ease-in;
   }
   100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+/* 병 안 구슬: 입구 쪽 위에서 떨어져 자리에 닿고 한 번 살짝 튄다 (단위는 병 그림 viewBox) */
+@keyframes jar-marble-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-75px);
+    animation-timing-function: ease-in;
+  }
+  15% {
+    opacity: 1;
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(0);
+    animation-timing-function: ease-out;
+  }
+  84% {
+    transform: translateY(-4px);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    opacity: 1;
     transform: translateY(0);
   }
 }
 
-/* 오목이 집: 오목이가 둥실, 선반 구슬이 은은하게 빛난다 */
+@keyframes marble-drop-shadow {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+    animation-timing-function: ease-in;
+  }
+  45%,
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  65% {
+    opacity: 0.6;
+    transform: scale(0.75);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  88% {
+    opacity: 0.85;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 유리병: 14일째 구슬을 다 담으면 통 흔들리고, 다 찬 병은 떠나고 새 빈 병이 나타난다 */
+@keyframes jar-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-5deg);
+  }
+  60% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes jar-away {
+  to {
+    opacity: 0;
+    transform: translateY(-14%) scale(0.85);
+  }
+}
+
+@keyframes jar-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8%) scale(0.9);
+  }
+}
+
+/* 오목이 집: 오목이가 둥실, 알림 점이 은은하게 빛난다 */
 @keyframes omok-bob {
   0%,
   100% {

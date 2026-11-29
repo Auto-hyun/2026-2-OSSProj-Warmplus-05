@@ -5,7 +5,7 @@ import { fullJars, JAR_SIZE, summarize } from '@/lib/jar';
 import { useApp } from '@/lib/storage/useApp';
 import { Empty } from '@/components/ui/Empty';
 
-/** 마이페이지: 다 찬 유리병들의 3주 기분 요약 (뼈대 UI) */
+/** 마이페이지: 다 찬 유리병들의 2주(14일) 기분 요약 (뼈대 UI) */
 export function JarShelf() {
   const jars = useApp((s) => fullJars(s.moods));
   if (!jars) return null;
