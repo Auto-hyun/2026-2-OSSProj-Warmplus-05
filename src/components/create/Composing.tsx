@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
-import { FAMILY_FRIEND } from '@/components/ui/FriendAvatar';
+import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 import { particle } from '@/lib/josa';
 import { songRequestFor } from '@/lib/music/prompt';
 import type { PendingSong } from '@/lib/storage/types';
@@ -43,12 +43,12 @@ export function Composing({ pending }: { pending: PendingSong }) {
           </span>
         ))}
         <Image
-          src={`/village/friends-full/${friend}.webp`}
+          src={studioArt(friend, 'compose')}
           alt=""
-          width={136}
-          height={161}
+          width={400}
+          height={400}
           preload
-          className="h-[136px] w-auto origin-bottom motion-safe:animate-[omok-sway_1.6s_ease-in-out_infinite]"
+          className="size-[168px] origin-bottom motion-safe:animate-[omok-sway_1.6s_ease-in-out_infinite]"
         />
       </div>
       <p role="status" className="mt-3 text-base font-bold text-cocoa-900">

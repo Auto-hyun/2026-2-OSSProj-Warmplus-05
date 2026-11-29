@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftIcon } from '@phosphor-icons/react';
 import { getTest, getTestResult, type PsychTest, type TestResult } from '@/data/tests';
-import { FAMILY_FRIEND } from '@/components/ui/FriendAvatar';
+import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 import { cn } from '@/lib/cn';
 import { track } from '@/lib/events';
 import { resultFor } from '@/lib/tests';
@@ -210,12 +210,12 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
       >
         <div className="flex flex-col items-center text-center">
           <Image
-            src={`/village/friends-full/${FAMILY_FRIEND[result.music.family]}.webp`}
+            src={studioArt(FAMILY_FRIEND[result.music.family], 'compose')}
             alt=""
-            width={136}
-            height={161}
+            width={400}
+            height={400}
             preload
-            className="h-[150px] w-auto motion-safe:animate-[omok-bob_3.2s_ease-in-out_infinite]"
+            className="size-[180px] motion-safe:animate-[omok-bob_3.2s_ease-in-out_infinite]"
           />
           <h2 className="mt-5 text-[28px] leading-snug font-bold break-keep text-cocoa-900">{result.name}</h2>
           <p className="mt-3 text-base leading-snug font-bold break-keep text-cocoa-900">{result.summary}</p>

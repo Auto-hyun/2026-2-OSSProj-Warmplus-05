@@ -6,8 +6,11 @@ import { cn } from '@/lib/cn';
 export const FRIENDS = ['green', 'yellow', 'purple', 'blue', 'pink'] as const;
 export type Friend = (typeof FRIENDS)[number];
 
-/** 노래 감정 갈래 → 그 노래를 맡는 감정 친구 (friends-full 그림). 악기 든 그림을 받으면 여기 경로만 바꾸면 된다 */
+/** 노래 감정 갈래 → 그 노래를 맡는 감정 친구. 그림은 studioArt (만드는 중·완성·테스트 결과 화면) */
 export const FAMILY_FRIEND: Record<MoodFamily, Friend> = { happy: 'yellow', calm: 'green', sad: 'blue', stress: 'purple' };
+
+/** 노래 만드는 화면의 친구 그림 (public/village/studio, 400×400): compose = 작곡 중, done = 완성. 친구마다 색과 악기가 다르다 */
+export const studioArt = (friend: Friend, kind: 'compose' | 'done') => `/village/studio/${friend}-${kind}.webp`;
 
 /** 친구 그림 뒤에 까는 옅은 바탕색 */
 export const FRIEND_TINTS: Record<Friend, string> = { green: '#e6f1e1', yellow: '#fbf0d6', purple: '#f1e6f6', blue: '#e3ecf8', pink: '#fbe6e6' };
