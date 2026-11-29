@@ -2,14 +2,14 @@
 
 import Image from 'next/image';
 import { useEffect, useRef } from 'react';
-import { MAP_H, MAP_W, PLACES, placeStyle, SKY, SKY_CROP } from './village';
+import { MAP_BOTTOM, MAP_BOX_STYLE, MAP_H, MAP_W, PLACES, placeStyle, SKY } from './village';
 
 /**
  * 오목이 집 ↔ 마음 마을 문 전환 ('오목이집_문전환_시안' 그대로).
  *   exit (집 → 지도, 2.45초): 현관문 밖으로 뒷걸음질 → 문이 닫힘 → 닫힌 집이 작아지며 마을이 펼쳐짐. 끝 구도 = 지도 화면
  *   enter (지도 → 집, 2.3초): 현관문으로 다가감 → 문이 안쪽으로 열림 → 두 걸음 걸어 들어가 방이 화면을 채움. 끝 구도 = 홈
  * 문짝은 마을 그림 속 오목이 집(house.webp)에서 현관문만 잘라 돌린 것이라, 다 닫히면 원래 그림과 이음새가 없다.
- * 방·지도 상자는 홈(OmokRoom)·지도(MapScreen)와 같은 식으로 계산해 시작과 끝이 실제 화면과 겹친다. 누르면 바로 끝난다
+ * 방 상자는 홈(OmokRoom)과 같은 식으로 계산하고 지도 상자는 지도(MapScreen)와 같은 스타일로 놓아 재서, 시작과 끝이 실제 화면과 겹친다. 누르면 바로 끝난다
  */
 
 const TAB_H = 68;
@@ -33,15 +33,12 @@ type Box = { x: number; y: number; w: number; h: number };
 
 const HOUSE = PLACES.find((p) => p.src === 'house')!;
 
-/** 화면 크기에 따른 구도: 방 상자, 지도 상자, 지도 속 현관문 자리, 걷기 깊이 */
-function geometry(W: number, H: number) {
+/** 화면 크기에 따른 구도: 방 상자, 지도 상자(map: 지도 화면과 같은 스타일로 놓아 잰 것), 지도 속 현관문 자리, 걷기 깊이 */
+function geometry(W: number, H: number, map: Box) {
   const rw0 = Math.max(W, ((H - TAB_H) * ROOM.w) / ROOM.h);
   const rh0 = (rw0 * ROOM.h) / ROOM.w;
   const rx0 = (W - rw0) / 2;
-  const mw = Math.min(W, (H * MAP_W) / MAP_H / (1 - SKY_CROP));
-  const mh = (mw * MAP_H) / MAP_W;
-  const mx = (W - mw) / 2;
-  const my = H - mh;
+  const { x: mx, y: my, w: mw, h: mh } = map;
   const k = ((HOUSE.at.w / MAP_W) * mw) / HOUSE_IMG.w;
   const od: Box = {
     x: (HOUSE.at.x / MAP_W) * mw + DOOR.l * k,
@@ -233,6 +230,7 @@ export function VillageTransition({ direction, leaving = false, onDone }: { dire
   const doorRef = useRef<HTMLDivElement>(null);
   const shadeRef = useRef<HTMLDivElement>(null);
   const spillRef = useRef<HTMLDivElement>(null);
+  const mapProbeRef = useRef<HTMLDivElement>(null);
   const doneRef = useRef(onDone);
   const skipRef = useRef<() => void>(() => {});
 
@@ -243,7 +241,8 @@ export function VillageTransition({ direction, leaving = false, onDone }: { dire
   useEffect(() => {
     const stage = stageRef.current;
     const world = worldRef.current;
-    if (!stage || !world || !camRef.current || !roomRef.current || !roomBoxRef.current || !doorWrapRef.current || !doorRef.current || !shadeRef.current || !spillRef.current) return;
+    const mapProbe = mapProbeRef.current;
+    if (!stage || !world || !mapProbe || !camRef.current || !roomRef.current || !roomBoxRef.current || !doorWrapRef.current || !doorRef.current || !shadeRef.current || !spillRef.current) return;
     const el: Els = {
       cam: camRef.current,
       world,
@@ -272,7 +271,9 @@ export function VillageTransition({ direction, leaving = false, onDone }: { dire
     const start = () => {
       if (cancelled) return;
       const r = stage.getBoundingClientRect();
-      const g = geometry(r.width, r.height);
+      // 지도 상자는 아래 여백에 휴대폰 홈 바 높이가 들어 있어 CSS로만 정해진다: 지도 화면과 같은 스타일의 숨은 상자를 잰다
+      const m = mapProbe.getBoundingClientRect();
+      const g = geometry(r.width, r.height, { x: m.left - r.left, y: m.top - r.top, w: m.width, h: m.height });
       setBox(world, { x: g.mx, y: g.my, w: g.mw, h: g.mh });
       Object.assign(el.roomBox.style, { width: px(g.rw0), height: px(g.rh0) });
       Object.assign(el.room.style, { left: px(-g.W), top: px(-g.H), width: px(3 * g.W), height: px(3 * g.H) });
@@ -321,11 +322,19 @@ export function VillageTransition({ direction, leaving = false, onDone }: { dire
       className="fixed inset-y-0 left-1/2 z-[35] h-dvh w-full max-w-[480px] -translate-x-1/2 overflow-hidden opacity-0"
       style={{ background: SKY }}
     >
+      {/* 지도 화면의 지도 상자와 같은 자리·크기의 숨은 상자: 시작할 때 재서 마을 상자를 맞춘다 */}
+      <div ref={mapProbeRef} className="invisible absolute left-1/2 -translate-x-1/2" style={MAP_BOX_STYLE} />
       <div ref={camRef} className="absolute inset-0">
         {/* 마을: 지도 화면과 같은 상자. 배경 + 건물 (이름표는 지도 화면의 도착 효과가 띄운다) */}
         <div ref={worldRef} className="absolute isolate origin-top-left">
           <Image src="/village/village-map.webp" alt="" fill loading="eager" sizes="480px" className="-z-10 object-cover" />
           <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[8%]" style={{ background: `linear-gradient(${SKY}, transparent)` }} />
+          {/* 지도 화면처럼 아래 여백에 그림 아랫부분을 거울처럼 이어 붙인다 */}
+          <span aria-hidden className="absolute inset-x-0 top-full -z-10 overflow-hidden" style={{ height: MAP_BOTTOM }}>
+            <span className="absolute top-0 left-0 w-full -scale-y-100" style={{ aspectRatio: MAP_BOX_STYLE.aspectRatio }}>
+              <Image src="/village/village-map.webp" alt="" fill loading="eager" sizes="480px" className="object-cover" />
+            </span>
+          </span>
           {PLACES.map((p) => (
             <Image
               key={p.src}
