@@ -5,7 +5,7 @@ export const VILLAGE_TESTS: readonly PsychTest[] = [
   {
     id: 'fluffy-friend',
     title: '나의 털뭉치 친구 찾기',
-    subtitle: '오목이 집에 놀러 간 날, 나랑 제일 닮은 친구는 누구일까?',
+    subtitle: '오목이네에 놀러 간 날, 나랑 제일 닮은 친구는 누구일까?',
     emoji: '🐾',
     minutes: 2,
     tag: '가벼운 테스트',
@@ -13,7 +13,7 @@ export const VILLAGE_TESTS: readonly PsychTest[] = [
     thumb: '/village/screens/test-1.webp',
     questions: [
       {
-        text: '오목이 집에 처음 놀러 갔다. 문이 열리자마자 나는?',
+        text: '오목이네에 처음 놀러 갔다. 문이 열리자마자 나는?',
         choices: [
           { label: '일단 제일 푹신해 보이는 방석에 자리 잡는다', type: 'b' },
           { label: '와 뭐야, 구경할 거 많다! 신나서 돌아다님', type: 'a' },
@@ -240,9 +240,9 @@ export const VILLAGE_TESTS: readonly PsychTest[] = [
       {
         text: '짐 정리 끝! 제일 먼저 가보고 싶은 곳은?',
         choices: [
-          { label: '노래 공방. 조용히 구경만 해도 좋을 듯', type: 'b' },
+          { label: '음악 공방. 조용히 구경만 해도 좋을 듯', type: 'b' },
           { label: '이야기 광장! 사람 구경이 제일 재밌지', type: 'a' },
-          { label: '마음 테스트 숲. 혼자 걷기 좋아 보여', type: 'c' },
+          { label: '마음 탐색 숲. 혼자 걷기 좋아 보여', type: 'c' },
           { label: '일단 마을 전체를 한 바퀴 돌면서 지리부터 파악', type: 'd' },
         ],
       },

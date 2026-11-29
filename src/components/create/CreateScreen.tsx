@@ -71,11 +71,11 @@ export function CreateScreen() {
   );
 }
 
-/** 노래 공방 첫 화면 (Figma): 공방 그림, 소개, 만드는 방법 두 가지 */
+/** 음악 공방 첫 화면 (Figma): 공방 그림, 소개, 만드는 방법 두 가지 */
 function CreateLanding() {
   return (
     <>
-      <PageHeader title="노래 공방" />
+      <PageHeader title="음악 공방" />
       <Image src="/village/screens/create-hero.webp" alt="" width={882} height={590} preload sizes="480px" className="-mt-1 h-auto w-full" />
       <div className="px-4 pb-4">
         <h2 className="mt-2 text-center text-[21px] font-bold text-cocoa-900">내 마음이 노래가 되는 곳</h2>

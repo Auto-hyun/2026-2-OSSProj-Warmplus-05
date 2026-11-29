@@ -14,7 +14,7 @@ const FILTERS: { value: TestCategory | 'all'; label: string }[] = [
   { value: 'reflect', label: '나를 돌아보기' },
 ];
 
-/** 마음 테스트 숲 (Figma): 숲 그림, 분류 칩, 테스트 목록. 누르면 /tests/[id]에서 진행 */
+/** 마음 탐색 숲 (Figma): 숲 그림, 분류 칩, 테스트 목록. 누르면 /tests/[id]에서 진행 */
 export function TestForest() {
   const [filter, setFilter] = useState<TestCategory | 'all'>('all');
   const shown = (t: { category: TestCategory }) => filter === 'all' || t.category === filter;
@@ -23,7 +23,7 @@ export function TestForest() {
 
   return (
     <>
-      <PageHeader title="마음 테스트 숲" />
+      <PageHeader title="마음 탐색 숲" />
       <Image src="/village/screens/forest-hero.webp" alt="" width={882} height={470} preload sizes="480px" className="-mt-2 h-auto w-full" />
       <div className="px-4 pb-4">
         <h2 className="mt-1 text-center text-[23px] font-bold text-cocoa-900">오늘의 나를 만나보세요.</h2>
