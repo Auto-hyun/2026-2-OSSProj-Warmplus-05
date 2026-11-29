@@ -1,6 +1,6 @@
 import type { MoodId } from '@/data/moods';
 import type { MoodEntry } from '@/lib/storage/types';
-import { currentJar, fullJars, JAR_SIZE, shelfMoods, splitJars, summarize } from './jar';
+import { currentJar, fullJars, JAR_SIZE, jarFilledOn, shelfMoods, splitJars, streakSteps, summarize } from './jar';
 
 /** 2026-10-01부터 하루씩, 최근 것이 앞 (저장 순서와 같게) */
 function days(moods: MoodId[]): MoodEntry[] {
@@ -35,6 +35,22 @@ describe('유리병', () => {
     expect(shelfMoods(moods, 3).map((e) => e.mood)).toEqual(['joy']);
     expect(shelfMoods(days(['calm', 'joy', 'sad']), 2).map((e) => e.mood)).toEqual(['calm', 'joy']);
     expect(shelfMoods([], 3)).toEqual([]);
+  });
+
+  it('막 다 찬 병: 마지막 구슬을 넣은 날에만 돌려준다', () => {
+    const moods = days(Array(JAR_SIZE).fill('calm'));
+    const lastDay = `2026-10-${String(JAR_SIZE).padStart(2, '0')}`;
+    expect(jarFilledOn(moods, lastDay)?.number).toBe(1);
+    expect(jarFilledOn(moods, '2026-10-30')).toBeNull();
+    expect(jarFilledOn(days(['joy', 'sad']), '2026-10-02')).toBeNull();
+  });
+
+  it('연속 단계: 같은 감정이 이어지면 0→3까지 올라가고, 감정이 바뀌거나 하루 건너뛰면 처음부터', () => {
+    const steps = streakSteps(days(['joy', 'joy', 'joy', 'joy', 'joy', 'sad', 'sad', 'joy']));
+    expect([...steps.values()]).toEqual([0, 1, 2, 3, 3, 0, 1, 0]);
+
+    const skipped = days(['joy', 'joy', 'joy']).filter((e) => e.day !== '2026-10-02');
+    expect([...streakSteps(skipped).values()]).toEqual([0, 0]);
   });
 
   it('요약: 감정별 개수 많은 순, 같으면 MOODS 순서', () => {

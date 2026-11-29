@@ -93,14 +93,14 @@ export function TabBar() {
           aria-label="주요 메뉴"
           className={cn('fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[480px] transition-transform duration-300', tucked && 'translate-y-full')}
         >
-          <ul className="flex rounded-t-[36px] border-t border-cream-line bg-cream px-2 pt-2 pb-[calc(env(safe-area-inset-bottom)+8px)] shadow-[0_-6px_20px_rgba(75,46,32,0.08)]">
+          <ul className="flex rounded-t-[36px] border-t border-cream-line bg-cream px-2 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+6px)] shadow-[0_-6px_20px_rgba(75,46,32,0.08)]">
             <li className="flex-1">
               <Link
                 href="/map"
                 onClick={goToMap}
-                className="flex h-[64px] flex-col items-center justify-center rounded-2xl text-[13px] leading-tight text-taupe-500 transition-colors active:bg-black/5"
+                className="flex h-[56px] flex-col items-center justify-center rounded-2xl text-[13px] leading-tight text-taupe-500 transition-colors active:bg-black/5"
               >
-                <ArtIcon name="map" className="h-11 w-[60px]" />
+                <ArtIcon name="map" className="h-[38px] w-[52px]" />
                 <span>지도</span>
               </Link>
             </li>

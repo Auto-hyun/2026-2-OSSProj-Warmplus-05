@@ -74,7 +74,7 @@ function Runner({ test }: { test: PsychTest }) {
   if (!started) {
     return (
       <>
-        <TestHeader title="마음 테스트 숲" back="/tests" />
+        <TestHeader title="마음 탐색 숲" back="/tests" />
         <Body
           footer={
             <button type="button" onClick={() => setStarted(true)} className={primary}>
@@ -136,7 +136,7 @@ function Runner({ test }: { test: PsychTest }) {
 
   return (
     <>
-      <TestHeader title="마음 테스트 숲" back={back} />
+      <TestHeader title="마음 탐색 숲" back={back} />
       <Body align="top" footer={null}>
         <div className="flex items-center gap-4">
           <span className="shrink-0 text-[15px] font-semibold text-cocoa-900 tabular-nums">

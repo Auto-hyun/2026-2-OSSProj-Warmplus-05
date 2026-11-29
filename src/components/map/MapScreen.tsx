@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { UserIcon, XIcon } from '@phosphor-icons/react';
 import { AccountCard } from '@/components/me/AccountCard';
 import { ProfileCard } from '@/components/me/ProfileCard';
@@ -11,6 +11,16 @@ import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOX_STYLE, PLACES, placeStyle, SKY } from './village';
+
+/**
+ * 이름표 그림(public/village/name-sign.webp, 480×161)을 9분할로 늘린다. 원본 기준 위 44px(고리 포함)·아래 28px·양옆 90px는 그대로 두고
+ * 가운데만 늘려서, 이름이 길어도 고리와 물결 모서리가 일그러지지 않는다. 크기는 원본의 약 0.186배 (높이 약 29px)
+ */
+const SIGN_STYLE: CSSProperties = {
+  borderStyle: 'solid',
+  borderWidth: '8.2px 16.8px 5.2px',
+  borderImage: 'url(/village/name-sign.webp) 44 90 28 90 fill / 8.2px 16.8px 5.2px 16.8px stretch',
+};
 
 /** 마음 마을: 마을 그림 위 장소를 누르면 각 기능으로 들어간다. 그림은 public/village에서 교체 가능 */
 export function MapScreen() {
@@ -96,15 +106,19 @@ export function MapScreen() {
                   )}
                   style={arrived ? { animationDelay: `${0.05 + i * 0.08}s` } : undefined}
                 />
-                {/* 이름표: 그림 아래쪽 가운데에 살짝 겹친다 */}
+                {/* 이름표(나무 간판): 그림 아래쪽 가운데에 살짝 겹친다 */}
                 <span
                   className={cn(
-                    'absolute top-[86%] left-1/2 flex -translate-x-1/2 flex-col items-center gap-1',
+                    'absolute top-[calc(86%+14px)] left-1/2 flex -translate-x-1/2 flex-col items-center gap-1',
                     arrived && 'motion-safe:animate-[omok-fade_0.4s_ease-out_both]',
                   )}
                   style={arrived ? { animationDelay: `${0.15 + i * 0.08}s` } : undefined}
                 >
-                  <span className="rounded-full bg-cream px-3.5 py-1.5 text-[15px] whitespace-nowrap text-cocoa-900 shadow-[0_4px_12px_rgba(75,46,32,0.14)]">
+                  {/* 나무 간판 그림: 글자 수에 맞춰 가운데만 늘어나고, 고리 달린 양 끝은 그대로 */}
+                  <span
+                    className="block text-[13px] leading-[1.2] font-bold whitespace-nowrap text-[#5a3a1c] [filter:drop-shadow(0_3px_4px_rgba(75,46,32,0.25))]"
+                    style={SIGN_STYLE}
+                  >
                     {p.name}
                   </span>
                   {!p.href && <span className="rounded-full bg-peach-200 px-2 py-0.5 text-xs text-cocoa-900">준비 중</span>}

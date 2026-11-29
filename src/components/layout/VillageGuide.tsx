@@ -13,8 +13,8 @@ const SEEN_KEY = 'village-guide-seen';
 const STEPS = [
   { art: 'house', title: '오늘의 마음날씨', desc: '홈 위쪽에서 3문항으로 오늘 기분을 구슬로 기록해요.' },
   { art: 'friends', title: '오목이와 대화', desc: '홈의 감정 친구들을 누르면 언제든 이야기할 수 있어요.' },
-  { art: 'test-forest', title: '마음 테스트 숲', desc: '재미있는 테스트로 내 마음을 더 알아봐요.' },
-  { art: 'workshop', title: '노래 공방', desc: '기록한 마음과 테스트 결과가 나만의 노래가 돼요.' },
+  { art: 'test-forest', title: '마음 탐색 숲', desc: '재미있는 테스트로 내 마음을 더 알아봐요.' },
+  { art: 'workshop', title: '음악 공방', desc: '기록한 마음과 테스트 결과가 나만의 노래가 돼요.' },
   { art: 'plaza', title: '이야기 광장', desc: '만든 노래와 함께 오늘의 이야기를 나눠요.' },
 ];
 

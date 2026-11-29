@@ -342,47 +342,32 @@ export function VillageTransition({ direction, leaving = false, onDone }: { dire
           ))}
         </div>
 
-        {/* 열린 현관문으로 계단에 번지는 빛 */}
-        <div
-          ref={spillRef}
-          className="pointer-events-none absolute mix-blend-screen"
-          style={{ background: 'radial-gradient(closest-side, rgba(255,226,170,0.9), rgba(255,226,170,0))' }}
-        />
-
-        {/* 방: 홈과 같은 상자. 문 모양 구멍(clip-path) 안에서만 보인다 */}
-        <div ref={roomRef} className="absolute" style={{ background: ROOM_BG }}>
-          <div ref={roomBoxRef} className="absolute top-0 left-0 origin-top-left">
-            <Image src="/village/room-shelves.webp" alt="" fill loading="eager" sizes="480px" className="object-cover" />
-            <Image
-              src="/village/friends.webp"
-              alt=""
-              width={900}
-              height={625}
-              loading="eager"
-              sizes="(max-width: 480px) 65vw, 312px"
-              className="absolute left-[17.5%] h-auto w-[65%] max-w-none select-none motion-safe:animate-[omok-bob_3.2s_ease-in-out_infinite] [filter:drop-shadow(0_8px_12px_rgba(80,55,20,0.22))]"
-              style={{ top: `${(772 / ROOM.h) * 100}%` }}
-            />
-          </div>
-          {/* 문짝: 오목이 집 그림에서 현관문만 보이게 옮긴 것 (위쪽이 둥근 문 모양으로 자름) */}
-          <div ref={doorWrapRef} className="pointer-events-none absolute [perspective-origin:50%_55%]">
-            <div
-              ref={doorRef}
-              className="absolute inset-0 origin-right overflow-hidden"
-              style={{ clipPath: 'inset(0 round 50% 50% 0 0 / 25.4545% 25.4545% 0 0)' }}
-            >
-              <Image
-                src="/village/house.webp"
-                alt=""
-                width={600}
-                height={646}
-                loading="eager"
-                sizes="480px"
-                className="absolute max-w-none"
-                style={{ width: '588.2353%', height: '391.5152%', left: '-175.9804%', top: '-224.2424%' }}
-              />
-            </div>
-          </div>
+      {/* 방: 홈과 같은 상자. 원래 방 그림 → 문 구멍 낸 방 그림 → 문틀 → 바닥 빛 → 감정 친구들 */}
+      <div
+        className="absolute top-0 left-1/2 -translate-x-1/2"
+        style={{ aspectRatio: `${ROOM_W} / ${ROOM_H}`, width: `max(100%, calc((100dvh - 68px) * ${ROOM_W / ROOM_H}))` }}
+      >
+        <div ref={roomRef} className="absolute inset-0 origin-top-left">
+          {/* 방 그림 아래 남는 자리 (홈 바탕색) */}
+          <div className="absolute top-full -left-1/2 h-dvh w-[200%]" style={{ background: ROOM_BG }} />
+          <Image ref={plainRef} src="/village/room-shelves.webp" alt="" fill loading="eager" sizes="480px" className="object-cover" />
+          <Image src="/village/room-door-hole.webp" alt="" fill loading="eager" sizes="480px" className="object-cover" />
+          <Image ref={frameRef} src="/village/room-door-frame.webp" alt="" fill loading="eager" sizes="480px" className="object-cover opacity-0" />
+          <span
+            ref={spillRef}
+            className="absolute top-[55%] left-[20%] h-[16%] w-[60%] rounded-[50%] opacity-0 mix-blend-screen"
+            style={{ background: 'radial-gradient(closest-side, rgba(255,226,170,0.75), rgba(255,226,170,0))' }}
+          />
+          <Image
+            src="/village/friends.webp"
+            alt=""
+            width={900}
+            height={625}
+            loading="eager"
+            sizes="(max-width: 480px) 65vw, 312px"
+            className="absolute left-[17.5%] w-[65%] select-none"
+            style={{ top: `${(772 / ROOM_H) * 100}%` }}
+          />
         </div>
         <div ref={shadeRef} className="pointer-events-none absolute shadow-[inset_0_0_22px_6px_rgba(60,30,12,0.4)]" />
       </div>
