@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { getTest } from '@/data/tests';
 import { getAction } from '@/lib/omok/actions';
 import { hasClaudeKey, omokReply } from '@/lib/omok/claude';
 import { parseChatContext } from '@/lib/omok/context';
@@ -39,11 +40,14 @@ export async function POST(request: Request) {
 
   try {
     const result = await omokReply(context, text);
+    // 특정 테스트 추천(test:<id>)은 숲의 실제 테스트인지 확인하고 그 테스트로 바로 가는 버튼을 만든다
+    const picked = result?.actionId?.startsWith('test:') ? getTest(result.actionId.slice(5)) : undefined;
+    const action = picked ? { id: `test:${picked.id}`, label: `'${picked.title}' 해보러 가기`, href: `/tests/${picked.id}` } : getAction(result?.actionId);
     return Response.json({
       reply: result?.text ?? '음, 그 이야기는 내가 잘 대답하기 어려워. 다른 이야기도 들려줄래?',
       crisis: false,
       mode: 'claude',
-      action: getAction(result?.actionId),
+      action,
     });
   } catch (error) {
     console.error('[chat] 오목이 대답 실패', error);

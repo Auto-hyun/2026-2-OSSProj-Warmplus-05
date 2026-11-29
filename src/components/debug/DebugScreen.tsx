@@ -43,6 +43,7 @@ export function DebugScreen() {
     ['심리테스트 결과', state.tests.length],
     ['만든 노래', state.songs.length],
     ['오목이 대화 (줄)', state.chat.messages.length],
+    ['지난 대화', state.chat.archive.length],
     ['오목이 노트', state.chat.note?.summary ?? '없음'],
   ];
 
@@ -69,7 +70,7 @@ export function DebugScreen() {
           <Button variant="secondary" onClick={() => overwrite({ ...state, moods: sampleMoods(state, 45) })}>
             지난 45일 (병 2개)
           </Button>
-          <Button variant="secondary" onClick={() => overwrite({ ...state, chat: { messages: [], note: null } })}>
+          <Button variant="secondary" onClick={() => overwrite({ ...state, chat: { messages: [], archive: [], note: null } })}>
             오목이 기억까지 지우기
           </Button>
           <Button variant="secondary" onClick={() => overwrite({ ...state, moods: [] })}>

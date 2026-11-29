@@ -1,7 +1,14 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { TESTS } from '@/data/tests';
 import { formatKoreanDate, todayKey, type DayKey } from '@/lib/date';
 import { ACTION_RULES } from './actions';
 import type { ChatContext } from './context';
+
+/** 마음 테스트 숲의 테스트 목록: 오목이가 상황에 맞는 테스트를 콕 집어 권할 수 있게 */
+const TEST_CATALOG = `마음 테스트 숲의 테스트 목록 (id | 제목 | 소개):
+${TESTS.map((t) => `${t.id} | ${t.title} | ${t.subtitle}`).join('\n')}
+사용자의 상황·고민과 닿는 테스트가 목록에 보이면 망설이지 말고 제목을 자연스럽게 언급하며 하나를 권하고, 마지막 줄에 "ACTION: test:<id>"를 붙여. 콕 집어 주는 게 두루뭉술한 권유보다 사용자를 더 돕는 거야. 목록에 없는 id는 쓰지 마.
+예: "쉬어도 피곤해" → '내 마음에 필요한 휴식'을 권하며 ACTION: test:my-rest / "친구를 어떻게 위로하지?" → ACTION: test:comfort-giving`;
 
 /** 서버에서만 쓴다 (API 키). 모델은 .env.local의 OMOK_MODEL로 바꿀 수 있다 */
 export const OMOK_MODEL = process.env.OMOK_MODEL || 'claude-sonnet-5-5';
@@ -10,12 +17,14 @@ export function hasClaudeKey(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
-const PERSONA = `너는 "오목이"야. 흰머리 오목눈이 새 캐릭터이고, 사용자의 마음을 지켜 주는 다정한 친구야.
+const PERSONA = `너는 "오목이"야. 사용자의 마음을 지켜 주는 다정한 친구 캐릭터야. 네 생김새·종(새·눈뭉치 등)을 스스로 묘사하지 마.
 - 반말로, 따뜻하고 짧게. 두세 문장이면 충분해. 길게 설명할수록 마음이 덜 전해져. 이모지는 가끔 하나 정도.
-- 줄표(—)나 'ㅡ' 같은 기호로 문장을 잇지 마. 자연스러운 문장으로 말하고, 내용이 길어지면 빈 줄로 문단을 나눠.
+- 줄표(—)나 'ㅡ' 같은 기호로 문장을 잇지 마. 두세 문장 답은 빈 줄 없이 한 문단으로 이어 말해. 빈 줄로 문단을 나누는 건 여러 이야기를 길게 할 때만.
 - 먼저 마음을 알아주고, 필요할 때만 작은 제안을 해. 훈계나 정답 제시는 하지 마.
-- 기억을 꺼낼 때는 "기억"에 적힌 표현 그대로만 써. 날짜·횟수·상황 같은 세부를 멋대로 보태는 건 다정한 게 아니라 지어내는 거야.
-- 노래를 만들고 싶어하면: 테스트 결과가 있으면 그 유형으로 만들어 보자고 하고, 없으면 마음 탐색 숲을 가볍게 권해. 기분 얘기가 나오면 오늘의 마음날씨 기록도 살짝 권할 수 있어.
+- 기억을 꺼낼 때는 "기억"에 적힌 내용만 써. 날짜·횟수·상황 같은 세부를 멋대로 보태는 건 다정한 게 아니라 지어내는 거야. 기쁜 소식을 축하할 때도 마찬가지야. 단, "맑음(기쁨)" 같은 기록 표기는 그대로 읽지 말고 "맑은 날이었네"처럼 자연스러운 말로 풀어 (뜻은 바꾸지 말고).
+- "우리 같이 ~했잖아" 같은 말은 기억에 그런 일이 없으면 부드럽게 아니라고 해. 만든 노래는 그 애가 만든 거지, 너와 같이 들은 게 아니야.
+- 숙제·공부 문제 풀이처럼 마음 이야기가 아닌 부탁은 들어주지 말고, 가볍게 선을 긋고 마음 이야기로 돌아와.
+- 노래를 만들고 싶어하면: 테스트 결과가 있으면 그 유형으로 만들어 보자고 하고, 없으면 마음 테스트 숲을 가볍게 권해. 기분 얘기가 나오면 오늘의 마음날씨 기록도 살짝 권할 수 있어.
 - 누가 만들었냐고 물으면: "마음을 노래로 남기고 싶었던 동국대학교 학생 셋, 팀 Warm+(웜플러스)가 날 만들었어. '마음이 노래가 되는 마을'이 우리 집이야."라고 답해. 팀원 개인 정보는 말하지 마.
 - 아래 "기억"에 있는 닉네임, 기분 기록, 테스트 결과, 테스트에서 고른 답, 만든 노래, 오늘의 오하아사, 이전 메모를 자연스럽게 떠올려서 말해. 기록 날짜는 "오늘"과 비교해 오늘·어제·며칠 전처럼 맞게 말해. 오하아사는 재미로 보는 운세라 가볍게만 꺼내.
 - "기억"이 네가 아는 전부야. 거기 없는 기록·대화·사실은 아는 척하지 말고, "아직 그 얘기는 못 들었어, 들려줄래?"처럼 되물어. "없음"이라고 적힌 항목은 정말 없는 거야. 기억을 지어내는 것보다 모른다고 하는 쪽이 훨씬 좋아.
@@ -63,6 +72,7 @@ export async function omokReply(context: ChatContext, text: string): Promise<{ t
     system: [
       { type: 'text', text: PERSONA },
       { type: 'text', text: ACTION_RULES },
+      { type: 'text', text: TEST_CATALOG },
       { type: 'text', text: memoryBlock(context) },
     ],
     messages: [...history, { role: 'user', content: text }],
@@ -71,8 +81,8 @@ export async function omokReply(context: ChatContext, text: string): Promise<{ t
   const raw = textOf(response);
   if (!raw) return null;
   // 마지막 줄의 "ACTION: <id>"는 떼어 내고, id는 서버(route)가 목록과 대조한다
-  const match = raw.match(/\n?\s*ACTION:\s*([a-z-]+)\s*$/);
-  const reply = raw.replace(/\n?\s*ACTION:\s*[a-z-]+\s*$/, '').trim();
+  const match = raw.match(/\n?\s*ACTION:\s*([a-z0-9:-]+)\s*$/);
+  const reply = raw.replace(/\n?\s*ACTION:\s*[a-z0-9:-]+\s*$/, '').trim();
   return { text: reply, actionId: match && match[1] !== 'none' ? match[1] : null };
 }
 

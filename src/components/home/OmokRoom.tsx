@@ -115,7 +115,7 @@ function bubbleLine(state: AppState): { main: string; sub: string; href: string 
   const today = todayKey();
 
   // ① 아직 오목이와 이야기해 본 적 없음: 대화부터 소개
-  if (state.chat.messages.length === 0)
+  if (state.chat.messages.length === 0 && state.chat.archive.length === 0 && !state.chat.note)
     return { main: '처음 보는 얼굴이다! 난 오목이야', sub: '심심하면 언제든 말 걸어 줘', href: '/chat' };
 
   // ② 오늘 마음을 아직 기록 안 함: 마음날씨로

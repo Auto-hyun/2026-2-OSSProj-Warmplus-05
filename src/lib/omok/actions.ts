@@ -21,7 +21,8 @@ export function getAction(id: string | null | undefined): OmokAction | null {
 /** 모델에게 주는 버튼 규칙 (답장 마지막 줄의 ACTION: 표시는 서버가 떼어 낸다) */
 export const ACTION_RULES = `버튼: 답장 아래에 바로가기 버튼을 하나 붙일 수 있어. 어울릴 때만 답장의 마지막 줄에 "ACTION: <id>"를 한 줄로 적어 (이 줄은 사용자에게 보이지 않아). 어울리는 게 없으면 "ACTION: none".
 - make-song-test: 노래를 만들고 싶어하고, 기억에 테스트 결과가 있을 때
-- do-test: 심심해하거나 테스트를 하고 싶어할 때, 또는 노래를 만들고 싶은데 테스트 결과가 없을 때
+- test:<테스트 id>: 사용자의 상황·고민과 어울리는 테스트가 숲 목록에 있으면 그걸 콕 집어 권할 때. 목록의 id만 쓰고, 어울리는 게 있으면 do-test보다 이걸 먼저 써
+- do-test: 콕 집을 테스트가 없는데 심심해하거나 테스트를 하고 싶어할 때, 또는 노래를 만들고 싶은데 테스트 결과가 없을 때
 - make-song-words: 테스트 말고 지금 떠오르는 감정 단어로 노래를 만들고 싶어할 때
 - mood-today: 오늘 기분 이야기를 하는데 아직 오늘 기록이 없을 때
 - fortune: 운세나 오하아사 이야기가 나올 때

@@ -3,7 +3,7 @@ import { todayKey } from '@/lib/date';
 import type { Birth } from '@/lib/fortune';
 import type { Track } from '@/lib/music/types';
 import { createDefaultState } from './adapters';
-import type { AppState, ChatMessage, MoodEntry, OmokNote, PendingSong, Records, StorageAdapter, TestAnswer } from './types';
+import type { AppState, ChatMessage, ChatThread, MoodEntry, OmokNote, PendingSong, Records, StorageAdapter, TestAnswer } from './types';
 
 export const NICKNAME_MAX = 12;
 export const SONG_TITLE_MAX = 30;
@@ -22,10 +22,14 @@ export type AppStore = {
   /** 대화 한 줄 저장 (오래된 것이 앞에 쌓인다) */
   addChatMessage(message: Omit<ChatMessage, 'id' | 'at'>): ChatMessage;
   setOmokNote(note: Omit<OmokNote, 'updatedAt'>): void;
-  /** 오목이가 나를 잊는다: 대화와 메모(기억)를 모두 지운다 */
+  /** 오목이가 나를 잊는다: 지금 대화, 지난 대화, 메모(기억)를 모두 지운다 */
   forgetOmok(): void;
-  /** 화면의 대화만 지운다. 오목이 메모(기억)는 남긴다 */
-  clearChat(): void;
+  /** 새 대화: 지금 대화를 원문 그대로 지난 대화 목록에 넣고 빈 대화를 연다. 메모(기억)는 그대로 */
+  startNewChat(): void;
+  /** 지난 대화를 다시 열어 이어서 이야기한다 (지금 대화는 목록으로) */
+  openChat(id: string): void;
+  /** 지난 대화 하나를 지운다. 지금 대화 id면 지금 대화를 비운다 */
+  deleteChat(id: string): void;
   addPending(pending: Omit<PendingSong, 'startedAt'>): void;
   /** 작곡 완료: 곡들을 내 노래에 넣고 결과로 보여 준다 */
   completePending(taskId: string, tracks: Track[]): void;
@@ -68,6 +72,13 @@ export function createStore(adapter: StorageAdapter, clock: () => Date = () => n
   });
 
   const now = () => clock().toISOString();
+
+  /** 지금 대화를 지난 대화 한 칸으로 (id = 첫 줄 id) */
+  const archived = (): ChatThread => ({
+    id: state.chat.messages[0].id,
+    messages: state.chat.messages,
+    notedCount: state.chat.note?.messageCount ?? 0,
+  });
 
   const recordMood: AppStore['recordMood'] = (mood, options = {}) => {
     const day = todayKey(clock());
@@ -117,7 +128,9 @@ export function createStore(adapter: StorageAdapter, clock: () => Date = () => n
 
     addChatMessage(message) {
       const at = now();
-      const saved: ChatMessage = { ...message, id: `${at}-${state.chat.messages.length}`, at };
+      // id는 대화 목록 전체에서 겹치지 않게 (지난 대화 첫 줄 id가 그 대화의 id)
+      const count = state.chat.messages.length + state.chat.archive.reduce((n, t) => n + t.messages.length, 0);
+      const saved: ChatMessage = { ...message, id: `${at}-${count}`, at };
       set({ ...state, chat: { ...state.chat, messages: [...state.chat.messages, saved] } });
       return saved;
     },
@@ -126,14 +139,34 @@ export function createStore(adapter: StorageAdapter, clock: () => Date = () => n
       set({ ...state, chat: { ...state.chat, note: { ...note, updatedAt: now() } } });
     },
 
-    clearChat() {
-      // 메모가 정리한 대화 수도 0으로 (새 대화가 다시 쌓이면 이어서 정리)
+    startNewChat() {
+      if (state.chat.messages.length === 0) return;
+      // 메모가 정리한 줄 수는 지난 대화에 붙여 두고, 새 대화는 0부터 센다
+      const archive = [archived(), ...state.chat.archive];
       const note = state.chat.note && { ...state.chat.note, messageCount: 0 };
-      set({ ...state, chat: { messages: [], note } });
+      set({ ...state, chat: { messages: [], archive, note } });
+    },
+
+    openChat(id) {
+      const target = state.chat.archive.find((t) => t.id === id);
+      if (!target) return;
+      const rest = state.chat.archive.filter((t) => t.id !== id);
+      const archive = state.chat.messages.length > 0 ? [archived(), ...rest] : rest;
+      const note = state.chat.note && { ...state.chat.note, messageCount: target.notedCount };
+      set({ ...state, chat: { messages: target.messages, archive, note } });
+    },
+
+    deleteChat(id) {
+      if (state.chat.messages[0]?.id === id) {
+        const note = state.chat.note && { ...state.chat.note, messageCount: 0 };
+        set({ ...state, chat: { ...state.chat, messages: [], note } });
+        return;
+      }
+      set({ ...state, chat: { ...state.chat, archive: state.chat.archive.filter((t) => t.id !== id) } });
     },
 
     forgetOmok() {
-      set({ ...state, chat: { messages: [], note: null } });
+      set({ ...state, chat: { messages: [], archive: [], note: null } });
     },
 
     addPending(pending) {

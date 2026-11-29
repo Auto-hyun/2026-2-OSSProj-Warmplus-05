@@ -25,8 +25,11 @@ export type MoodEntry = {
 export type ChatAction = { label: string; href: string };
 export type ChatMessage = { id: string; role: 'user' | 'omok'; text: string; at: string; crisis?: boolean; action?: ChatAction };
 
-/** 대화가 쌓이면 오목이가 정리해 두는 나에 대한 메모 (요약은 Claude API 연결 후) */
+/** 대화가 쌓이면 오목이가 정리해 두는 나에 대한 메모. messageCount = 지금 대화 중 메모에 담은 줄 수 */
 export type OmokNote = { summary: string; updatedAt: string; messageCount: number };
+
+/** 지난 대화 하나 (원문 그대로 보관). notedCount = 그 대화 중 메모에 담은 줄 수 (다시 열면 이어서 정리) */
+export type ChatThread = { id: string; messages: ChatMessage[]; notedCount: number };
 
 /** 내가 만든 노래 (작곡 한 번에 2곡씩 생긴다) */
 export type Song = {
@@ -82,8 +85,8 @@ export type AppState = {
   songs: Song[];
   /** 하루 하나, 최근 날이 앞 */
   moods: MoodEntry[];
-  /** 오목이 대화: 이 기기에만 저장. messages는 오래된 것이 앞 */
-  chat: { messages: ChatMessage[]; note: OmokNote | null };
+  /** 오목이 대화: 이 기기에만 저장. messages = 지금 대화(오래된 줄이 앞), archive = 지난 대화들(최근 대화가 앞) */
+  chat: { messages: ChatMessage[]; archive: ChatThread[]; note: OmokNote | null };
   pending: PendingSong[];
   outcome: ComposeOutcome | null;
 };
