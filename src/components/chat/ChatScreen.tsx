@@ -2,19 +2,29 @@
 
 import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { ChatTeardropDotsIcon, PhoneCallIcon } from '@phosphor-icons/react';
+import { ChatsCircleIcon, ChatTeardropDotsIcon, PhoneCallIcon, PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { Omok } from '@/components/omok/Omok';
 import { Button } from '@/components/ui/Button';
 import { todayKey } from '@/lib/date';
 import { track } from '@/lib/events';
 import { buildChatContext } from '@/lib/omok/context';
+import type { ChatMessage } from '@/lib/storage/types';
 import { getBrowserStore, useApp, useStore } from '@/lib/storage/useApp';
 import { cn } from '@/lib/cn';
 
 const MAX_LENGTH = 500;
 /** 대화가 이만큼 쌓일 때마다 오목이 메모 갱신 */
 const NOTE_EVERY = 20;
+
+/** 시간대에 맞는 첫인사 (아침·낮·저녁·밤) */
+function timeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 11) return '좋은 아침! 오늘 하루, 어떤 마음으로 시작하고 있어?';
+  if (hour >= 11 && hour < 17) return '오늘 하루, 지금까지는 어때? 얘기해 줘.';
+  if (hour >= 17 && hour < 22) return '하루 마무리할 시간이네. 오늘은 어떤 하루였어?';
+  return '이 시간까지 안 잤구나. 무슨 생각 하고 있었어?';
+}
 
 /** 처음 들어올 때 한 번 보여 주는 안내 팝업을 봤는지 */
 const NOTICE_KEY = 'chat-notice-seen';
@@ -61,6 +71,7 @@ export function ChatScreen() {
   const noticeSeen = useSyncExternalStore(noopSubscribe, noticeSeenInStorage, () => true);
   const [noticeClosed, setNoticeClosed] = useState(false);
   const [forgetOpen, setForgetOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
 
   function closeNotice() {
     setNoticeClosed(true);
@@ -129,16 +140,25 @@ export function ChatScreen() {
     }
   }
 
-  // 날이 바뀌면 지난 대화는 메모로 정리하고 비운다. 정리에 실패하면(오프라인 등) 지우지 않고 그대로 둔다
-  const lastAt = messages?.length ? messages[messages.length - 1].at : null;
+  // 대화창에 들어왔을 때 지금 대화가 어제 이전 것이면 메모로 정리하고 대화 목록으로 넘긴 뒤 새 대화를 연다.
+  // 정리에 실패하면(오프라인 등) 다음에 다시 하도록 그대로 둔다. 들어올 때 한 번만 본다 (목록에서 지난 대화를 다시 열면 그대로 이어 간다)
   useEffect(() => {
-    if (!lastAt || todayKey(new Date(lastAt)) === todayKey()) return;
+    const { chat } = getBrowserStore().getState();
+    const last = chat.messages[chat.messages.length - 1];
+    if (!last || todayKey(new Date(last.at)) === todayKey()) return;
     void refreshNote(true).then((ok) => {
-      if (ok) store.clearChat();
+      if (ok) store.startNewChat();
     });
-    // refreshNote·store는 바뀌지 않는 참조라 lastAt만 본다
+    // 들어올 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastAt]);
+  }, []);
+
+  /** 새 대화: 지금 대화를 메모에 정리해 두고(실패해도 진행) 목록으로 넘긴다 */
+  async function newChat() {
+    setListOpen(false);
+    await refreshNote(true);
+    store.startNewChat();
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -162,8 +182,8 @@ export function ChatScreen() {
             <Omok pose="hello" height={96} className="shrink-0" />
             <p className="rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5">
               {hasNote
-                ? '오늘 하루는 어땠어? 편하게 이야기해 줘.'
-                : '안녕, 나는 오목이야! 흰머리 오목눈이 새고, 네 마음 이야기를 듣는 친구야. 고민도 자랑도 다 괜찮아 — 오늘 하루는 어땠어?'}
+                ? timeGreeting()
+                : `안녕! 난 오목이야.\n네 얘기 듣는 걸 세상에서 제일 좋아해. 여기선 뭐든 편하게, 네 속도대로 이야기하자.\n${timeGreeting()}`}
             </p>
           </div>
         )}
@@ -218,7 +238,7 @@ export function ChatScreen() {
               <h2 className="mt-3 text-lg font-bold text-cocoa-900">오목이와 이야기하기 전에</h2>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-ink-600">
-              오목이와 나눈 대화는 이 기기에만 저장되고, 하루가 지나면 오목이가 메모로 정리해 기억해요. 오목이는 상담사가 아니에요. 많이 힘들 땐
+              오목이와 나눈 대화는 이 기기에만 저장돼요. 지난 대화는 위쪽 대화 목록에서 다시 볼 수 있고, 오목이는 대화를 메모로 정리해 기억해요. 오목이는 상담사가 아니에요. 많이 힘들 땐
               109(자살예방 상담전화)에 전화해 주세요.
             </p>
             <Button onClick={closeNotice} className="mt-4 w-full">
@@ -237,7 +257,7 @@ export function ChatScreen() {
               <h2 className="mt-3 text-lg font-bold text-cocoa-900">오목이가 나를 잊게 할까?</h2>
             </div>
             <p className="mt-3 text-center text-sm leading-relaxed text-ink-600">
-              대화와 오목이가 정리해 둔 메모가 모두 지워져요.
+              지난 대화를 포함한 모든 대화와 오목이가 정리해 둔 메모가 지워져요.
               <br />
               지운 기억은 되돌릴 수 없어요.
             </p>
@@ -259,6 +279,97 @@ export function ChatScreen() {
           </div>
         </div>
       )}
+
+      {listOpen && <ChatList onClose={() => setListOpen(false)} onNew={newChat} />}
+    </div>
+  );
+}
+
+/** 대화 제목: 첫 번째로 한 말 (없으면 오목이 인사) */
+function chatTitle(messages: ChatMessage[]): string {
+  const first = messages.find((m) => m.role === 'user') ?? messages[0];
+  const text = first.text.replace(/\s+/g, ' ').trim();
+  return text.length > 26 ? `${text.slice(0, 26)}…` : text;
+}
+
+/** 11월 26일 (수) */
+function chatDate(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
+}
+
+/** 대화 목록 (Claude처럼): 지금 대화 + 지난 대화들. 누르면 그 대화를 이어 가고, 하나씩 지울 수 있다 */
+function ChatList({ onClose, onNew }: { onClose: () => void; onNew: () => void }) {
+  const store = useStore();
+  const current = useApp((s) => s.chat.messages);
+  const archive = useApp((s) => s.chat.archive);
+  // 지우기는 두 번 눌러야 (휴지통 → 정말 지우기)
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  if (!current || !archive) return null;
+
+  const items: { id: string; messages: ChatMessage[]; now: boolean }[] = [
+    ...(current.length > 0 ? [{ id: current[0].id, messages: current, now: true }] : []),
+    ...archive.map((t) => ({ id: t.id, messages: t.messages, now: false })),
+  ];
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="대화 목록" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5" onClick={onClose}>
+      <div className="flex max-h-[85dvh] w-full max-w-[400px] flex-col rounded-3xl bg-bg p-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-1 pb-3">
+          <h2 className="text-lg font-bold text-cocoa-900">대화 목록</h2>
+          <button type="button" aria-label="닫기" onClick={onClose} className="grid size-9 place-items-center rounded-xl text-taupe-500 active:bg-black/5">
+            <XIcon size={20} aria-hidden />
+          </button>
+        </div>
+        <Button onClick={onNew} disabled={current?.length === 0} className="w-full gap-1.5">
+          <PlusIcon size={18} aria-hidden />새 대화 시작하기
+        </Button>
+        {items.length === 0 ? (
+          <p className="py-8 text-center text-sm text-taupe-500">아직 나눈 대화가 없어요.</p>
+        ) : (
+          <ul className="mt-3 -mx-1 flex-1 space-y-1.5 overflow-y-auto px-1">
+            {items.map((item) => (
+              <li key={item.id} className={cn('flex items-center gap-1 rounded-2xl border', item.now ? 'border-leaf-600/40 bg-leaf-600/10' : 'border-cream-line bg-surface')}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!item.now) store.openChat(item.id);
+                    onClose();
+                  }}
+                  className="min-w-0 flex-1 px-4 py-3 text-left active:opacity-70"
+                >
+                  <span className="block truncate text-[15px] font-semibold text-cocoa-900">{chatTitle(item.messages)}</span>
+                  <span className="mt-0.5 block text-xs text-taupe-500">
+                    {item.now && <b className="mr-1 font-semibold text-leaf-600">지금 대화</b>}
+                    {chatDate(item.messages[0].at)} · {item.messages.length}줄
+                  </span>
+                </button>
+                {confirmId === item.id ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      store.deleteChat(item.id);
+                      setConfirmId(null);
+                    }}
+                    className="mr-2 shrink-0 rounded-full px-3 py-1.5 text-xs font-bold text-danger active:bg-black/5"
+                  >
+                    정말 지우기
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label="이 대화 지우기"
+                    onClick={() => setConfirmId(item.id)}
+                    className="mr-1 grid size-10 shrink-0 place-items-center rounded-full text-taupe-500 active:bg-black/5"
+                  >
+                    <TrashIcon size={18} aria-hidden />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

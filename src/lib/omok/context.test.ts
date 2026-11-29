@@ -99,20 +99,48 @@ describe('오목이 대화 맥락', () => {
     expect(buildChatContext(store.getState(), '2026-11-17').songs).toEqual(['2026-11-17 노래 만들기 (유형: 맑은 종소리) · 저장 안 함']);
   });
 
-  it('대화를 지워도 오목이 메모(기억)는 남는다', () => {
+  it('새 대화를 열면 지난 대화는 원문 그대로 목록에 남고, 메모(기억)도 남는다', () => {
     const store = createStore(createMemoryAdapter());
-    store.addChatMessage({ role: 'user', text: '안녕' });
+    const first = store.addChatMessage({ role: 'user', text: '안녕' });
     store.setOmokNote({ summary: '인사를 잘 함', messageCount: 1 });
-    store.clearChat();
+    store.startNewChat();
+    const { chat } = store.getState();
+    expect(chat.messages).toEqual([]);
+    expect(chat.archive).toEqual([{ id: first.id, messages: [first], notedCount: 1 }]);
+    expect(chat.note).toMatchObject({ summary: '인사를 잘 함', messageCount: 0 });
+  });
+
+  it('지난 대화를 다시 열면 이어서 이야기하고, 지금 대화는 목록으로 간다', () => {
+    const store = createStore(createMemoryAdapter());
+    const old = store.addChatMessage({ role: 'user', text: '어제 얘기' });
+    store.setOmokNote({ summary: 'x', messageCount: 1 });
+    store.startNewChat();
+    const now = store.addChatMessage({ role: 'user', text: '오늘 얘기' });
+    store.openChat(old.id);
+    const { chat } = store.getState();
+    expect(chat.messages).toEqual([old]);
+    expect(chat.archive.map((t) => t.id)).toEqual([now.id]);
+    // 다시 연 대화는 메모에 이미 담은 줄 수부터 이어서 정리한다
+    expect(chat.note?.messageCount).toBe(1);
+  });
+
+  it('대화 하나만 지울 수 있다 (지난 대화 / 지금 대화)', () => {
+    const store = createStore(createMemoryAdapter());
+    const old = store.addChatMessage({ role: 'user', text: '지난 대화' });
+    store.startNewChat();
+    const now = store.addChatMessage({ role: 'user', text: '지금 대화' });
+    store.deleteChat(old.id);
+    expect(store.getState().chat.archive).toEqual([]);
+    store.deleteChat(now.id);
     expect(store.getState().chat.messages).toEqual([]);
-    expect(store.getState().chat.note).toMatchObject({ summary: '인사를 잘 함', messageCount: 0 });
   });
 
   it('기억까지 지우기', () => {
     const store = createStore(createMemoryAdapter());
     store.addChatMessage({ role: 'user', text: '안녕' });
     store.setOmokNote({ summary: 'x', messageCount: 1 });
+    store.startNewChat();
     store.forgetOmok();
-    expect(store.getState().chat).toEqual({ messages: [], note: null });
+    expect(store.getState().chat).toEqual({ messages: [], archive: [], note: null });
   });
 });

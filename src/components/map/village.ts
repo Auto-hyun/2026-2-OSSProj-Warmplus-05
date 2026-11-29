@@ -4,7 +4,7 @@
 export const MAP_W = 941;
 export const MAP_H = 1672;
 /** 화면이 그림보다 짧으면 위쪽 하늘을 이만큼까지 잘라 낸다 (그 이상 짧으면 그림 전체가 작아진다) */
-const SKY_CROP = 0.12;
+export const SKY_CROP = 0.12;
 /** 그림 맨 위 하늘색: 키 큰 휴대폰에서 그림 위로 남는 자리를 이 색으로 이어 칠한다 */
 export const SKY = '#d3d4ea';
 
@@ -43,10 +43,17 @@ export const placeStyle = (p: Place) => ({ left: pct(p.at.x, MAP_W), top: pct(p.
  * 홈에서 문을 지나 지도로 막 도착했는지. 전환이 끝나는 순간 표시해 두면,
  * 지도 화면이 그 직후에 열릴 때 제목이 부드럽게 나오고 건물이 살짝 통통 튄다 (바로 들어온 경우엔 그냥 보인다)
  */
-let arrivedAt = 0;
+// 화면을 그리는 중에 Date.now()를 읽으면 배포 빌드(미리 그리기)가 멈춘다: 표시를 켰다가 1.5초 뒤 끈다
+let arrived = false;
 export function markVillageArrival() {
-  arrivedAt = Date.now();
+  arrived = true;
+  setTimeout(() => {
+    arrived = false;
+  }, 1500);
 }
 export function justArrivedInVillage() {
-  return Date.now() - arrivedAt < 1500;
+  return arrived;
 }
+
+/** 지도에서 오목이 집을 누르면 보내는 신호: 하단 바(TabBar)가 받아 '지도 → 집' 문 전환을 띄운다 (화면이 바뀌어도 전환이 이어지게) */
+export const ENTER_HOME_EVENT = 'village:enter-home';

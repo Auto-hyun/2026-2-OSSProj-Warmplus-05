@@ -10,7 +10,7 @@ import { ROUND } from '@/components/ui/RoundButton';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { useLockScroll } from '@/lib/useLockScroll';
-import { justArrivedInVillage, MAP_BOX_STYLE, PLACES, placeStyle, SKY } from './village';
+import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOX_STYLE, PLACES, placeStyle, SKY } from './village';
 
 /**
  * 이름표 그림(public/village/name-sign.webp, 480×161)을 9분할로 늘린다. 원본 기준 위 44px(고리 포함)·아래 28px·양옆 90px는 그대로 두고
@@ -131,7 +131,18 @@ export function MapScreen() {
             return (
               <li key={p.name}>
                 {p.href ? (
-                  <Link href={p.href} aria-label={p.name} className={className} style={style}>
+                  <Link
+                    href={p.href}
+                    aria-label={p.name}
+                    className={className}
+                    style={style}
+                    onClick={(e) => {
+                      // 오목이 집은 문을 열고 걸어 들어가는 전환으로 (하단 바가 띄운다)
+                      if (p.href !== '/') return;
+                      e.preventDefault();
+                      window.dispatchEvent(new Event(ENTER_HOME_EVENT));
+                    }}
+                  >
                     {content}
                   </Link>
                 ) : (

@@ -2,7 +2,7 @@ import { isMoodId } from '@/data/moods';
 import { isValidDayKey } from '@/lib/date';
 import type { Birth } from '@/lib/fortune';
 import { isSongSource } from '@/lib/music/prompt';
-import type { AppState, ChatMessage, ComposeOutcome, MoodEntry, OmokNote, PendingSong, Song, StorageAdapter, TestRecord } from './types';
+import type { AppState, ChatMessage, ChatThread, ComposeOutcome, MoodEntry, OmokNote, PendingSong, Song, StorageAdapter, TestRecord } from './types';
 
 export const STORAGE_KEY = 'omok:v1';
 export const BACKUP_KEY = 'omok:v1:backup';
@@ -14,7 +14,7 @@ export function createDefaultState(): AppState {
     tests: [],
     songs: [],
     moods: [],
-    chat: { messages: [], note: null },
+    chat: { messages: [], archive: [], note: null },
     pending: [],
     outcome: null,
   };
@@ -58,6 +58,13 @@ function isChatMessage(v: unknown): v is ChatMessage {
     isString(v.at) &&
     (v.crisis === undefined || typeof v.crisis === 'boolean')
   );
+}
+
+function parseThread(v: unknown): ChatThread | null {
+  if (!isObject(v) || !isString(v.id)) return null;
+  const messages = listOf(v.messages, isChatMessage);
+  if (messages.length === 0) return null;
+  return { id: v.id, messages, notedCount: typeof v.notedCount === 'number' ? v.notedCount : 0 };
 }
 
 function parseNote(v: unknown): OmokNote | null {
@@ -121,6 +128,8 @@ export function parseState(raw: string | null): AppState | null {
     moods: listOf(data.moods, isMoodEntry),
     chat: {
       messages: isObject(data.chat) ? listOf(data.chat.messages, isChatMessage) : [],
+      // 대화 목록 이전에 저장된 기록에는 archive가 없다 → 빈 목록
+      archive: isObject(data.chat) && Array.isArray(data.chat.archive) ? data.chat.archive.map(parseThread).filter((t) => t !== null) : [],
       note: isObject(data.chat) ? parseNote(data.chat.note) : null,
     },
     pending: listOf(data.pending, isPending),

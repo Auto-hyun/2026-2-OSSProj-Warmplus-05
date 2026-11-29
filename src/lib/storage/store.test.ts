@@ -201,7 +201,7 @@ describe('parseState', () => {
       tests: [{ testId: 'example', resultId: 'a', at: 'x' }],
       songs: [],
       moods: [{ day: '2026-10-18', mood: 'calm', source: 'checkin', at: 'x' }],
-      chat: { messages: [], note: null },
+      chat: { messages: [], archive: [], note: null },
       pending: [],
       outcome: null,
     });
