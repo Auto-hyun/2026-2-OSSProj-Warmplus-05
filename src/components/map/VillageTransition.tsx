@@ -205,7 +205,7 @@ export function VillageTransition({ onDone }: { onDone: () => void }) {
       {/* 방: 홈과 같은 상자. 원래 방 그림 → 문 구멍 낸 방 그림 → 문틀 → 바닥 빛 → 감정 친구들 */}
       <div
         className="absolute top-0 left-1/2 -translate-x-1/2"
-        style={{ aspectRatio: `${ROOM_W} / ${ROOM_H}`, width: `max(100%, calc((100dvh - 76px) * ${ROOM_W / ROOM_H}))` }}
+        style={{ aspectRatio: `${ROOM_W} / ${ROOM_H}`, width: `max(100%, calc((100dvh - 68px) * ${ROOM_W / ROOM_H}))` }}
       >
         <div ref={roomRef} className="absolute inset-0 origin-top-left">
           {/* 방 그림 아래 남는 자리 (홈 바탕색) */}
