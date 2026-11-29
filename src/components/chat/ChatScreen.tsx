@@ -1,19 +1,23 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import { ChatsCircleIcon, ChatTeardropDotsIcon, PhoneCallIcon, PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { Omok } from '@/components/omok/Omok';
 import { Button } from '@/components/ui/Button';
+import { getMood } from '@/data/moods';
+import { getTest, getTestResult } from '@/data/tests';
 import { todayKey } from '@/lib/date';
 import { track } from '@/lib/events';
 import { buildChatContext } from '@/lib/omok/context';
-import type { ChatMessage } from '@/lib/storage/types';
+import type { AppState, ChatMessage } from '@/lib/storage/types';
 import { getBrowserStore, useApp, useStore } from '@/lib/storage/useApp';
 import { cn } from '@/lib/cn';
 
 const MAX_LENGTH = 500;
+/** 입력칸이 늘어나는 최대 높이 (16px 글자 4줄 + 위아래 여백) */
+const INPUT_MAX_HEIGHT = 4 * 24 + 24;
 /** 대화가 이만큼 쌓일 때마다 오목이 메모 갱신 */
 const NOTE_EVERY = 20;
 
@@ -24,6 +28,27 @@ function timeGreeting(): string {
   if (hour >= 11 && hour < 17) return '오늘 하루, 지금까지는 어때? 얘기해 줘.';
   if (hour >= 17 && hour < 22) return '하루 마무리할 시간이네. 오늘은 어떤 하루였어?';
   return '이 시간까지 안 잤구나. 무슨 생각 하고 있었어?';
+}
+
+/**
+ * 대화하다 오목이가 권한 곳(테스트·노래·마음날씨)에 다녀오면, 그 사이 새로 생긴 기록을 보고 오목이가 먼저 말을 건다.
+ * 오늘 대화 중일 때만, 마지막 말 뒤에 생긴 기록 중 가장 최근 것 하나로. 정해진 문장이라 API를 쓰지 않는다
+ */
+function returnLine(state: AppState): string | null {
+  const last = state.chat.messages[state.chat.messages.length - 1];
+  if (!last || todayKey(new Date(last.at)) !== todayKey()) return null;
+  const after = (iso: string) => iso > last.at;
+  const events: { at: string; line: string }[] = [];
+  const song = state.songs.find((x) => after(x.createdAt));
+  if (song) events.push({ at: song.createdAt, line: `「${song.title}」 완성됐구나! 들어 보니까 어때?` });
+  const test = state.tests.find((x) => after(x.at));
+  const psych = test && getTest(test.testId);
+  const result = test && psych && getTestResult(psych, test.resultId);
+  if (test && result) events.push({ at: test.at, line: `‘${result.name}’ 나왔네! 결과 보니까 어땠어?` });
+  const mood = state.moods.find((x) => after(x.at));
+  if (mood) events.push({ at: mood.at, line: `오늘 마음날씨는 ${getMood(mood.mood).weather}! 무슨 일 있었는지 들려줄래?` });
+  events.sort((a, b) => (a.at < b.at ? 1 : -1));
+  return events[0]?.line ?? null;
 }
 
 /** 처음 들어올 때 한 번 보여 주는 안내 팝업을 봤는지 */
@@ -80,13 +105,41 @@ export function ChatScreen() {
     } catch {}
   }
 
-  // 하단 입력창이 sticky로 떠 있어서 scrollIntoView로는 마지막 말풍선이 입력창 뒤에 숨는다 — 문서 끝까지 내린다
+  // 말풍선 영역만 스크롤된다: 새 말이 생기면 맨 아래로
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const lastTopRef = useRef(0);
   useEffect(() => {
-    window.scrollTo({ top: document.documentElement.scrollHeight });
+    const box = scrollRef.current;
+    if (!box) return;
+    box.scrollTop = box.scrollHeight;
+    // 자동으로 내린 것은 손가락 스크롤로 치지 않는다 (들어오자마자 제목이 숨지 않게)
+    lastTopRef.current = box.scrollTop;
   }, [messages?.length, sending]);
 
-  async function send(e: FormEvent) {
-    e.preventDefault();
+  // 손가락을 위로 밀면(아래 대화 쪽으로) 제목 줄이 숨고, 살짝 내리면 다시 나온다
+  const [headerHidden, setHeaderHidden] = useState(false);
+  function onScroll() {
+    const box = scrollRef.current;
+    if (!box) return;
+    const top = box.scrollTop;
+    const delta = top - lastTopRef.current;
+    lastTopRef.current = top;
+    if (top <= 0) setHeaderHidden(false);
+    else if (delta > 6) setHeaderHidden(true);
+    else if (delta < -6) setHeaderHidden(false);
+  }
+
+  // 입력칸: 쓰다가 끝까지 차면 아래 줄로 내려가며 4줄까지 늘어난다
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, INPUT_MAX_HEIGHT)}px`;
+  }, [text]);
+
+  async function send(e?: FormEvent) {
+    e?.preventDefault();
     const trimmed = text.trim();
     if (!trimmed || sending) return;
     // 맥락은 내 말을 넣기 전 기록으로 만든다 (내 말은 text로 따로 보낸다)
@@ -153,6 +206,14 @@ export function ChatScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 다녀와서 돌아오면 오목이가 먼저 말 걸기 (들어올 때 한 번)
+  useEffect(() => {
+    const line = returnLine(getBrowserStore().getState());
+    if (line) store.addChatMessage({ role: 'omok', text: line });
+    // 들어올 때 한 번만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /** 새 대화: 지금 대화를 메모에 정리해 두고(실패해도 진행) 목록으로 넘긴다 */
   async function newChat() {
     setListOpen(false);
@@ -160,27 +221,38 @@ export function ChatScreen() {
     store.startNewChat();
   }
 
+  // 엔터: 컴퓨터에선 보내기(Shift+엔터는 줄바꿈), 휴대폰에선 줄바꿈 (보내기는 버튼)
+  function onInputKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+    e.preventDefault();
+    void send();
+  }
+
   return (
-    <div className="flex min-h-dvh flex-col">
-      <AppBar
-        title="오목이와 대화"
-        backHref="/"
-        right={
-          <button
-            type="button"
-            aria-label="오목이가 나를 잊게 하기"
-            onClick={() => setForgetOpen(true)}
-            className="grid size-[52px] place-items-center rounded-full active:bg-black/5"
-          >
-            <Omok pose="hello" height={50} />
-          </button>
-        }
-      />
-      <div className="flex-1 space-y-3 px-4 pb-4">
+    // 휴대폰 한 화면에 고정: 키보드가 올라와도 제목·입력칸은 제자리, 말풍선 부분만 스크롤된다
+    <div className="fixed inset-y-0 left-1/2 flex h-dvh w-full max-w-[480px] -translate-x-1/2 flex-col bg-bg">
+      <div className={cn('shrink-0 overflow-hidden transition-[max-height] duration-200', headerHidden ? 'max-h-0' : 'max-h-28')}>
+        <AppBar
+          title="오목이와 대화"
+          backHref="/"
+          right={
+            <button
+              type="button"
+              aria-label="대화 목록"
+              onClick={() => setListOpen(true)}
+              className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5"
+            >
+              <ChatsCircleIcon size={26} aria-hidden />
+            </button>
+          }
+        />
+      </div>
+      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pt-2 pb-4">
         {messages?.length === 0 && (
           <div className="flex items-center gap-2 pt-2">
             <Omok pose="hello" height={96} className="shrink-0" />
-            <p className="rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5">
+            <p className="rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5 whitespace-pre-wrap">
               {hasNote
                 ? timeGreeting()
                 : `안녕! 난 오목이야.\n네 얘기 듣는 걸 세상에서 제일 좋아해. 여기선 뭐든 편하게, 네 속도대로 이야기하자.\n${timeGreeting()}`}
@@ -212,17 +284,22 @@ export function ChatScreen() {
         </ul>
         {sending && <p className="text-sm text-ink-400">오목이가 생각 중…</p>}
       </div>
-      <form onSubmit={send} className="sticky bottom-0 flex gap-2 border-t border-line bg-bg px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+      <form onSubmit={send} className="flex shrink-0 items-end gap-2 border-t border-line bg-bg px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
         <label htmlFor="chat-input" className="sr-only">
           오목이에게 할 말
         </label>
-        <input
+        {/* 16px 글자: 아이폰에서 입력칸을 누를 때 화면이 확대되지 않게. 자동완성은 꺼서 지난 대화 문장이 뜨지 않게 */}
+        <textarea
           id="chat-input"
+          ref={inputRef}
+          rows={1}
           value={text}
           maxLength={MAX_LENGTH}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={onInputKey}
           placeholder="오목이에게 말하기"
-          className="h-12 min-w-0 flex-1 rounded-2xl border border-line bg-surface px-4"
+          autoComplete="off"
+          className="min-h-12 min-w-0 flex-1 resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-base leading-6"
         />
         <Button type="submit" disabled={!text.trim() || sending}>
           보내기
@@ -237,10 +314,12 @@ export function ChatScreen() {
               <Omok pose="hello" height={140} />
               <h2 className="mt-3 text-lg font-bold text-cocoa-900">오목이와 이야기하기 전에</h2>
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-ink-600">
-              오목이와 나눈 대화는 이 기기에만 저장돼요. 지난 대화는 위쪽 대화 목록에서 다시 볼 수 있고, 오목이는 대화를 메모로 정리해 기억해요. 오목이는 상담사가 아니에요. 많이 힘들 땐
-              109(자살예방 상담전화)에 전화해 주세요.
-            </p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-600">
+              <li>대화는 이 휴대폰에만 저장되고, 우리 서버에는 남지 않아요.</li>
+              <li>운영팀도 대화 내용을 볼 수 없어요.</li>
+              <li>폰을 바꾸거나 브라우저 데이터를 지우면 대화도 사라져요.</li>
+            </ul>
+            <p className="mt-3 text-[13px] leading-relaxed text-taupe-500">오목이는 상담사가 아니에요. 많이 힘들 땐 109(자살예방 상담전화)에 전화해 주세요.</p>
             <Button onClick={closeNotice} className="mt-4 w-full">
               확인했어요
             </Button>
@@ -248,12 +327,12 @@ export function ChatScreen() {
         </div>
       )}
 
-      {/* 오목이 얼굴을 누르면: 나를 잊게 하기 (대화+메모 완전 삭제) */}
+      {/* 대화 목록 맨 아래 버튼: 나를 잊게 하기 (지난 대화+메모 완전 삭제) */}
       {forgetOpen && (
         <div role="dialog" aria-modal="true" aria-label="오목이가 나를 잊게 하기" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5" onClick={() => setForgetOpen(false)}>
           <div className="w-full max-w-[400px] rounded-3xl bg-bg p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-col items-center text-center">
-              <Omok pose="question" height={72} />
+              <Omok pose="hello" height={120} />
               <h2 className="mt-3 text-lg font-bold text-cocoa-900">오목이가 나를 잊게 할까?</h2>
             </div>
             <p className="mt-3 text-center text-sm leading-relaxed text-ink-600">
@@ -280,7 +359,16 @@ export function ChatScreen() {
         </div>
       )}
 
-      {listOpen && <ChatList onClose={() => setListOpen(false)} onNew={newChat} />}
+      {listOpen && (
+        <ChatList
+          onClose={() => setListOpen(false)}
+          onNew={newChat}
+          onForget={() => {
+            setListOpen(false);
+            setForgetOpen(true);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -299,7 +387,7 @@ function chatDate(iso: string): string {
 }
 
 /** 대화 목록 (Claude처럼): 지금 대화 + 지난 대화들. 누르면 그 대화를 이어 가고, 하나씩 지울 수 있다 */
-function ChatList({ onClose, onNew }: { onClose: () => void; onNew: () => void }) {
+function ChatList({ onClose, onNew, onForget }: { onClose: () => void; onNew: () => void; onForget: () => void }) {
   const store = useStore();
   const current = useApp((s) => s.chat.messages);
   const archive = useApp((s) => s.chat.archive);
@@ -369,6 +457,14 @@ function ChatList({ onClose, onNew }: { onClose: () => void; onNew: () => void }
             ))}
           </ul>
         )}
+        {/* 오목이 기억 관리: 계속 기억해 줘 / 전부 잊어줘 는 누르면 고른다 */}
+        <button
+          type="button"
+          onClick={onForget}
+          className="mt-3 shrink-0 self-center rounded-full px-3 py-2 text-[13px] text-taupe-500 underline underline-offset-2 active:bg-black/5"
+        >
+          오목이가 나를 잊게 하기
+        </button>
       </div>
     </div>
   );

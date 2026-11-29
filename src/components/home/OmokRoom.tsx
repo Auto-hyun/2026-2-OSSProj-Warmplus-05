@@ -167,7 +167,7 @@ export function OmokRoom() {
       {/* 상단: 왼쪽 마을 안내(?), 가운데 오늘의 마음날씨, 오른쪽 내 기록(음표). 처음 온 사람에겐 안내가 한 번 저절로 열린다 */}
       <header className="absolute inset-x-0 top-0 z-20 grid grid-cols-[64px_1fr_64px] items-center gap-2 px-4 pt-[calc(env(safe-area-inset-top)+10px)]">
         <h1 className="sr-only">오목이네</h1>
-        <VillageGuide auto />
+        <VillageGuide />
         <div className="mx-auto w-full max-w-[280px] min-w-0">
           <DailyMoodQuiz />
         </div>
