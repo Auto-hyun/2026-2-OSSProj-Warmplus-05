@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn';
 /** public/omok에 있는 오목이 그림 (가로, 세로 px) */
 const POSES = {
   branch: [429, 281], // 나뭇가지에 앉은 오목이 (홈)
-  hello: [169, 204],
+  hello: [360, 356], // 폰으로 대화하는 분홍 털뭉치 (대화 화면)
   music: [198, 163], // 음표와 함께
   question: [162, 198],
   smile: [228, 168],

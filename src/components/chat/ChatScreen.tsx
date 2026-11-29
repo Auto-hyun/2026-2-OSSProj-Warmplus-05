@@ -150,16 +150,16 @@ export function ChatScreen() {
             type="button"
             aria-label="오목이가 나를 잊게 하기"
             onClick={() => setForgetOpen(true)}
-            className="grid size-11 place-items-center rounded-full active:bg-black/5"
+            className="grid size-[52px] place-items-center rounded-full active:bg-black/5"
           >
-            <Omok pose="hello" height={34} />
+            <Omok pose="hello" height={50} />
           </button>
         }
       />
       <div className="flex-1 space-y-3 px-4 pb-4">
         {messages?.length === 0 && (
           <div className="flex items-center gap-2 pt-2">
-            <Omok pose="hello" height={48} />
+            <Omok pose="hello" height={96} className="shrink-0" />
             <p className="rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5">
               {hasNote
                 ? '오늘 하루는 어땠어? 편하게 이야기해 줘.'
@@ -214,7 +214,7 @@ export function ChatScreen() {
         <div role="dialog" aria-modal="true" aria-label="대화 안내" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5" onClick={closeNotice}>
           <div className="w-full max-w-[400px] rounded-3xl bg-bg p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-col items-center text-center">
-              <Omok pose="hello" height={72} />
+              <Omok pose="hello" height={140} />
               <h2 className="mt-3 text-lg font-bold text-cocoa-900">오목이와 이야기하기 전에</h2>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-ink-600">
