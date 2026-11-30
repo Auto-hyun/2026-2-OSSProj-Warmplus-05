@@ -8,8 +8,12 @@ import { RecordSync } from '@/components/sync/RecordSync';
 import { Toaster } from '@/components/ui/Toast';
 
 export const metadata: Metadata = {
-  title: '오목이',
+  title: '온사이드 아웃',
   description: '지금 내 마음을 노래로. 오목이가 감정에 맞는 곡을 만들어 주는 사운드 테라피 앱이에요.',
+  // 홈 화면에 추가할 때 기본 이름 (안드로이드: application-name, iOS: apple-mobile-web-app-title)
+  applicationName: '온사이드 아웃',
+  // capable: false = 지금처럼 브라우저로 열기 (빼면 true가 되어 주소창 없는 앱 화면으로 열림)
+  appleWebApp: { title: '온사이드 아웃', capable: false },
 };
 
 export const viewport: Viewport = {
