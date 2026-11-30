@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { Omok, type Pose } from './Omok';
@@ -12,6 +13,8 @@ type Props = {
   /** 내 대답 버튼 */
   replies?: TalkReply[];
   pose?: Pose;
+  /** sm일 때 오목이 대신 보여 줄 동그란 그림 (public 경로, 예: 노란 친구 얼굴) */
+  avatar?: string;
   /** lg: 가운데 큰 오목이 위에 말풍선, sm: 왼쪽 작은 오목이 옆에 말풍선 */
   size?: 'lg' | 'sm';
   /** lg일 때 오목이 그림 높이(px) */
@@ -22,7 +25,7 @@ type Props = {
 };
 
 /** 오목이가 말풍선으로 한 마디 건넨다. 대답 버튼을 붙일 수 있다 */
-export function OmokTalk({ line, replies = [], pose = 'hello', size = 'lg', height = 110, omokHref, className }: Props) {
+export function OmokTalk({ line, replies = [], pose = 'hello', avatar, size = 'lg', height = 110, omokHref, className }: Props) {
   const answers = replies.length > 0 && (
     <div className={cn('flex flex-wrap gap-2', size === 'lg' ? 'mt-4 justify-center' : 'mt-2.5 justify-end')}>
       {replies.map((reply) => {
@@ -46,8 +49,12 @@ export function OmokTalk({ line, replies = [], pose = 'hello', size = 'lg', heig
   if (size === 'sm') {
     return (
       <div className={cn('flex gap-2.5', className)}>
-        <div className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-surface">
-          <Omok pose={pose} height={36} className="translate-y-0.5" />
+        <div className={cn('grid size-11 shrink-0 place-items-center overflow-hidden rounded-full', !avatar && 'border border-line bg-surface')}>
+          {avatar ? (
+            <Image src={avatar} alt="" width={96} height={96} sizes="44px" draggable={false} className="size-full object-cover select-none" />
+          ) : (
+            <Omok pose={pose} height={36} className="translate-y-0.5" />
+          )}
         </div>
         <div className="min-w-0 flex-1">
           <p
