@@ -98,7 +98,7 @@ export function WriteScreen() {
         {hydrated && !accepted && (
           <OmokTalk
             size="sm"
-            pose="book"
+            avatar="/village/friends/yellow-face.webp"
             line={`이런 이야기는 어때? “${topic}”`}
             replies={[
               { label: '이걸로 쓸래', primary: true, onSelect: () => setAccepted(true) },
