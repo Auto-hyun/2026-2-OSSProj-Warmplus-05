@@ -3,18 +3,22 @@
 /** 지도 배경(public/village/village-map.webp, '지도개정버전') 원본 크기. 아래 좌표는 모두 이 그림 기준 px라 화면 폭이 달라도 구도가 유지된다 */
 export const MAP_W = 941;
 export const MAP_H = 1672;
-/** 화면이 그림보다 짧으면 위쪽 하늘을 이만큼까지 잘라 낸다 (그 이상 짧으면 그림 전체가 작아진다) */
-const SKY_CROP = 0.12;
 /** 그림 맨 위 하늘색: 키 큰 휴대폰에서 그림 위로 남는 자리를 이 색으로 이어 칠한다 */
 export const SKY = '#d3d4ea';
 
 /** 지도 아래 여백: 맨 아래 우체국 이름표·준비 중이 휴대폰 아래 가장자리(홈 바)에 잘리지 않게 지도를 이만큼 올린다 */
 export const MAP_BOTTOM = 'calc(env(safe-area-inset-bottom) + 20px)';
 
-/** 지도 상자 크기·자리: 아래 여백(MAP_BOTTOM) 위에 붙여 폭에 맞추고, 화면이 짧으면 위 하늘을 SKY_CROP까지 잘라 낸 뒤 그래도 모자라면 작아진다 */
+/**
+ * 지도 폭: 화면 폭에 맞추되, 화면이 짧으면 위 하늘을 --sky-crop(globals.css: 휴대폰 12%, PC 0)까지 잘라 낸 뒤 그래도 모자라면 작아진다.
+ * PC에선 위에 제목 자리(--village-top)를 비워 둔다. 지도 화면은 이 폭으로 틀을 좁혀 양옆에 하늘색 띠가 생기지 않는다
+ */
+export const MAP_WIDTH = `min(100%, calc((100dvh - ${MAP_BOTTOM} - var(--village-top, 0px)) * ${MAP_W / MAP_H} / (1 - var(--sky-crop, 0.12))))`;
+
+/** 지도 상자 크기·자리: 아래 여백(MAP_BOTTOM) 위에 붙인다 */
 export const MAP_BOX_STYLE = {
   aspectRatio: `${MAP_W} / ${MAP_H}`,
-  width: `min(100%, calc((100dvh - ${MAP_BOTTOM}) * ${MAP_W / MAP_H / (1 - SKY_CROP)}))`,
+  width: MAP_WIDTH,
   bottom: MAP_BOTTOM,
 } as const;
 

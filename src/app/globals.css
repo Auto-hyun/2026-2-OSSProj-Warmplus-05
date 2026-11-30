@@ -323,3 +323,16 @@ body {
     opacity: 1;
   }
 }
+
+/* 마음 마을 지도: 휴대폰에선 짧으면 위 하늘을 12%까지 잘라 크게 보이고, PC(마우스로 쓰는 화면)에선 창 모양과 상관없이 자르지 않고
+   위에 제목 자리(--village-top)를 비워 지도 전체가 제목 아래에 들어오게 한다 (village.ts MAP_WIDTH) */
+:root {
+  --sky-crop: 0.12;
+  --village-top: 0px;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --sky-crop: 0;
+    --village-top: 76px;
+  }
+}

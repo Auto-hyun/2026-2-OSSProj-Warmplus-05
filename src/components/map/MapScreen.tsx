@@ -10,7 +10,7 @@ import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { SpotlightTour, type TourStep } from '@/components/layout/SpotlightTour';
-import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, PLACES, placeStyle, SKY } from './village';
+import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, MAP_WIDTH, PLACES, placeStyle, SKY } from './village';
 
 /**
  * 이름표 그림(public/village/name-sign.webp, 480×161)을 9분할로 늘린다. 원본 기준 위 44px(고리 포함)·아래 28px·양옆 90px는 그대로 두고
@@ -39,27 +39,28 @@ export function MapScreen() {
   useLockScroll();
 
   return (
-    // 휴대폰 한 화면에 고정: 스크롤되지 않는다. 지도는 아래 여백(MAP_BOTTOM) 위에 붙고, 남는 위쪽은 하늘색으로 이어진다
-    <section aria-label="마음 마을" className="relative -mb-44 h-dvh overflow-hidden" style={{ background: SKY }}>
+    // 휴대폰 한 화면에 고정: 스크롤되지 않는다. 지도는 아래 여백(MAP_BOTTOM) 위에 붙고, 남는 위쪽은 하늘색으로 이어진다.
+    // 틀 폭을 지도 폭(MAP_WIDTH)에 맞춰, PC처럼 짧은 창에서 지도가 작아져도 양옆에 하늘색 띠가 남지 않는다
+    <section aria-label="마음 마을" className="relative mx-auto -mb-44 h-dvh overflow-hidden" style={{ background: SKY, width: MAP_WIDTH }}>
       {/* 휴대폰 맨 위(상태 표시줄 자리)를 하늘색으로 채운다. iOS Safari 26은 위 가장자리에 고정된 요소의 색을 상태 표시줄 자리까지 늘려 칠하고,
           그런 요소가 없으면 페이지 바탕색(크림)으로 흐리게 덮어 하늘 위쪽이 뿌옇게 보인다. 경계에서 색을 읽어도 잡히게 제목 위 여백(12px)까지 덮고,
           상태 표시줄 여백이 없는 화면(안드로이드·PC)에서는 높이 0이라 아무것도 덮지 않는다 */}
       <span
         aria-hidden
         className="fixed inset-x-0 top-0 z-30 mx-auto max-w-[480px]"
-        style={{ background: SKY, height: 'calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 12px))' }}
+        style={{ background: SKY, width: MAP_WIDTH, height: 'calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 12px))' }}
       />
       {/* 제목은 누르는 곳이 아니라 터치가 아래 지도로 지나간다 (짧은 화면에서 제목 밑에 깔린 오목이네도 눌리게). 내 정보 버튼만 받는다 */}
       <header
         className={cn(
-          'pointer-events-none absolute inset-x-0 top-0 z-20 grid grid-cols-[48px_1fr_48px] items-start px-5 pt-[calc(env(safe-area-inset-top)+12px)]',
+          'pointer-events-none absolute inset-x-0 top-0 z-20 grid grid-cols-[48px_1fr_48px] items-start px-3 pt-[calc(env(safe-area-inset-top)+12px)]',
           arrived && 'motion-safe:animate-[village-arrive_0.5s_ease-out_both]',
         )}
       >
         <span aria-hidden />
         <div className="text-center [text-shadow:0_1px_6px_rgba(255,249,239,0.9)]">
           <h1 className="text-[28px] leading-tight font-bold text-cocoa-900">마음 마을</h1>
-          <p className="mt-0.5 text-[14px] text-cocoa-900">마음이 가는 곳으로, 천천히 걸어봐요</p>
+          <p className="mt-0.5 text-[14px] whitespace-nowrap text-cocoa-900">마음이 가는 곳으로, 천천히 걸어봐요</p>
         </div>
         <button
           type="button"
