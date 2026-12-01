@@ -38,7 +38,7 @@ export const PLACES: Place[] = [
   { name: '마음 탐색 숲', href: '/tests', src: 'test-forest', size: [600, 596], at: { x: 620, y: 345, w: 305 } },
   { name: '음악 공방', href: '/create', src: 'workshop', size: [600, 534], at: { x: 285, y: 565, w: 380 } },
   { name: '이야기 광장', href: '/community', src: 'plaza', size: [600, 532], at: { x: 40, y: 885, w: 325 } },
-  { name: '온스트리밍', src: 'stage', size: [600, 522], at: { x: 595, y: 950, w: 295 } },
+  { name: 'Music Top 10', src: 'stage', size: [600, 522], at: { x: 595, y: 950, w: 295 } },
   { name: '온기 우체국', src: 'post-office', size: [600, 496], at: { x: 55, y: 1275, w: 345 } },
 ];
 
