@@ -66,8 +66,8 @@ export function MapScreen() {
       {/* 지도: 아래 여백 위에 붙여 폭에 맞추되, 화면이 짧으면 위 하늘을 잘라 내고 그래도 모자라면 작아진다 (MAP_BOX_STYLE) */}
       <nav aria-label="마음 마을 장소" className="absolute left-1/2 isolate -translate-x-1/2" style={MAP_BOX_STYLE}>
         <Image src="/village/village-map.webp" alt="" fill preload sizes="480px" className="-z-10 object-cover" />
-        {/* 그림 위 끝을 하늘색으로 부드럽게 이어 붙인다 */}
-        <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[8%]" style={{ background: `linear-gradient(${SKY}, transparent)` }} />
+        {/* 그림 위 끝을 하늘색으로 부드럽게 이어 붙인다. 위 끝에 나뭇가지가 걸쳐 있어 짧게 둔다 (길면 잎까지 하늘색으로 바래 흐릿해 보인다) */}
+        <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[3%]" style={{ background: `linear-gradient(${SKY}, transparent)` }} />
         {/* 지도 아래 여백: 그림 아랫부분을 거울처럼 뒤집어 이어 붙여 바닥(개울·풀)이 끊기지 않게 한다 (전환 화면에도 같은 것이 있다) */}
         <span aria-hidden className="absolute inset-x-0 top-full -z-10 overflow-hidden" style={{ height: MAP_BOTTOM }}>
           <span className="absolute top-0 left-0 w-full -scale-y-100" style={{ aspectRatio: MAP_BOX_STYLE.aspectRatio }}>
