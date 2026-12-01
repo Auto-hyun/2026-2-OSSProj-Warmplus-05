@@ -106,4 +106,13 @@ describe('applyChanges (계정 기록에 기기에서 바뀐 것만 얹기)', ()
     const remote: Records = { ...EMPTY_RECORDS, moods: [mood('2026-11-16')] };
     expect(applyChanges(remote, diffRecords(remote, remote))).toEqual(remote);
   });
+
+  it('같은 날 기분은 나중에 남긴 쪽이 이긴다 (오프라인 동안 남긴 예전 기분이 다른 기기의 새 기분을 덮지 않게)', () => {
+    const remote: Records = { ...EMPTY_RECORDS, moods: [mood('2026-11-17', { mood: 'joy', at: '2026-11-17T03:00:00.000Z' })] };
+    const offline = { ...diffRecords(EMPTY_RECORDS, EMPTY_RECORDS), moods: [mood('2026-11-17', { mood: 'sad', at: '2026-11-16T23:00:00.000Z' })] };
+    expect(applyChanges(remote, offline).moods.map((m) => m.mood)).toEqual(['joy']);
+
+    const later = { ...offline, moods: [mood('2026-11-17', { mood: 'sad', at: '2026-11-17T05:00:00.000Z' })] };
+    expect(applyChanges(remote, later).moods.map((m) => m.mood)).toEqual(['sad']);
+  });
 });
