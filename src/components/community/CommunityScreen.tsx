@@ -43,7 +43,7 @@ const INTRO = {
   free: { title: '자유게시판', lead: '무엇이든 편하게 적어요.', lines: ['고민도, 수다도 좋아요.', '서로 다정하게 나눠요.'] },
 };
 
-/** 커뮤니티 (Figma): 이야기 광장과 자유게시판 */
+/** 이야기 광장 (Figma): 자유게시판과 오늘의 질문 */
 export function CommunityScreen() {
   const board = useSearchParams().get('board') === 'free' ? 'free' : 'plaza';
   const supabase = useSupabase();
@@ -140,7 +140,7 @@ export function CommunityScreen() {
 
   return (
     <>
-      <PageHeader title="커뮤니티" align="left" />
+      <PageHeader title="이야기 광장" align="left" />
       <div className="space-y-4 px-4 pb-6">
         {/* 이야기 광장 소개 + 광장 그림 */}
         <section className="relative -mx-4 h-[150px] px-5 pt-2">
