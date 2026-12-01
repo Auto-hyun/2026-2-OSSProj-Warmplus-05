@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { CaretRightIcon, HeartIcon, PencilSimpleIcon, PlantIcon } from '@phosphor-icons/react';
+import { CaretRightIcon, HeartIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { useAudio } from '@/components/audio/AudioProvider';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Omok } from '@/components/omok/Omok';
@@ -18,24 +18,10 @@ import { PostCard } from './PostCard';
 
 type Feed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; posts: Post[]; more: boolean };
 
-/** 글 분류: 배경음악이 붙은 글은 노래 나눔, 아니면 일상 이야기 */
-type Filter = 'all' | 'daily' | 'music';
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: '전체' },
-  { value: 'daily', label: '일상 이야기' },
-  { value: 'music', label: '노래 나눔' },
-];
-
-function matches(post: Post, filter: Filter): boolean {
-  if (filter === 'daily') return !post.bgm;
-  if (filter === 'music') return Boolean(post.bgm);
-  return true;
-}
-
-/** 게시판 탭: 이야기 광장(Supabase, 노래 BGM 글) / 자유게시판(Supabase, 제목·내용 글). 주소 ?board=free */
+/** 게시판 탭: 자유게시판(Supabase, 제목·내용 글) / 오늘의 질문(Supabase, 노래 BGM 글, 분류 없이 전체). 주소 ?board=free */
 const BOARDS = [
-  { value: 'plaza', label: '이야기 광장', href: '/community' },
   { value: 'free', label: '자유게시판', href: '/community?board=free' },
+  { value: 'plaza', label: '오늘의 질문', href: '/community' },
 ] as const;
 
 const INTRO = {
@@ -43,7 +29,7 @@ const INTRO = {
   free: { title: '자유게시판', lead: '무엇이든 편하게 적어요.', lines: ['고민도, 수다도 좋아요.', '서로 다정하게 나눠요.'] },
 };
 
-/** 커뮤니티 (Figma): 이야기 광장과 자유게시판 */
+/** 이야기 광장 (Figma): 자유게시판과 오늘의 질문 */
 export function CommunityScreen() {
   const board = useSearchParams().get('board') === 'free' ? 'free' : 'plaza';
   const supabase = useSupabase();
@@ -51,7 +37,6 @@ export function CommunityScreen() {
   const [feed, setFeed] = useState<Feed>({ status: 'loading' });
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [filter, setFilter] = useState<Filter>('all');
 
   useEffect(() => {
     if (!supabase) return;
@@ -115,20 +100,15 @@ export function CommunityScreen() {
       </div>
     );
   else {
-    const shown = feed.posts.filter((p) => matches(p, filter));
     body = (
       <>
-        {shown.length === 0 ? (
-          <p className="rounded-[24px] border border-dashed border-cream-line px-4 py-8 text-center text-sm text-taupe-500">이 분류의 글이 아직 없어요.</p>
-        ) : (
-          <ul className="space-y-3">
-            {shown.map((post) => (
-              <li key={post.id}>
-                <PostCard post={post} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul className="space-y-3">
+          {feed.posts.map((post) => (
+            <li key={post.id}>
+              <PostCard post={post} />
+            </li>
+          ))}
+        </ul>
         {feed.more && (
           <Button variant="secondary" onClick={loadMore} disabled={loadingMore} className="w-full rounded-full! border-cream-line!">
             {loadingMore ? '불러오는 중…' : '더 보기'}
@@ -140,15 +120,11 @@ export function CommunityScreen() {
 
   return (
     <>
-      <PageHeader title="커뮤니티" align="left" />
+      <PageHeader title="이야기 광장" align="left" />
       <div className="space-y-4 px-4 pb-6">
-        {/* 이야기 광장 소개 + 광장 그림 */}
+        {/* 소개 + 광장 그림 */}
         <section className="relative -mx-4 h-[150px] px-5 pt-2">
           <div className="relative z-10 max-w-[58%]">
-            <h2 className="flex items-center gap-1.5 text-[25px] font-bold text-cocoa-900">
-              {INTRO[board].title}
-              <PlantIcon size={24} weight="duotone" className="text-leaf-600" aria-hidden />
-            </h2>
             <p className="mt-1.5 text-[15px] font-bold text-cocoa-900">{INTRO[board].lead}</p>
             <p className="mt-1.5 text-xs leading-relaxed text-taupe-500">
               {INTRO[board].lines[0]}
@@ -191,25 +167,6 @@ export function CommunityScreen() {
             </span>
             <CaretRightIcon size={18} className="shrink-0 text-taupe-500" aria-hidden />
           </Link>
-        )}
-
-        {board === 'plaza' && supabase !== null && (
-          <div role="group" aria-label="글 분류" className="flex gap-2">
-            {FILTERS.map((f) => (
-              <button
-                key={f.value}
-                type="button"
-                aria-pressed={filter === f.value}
-                onClick={() => setFilter(f.value)}
-                className={cn(
-                  'h-10 rounded-full px-4 text-sm font-semibold transition-colors',
-                  filter === f.value ? 'bg-leaf-600 text-white' : 'border border-cream-line bg-surface text-cocoa-900 active:bg-black/5',
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
         )}
 
         {board === 'plaza' && body}
