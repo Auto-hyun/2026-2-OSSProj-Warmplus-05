@@ -34,10 +34,6 @@ export function SongWatcher() {
     for (const task of pending) {
       const check = async () => {
         if (stopped) return;
-        if (Date.now() - new Date(task.startedAt).getTime() > GIVE_UP_MS) {
-          store.failPending(task.taskId, '작곡이 너무 오래 걸려서 멈췄어요. 다시 만들어 볼까요?');
-          return;
-        }
         try {
           const status = await checkSong(task.taskId);
           if (stopped) return;
@@ -56,6 +52,11 @@ export function SongWatcher() {
           }
         } catch {
           // 잠깐의 네트워크 오류는 다음 확인 때 다시 시도한다
+        }
+        // 서버에 먼저 물어본 뒤에 포기한다: 작곡을 맡기고 오래 다른 앱에 있다 돌아와도 끝난 곡은 받는다
+        if (Date.now() - new Date(task.startedAt).getTime() > GIVE_UP_MS) {
+          store.failPending(task.taskId, '작곡이 너무 오래 걸려서 멈췄어요. 다시 만들어 볼까요?');
+          return;
         }
         timers.push(setTimeout(check, POLL_MS[task.mode]));
       };

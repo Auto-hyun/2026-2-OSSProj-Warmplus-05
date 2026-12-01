@@ -44,7 +44,7 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
         <Image src={studioArt(friend, 'done')} alt="노래를 만든 감정 친구" width={400} height={400} preload className="mt-3 size-[168px]" />
       </div>
       <p className="text-center text-[13px] leading-relaxed text-taupe-500">
-        마음에 드는 노래를 <b className="text-leaf-600">저장</b>하면 마이페이지 내 노래에 남아요.
+        마음에 드는 노래를 <b className="text-leaf-600">저장</b>하면 내 기록의 내 노래에 남아요.
         <br />
         저장하지 않은 노래는 새 노래를 만들면 사라져요.
       </p>

@@ -58,7 +58,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     toggle(track) {
       const audio = audioRef.current;
       if (!audio) return;
-      if (current?.url === track.url) {
+      // 불러오다 실패한 곡(audio.error)은 play()가 다시 불러오지 않아서, 아래에서 주소를 다시 넣어 처음부터 불러온다
+      if (current?.url === track.url && !audio.error) {
         if (audio.paused) play(audio);
         else audio.pause();
         return;
