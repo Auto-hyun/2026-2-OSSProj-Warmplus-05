@@ -33,12 +33,3 @@ export function BackButton({ href, className }: { href: string; className?: stri
     </Link>
   );
 }
-
-/** 홈 상단 오른쪽 내 기록(내 노래·테스트·내가 쓴 글) 버튼 */
-export function MusicButton({ className }: { className?: string }) {
-  return (
-    <Link href="/me" aria-label="내 기록" title="내 기록" className={cn(ART_BUTTON, 'size-16', className)}>
-      <ArtIcon name="my-songs" />
-    </Link>
-  );
-}

@@ -2,21 +2,19 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { UserIcon, XIcon } from '@phosphor-icons/react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { XIcon } from '@phosphor-icons/react';
 import { getMood } from '@/data/moods';
 import { getTest, getTestResult } from '@/data/tests';
 import { FortuneNote } from '@/components/home/FortuneNote';
-import { DailyMoodQuiz } from '@/components/jar/DailyMoodQuiz';
 import { marbleFilter } from '@/components/jar/marbleStyle';
 import { MoodJar } from '@/components/jar/MoodJar';
 import { VillageGuide } from '@/components/layout/VillageGuide';
 import { JarBanner } from '@/components/me/JarBanner';
-import { ProfileDialog } from '@/components/me/ProfileDialog';
-import { MusicButton, ROUND } from '@/components/ui/RoundButton';
+import { MeButton } from '@/components/me/MeButton';
 import { todayKey } from '@/lib/date';
 import { cn } from '@/lib/cn';
-import { currentJar, type Jar, JAR_SIZE, jarFilledOn, shelfMoods, streakSteps } from '@/lib/jar';
+import { currentJar, fullJars, type Jar, JAR_SIZE, shelfMoods, streakSteps } from '@/lib/jar';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { getBrowserStore, useApp } from '@/lib/storage/useApp';
 import type { AppState } from '@/lib/storage/types';
@@ -40,18 +38,24 @@ const SHELVES = [
   { top: 387, xs: [193, 303, 414, 524, 634, 745] },
   { top: 237, xs: [250, 387, 523, 660] },
 ];
-const SPHERES = SHELVES.flatMap((s) => s.xs.map((cx) => ({ cx, cy: s.top - MARBLE_R, r: MARBLE_R })));
+// last: 그 선반의 마지막 자리 (다음 구슬 자리 말풍선을 옆 대신 위에 띄운다)
+const SPHERES = SHELVES.flatMap((s) => s.xs.map((cx, i) => ({ cx, cy: s.top - MARBLE_R, r: MARBLE_R, last: i === s.xs.length - 1 })));
 
 /**
  * 홈 구슬 연출 (기기마다 한 번씩만, '동작 줄이기'를 켜면 없음)
- * - drop: 오늘 마음날씨를 기록하고 홈에 처음 오면 오늘 구슬이 선반에 톡 떨어져 통통 튀고(1.1초), 이어서 같은 구슬이 병에도 떨어져 쌓인다.
- *   같은 날 다른 감정으로 다시 하면 또 떨어진다
- * - celebration: 14번째 구슬을 넣은 날이면 구슬이 다 쌓인 뒤 병이 통 흔들리고(wiggle) → 다 찬 병이 떠나고 새 빈 병이 오며
- *   선반 구슬이 사라진다(swap). 평소(연출 후)에는 새 병 기준으로 선반과 병이 다시 비어 있다
+ * - drop: 오늘 마음날씨를 기록하고 홈에 처음 오면 오늘 구슬이 선반에 톡 떨어져 통통 튄다(1.1초). 같은 날 다른 감정으로 다시 하면 또 떨어진다
+ * - fill(14번째 날): 선반 14개는 그대로 두고, 빈 유리병에 첫날 구슬부터 하나씩 떨어져 쌓인 뒤 병이 반짝인다 (omok:jar-filled:번호)
+ * - vanish(다음 날 처음 왔을 때): 병이 반짝이고 선반 구슬이 차례로 스르르 사라진다. 병 속 14개는 그대로 남고, 다음 구슬 자리(?)가 나온다 (omok:jar-stored:번호)
  */
-type Phase = 'full' | 'wiggle' | 'swap';
-const JAR_DROP_MS = 1500; // 병 안 구슬까지 다 쌓이는 시간 (지연 0.75초 + 0.75초)
 const DROP_KEY = 'omok:marble-dropped';
+const filledKey = (jarNumber: number) => `omok:jar-filled:${jarNumber}`;
+const storedKey = (jarNumber: number) => `omok:jar-stored:${jarNumber}`;
+/** 병에 구슬이 하나씩 떨어지는 간격과 한 개가 떨어지는 시간 (ms) */
+const FILL_STEP = 180;
+const FILL_MS = 550;
+/** 선반 구슬이 사라지는 간격과 시간 (ms) */
+const VANISH_STEP = 45;
+const VANISH_MS = 500;
 
 function readKey(key: string): string | null | undefined {
   try {
@@ -67,16 +71,48 @@ function writeKey(key: string, value: string) {
   } catch {}
 }
 
-function useMarbleMotion(): { drop: string | null; celebration: { jar: Jar; phase: Phase } | null } {
+const noopSubscribe = () => () => {};
+
+/** 연출을 이미 봤는지: 표시가 없으면 null(아직), 저장소를 못 쓰면 본 것으로 */
+const doneFlag = (key: string) => {
+  const v = readKey(key);
+  return v === undefined ? '1' : v;
+};
+
+type Motion = {
+  drop: string | null;
+  /** 14번째 날 병 채우기: 몇 ms 뒤부터 떨어지기 시작하는지 */
+  fill: { jar: Jar; start: number } | null;
+  /** 다음 날 선반 구슬 사라지기 */
+  vanish: boolean;
+  /** 병이 반짝이며 흔들림 */
+  glow: boolean;
+};
+
+function useMarbleMotion(): Motion {
   const [drop, setDrop] = useState<string | null>(null);
-  const [celebration, setCelebration] = useState<{ jar: Jar; phase: Phase } | null>(null);
+  const [fill, setFill] = useState<Motion['fill']>(null);
+  const [vanish, setVanish] = useState(false);
+  const [glow, setGlow] = useState(false);
+  const [, setDone] = useState(0);
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const { moods } = getBrowserStore().getState();
     const today = todayKey();
+    const latest = fullJars(moods)[0];
+    const lastDay = latest?.entries[JAR_SIZE - 1].day;
+    const fillPending = latest && lastDay === today && readKey(filledKey(latest.number)) === null;
+    const vanishPending = latest && lastDay! < today && readKey(storedKey(latest.number)) === null;
     const timers: number[] = [];
     // 표시는 끝까지 본 뒤에 남긴다 (개발 모드에서 effect가 두 번 돌아도 연출이 사라지지 않게)
     const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // 연출 없이 끝난 것으로 (다시 그리게 상태를 한 번 바꾼다)
+      if (fillPending) writeKey(filledKey(latest.number), '1');
+      if (vanishPending) writeKey(storedKey(latest.number), '1');
+      if (fillPending || vanishPending) at(0, () => setDone((n) => n + 1));
+      return () => timers.forEach(clearTimeout);
+    }
 
     const todayEntry = moods.find((m) => m.day === today);
     const dropValue = todayEntry ? `${today}:${todayEntry.mood}` : null;
@@ -84,28 +120,34 @@ function useMarbleMotion(): { drop: string | null; celebration: { jar: Jar; phas
     const dropping = dropValue !== null && savedDrop !== undefined && savedDrop !== dropValue;
     if (dropping) {
       at(0, () => setDrop(today));
-      at(JAR_DROP_MS, () => writeKey(DROP_KEY, dropValue));
+      at(1100, () => writeKey(DROP_KEY, dropValue));
     }
 
-    const filled = jarFilledOn(moods, today);
-    const storedKey = filled && `omok:jar-stored:${filled.number}`;
-    if (filled && storedKey && readKey(storedKey) === null) {
-      const wiggleAt = dropping ? JAR_DROP_MS + 200 : 600;
-      const steps: [number, Phase | null][] = [
-        [0, 'full'],
-        [wiggleAt, 'wiggle'],
-        [wiggleAt + 1200, 'swap'],
-        [wiggleAt + 2100, null],
-      ];
-      for (const [ms, phase] of steps)
-        at(ms, () => {
-          setCelebration(phase ? { jar: filled, phase } : null);
-          if (!phase) writeKey(storedKey, '1');
-        });
+    if (fillPending) {
+      // 오늘(14번째) 구슬이 선반에 닿은 뒤 병 채우기 시작
+      const start = dropping ? 1200 : 400;
+      const end = start + (JAR_SIZE - 1) * FILL_STEP + FILL_MS;
+      at(0, () => setFill({ jar: latest, start }));
+      at(end, () => setGlow(true));
+      at(end + 1100, () => {
+        writeKey(filledKey(latest.number), '1');
+        setGlow(false);
+        setFill(null);
+      });
+    }
+
+    if (vanishPending) {
+      at(300, () => setGlow(true));
+      at(700, () => setVanish(true));
+      at(700 + (JAR_SIZE - 1) * VANISH_STEP + VANISH_MS + 100, () => {
+        writeKey(storedKey(latest.number), '1');
+        setVanish(false);
+        setGlow(false);
+      });
     }
     return () => timers.forEach(clearTimeout);
   }, []);
-  return { drop, celebration };
+  return { drop, fill, vanish, glow };
 }
 
 /**
@@ -143,7 +185,8 @@ function bubbleLine(state: AppState): { main: string; sub: string; href: string 
 
 /**
  * 홈: 오목이 집 (Figma "온기 · 홈 & 마음 마을"). 방 그림 위에 오늘의 마음날씨 → 선반 → 말풍선과 감정 친구들 → 오하아사 쪽지.
- * 기록한 날마다 같은 구슬이 선반 위와 맨 아래 선반의 유리병에 함께 놓인다 (병 안에서는 자연스러운 더미로 쌓임). 14일차에는 병이 새 병으로 바뀐다 (useMarbleMotion)
+ * 기록한 날마다 구슬이 선반에 하나씩 놓인다. 14번째 날엔 그 14개가 유리병에도 하나씩 쌓이고, 다음 날 선반 구슬이 사라진다.
+ * 홈의 유리병은 가장 최근에 다 찬 병(14개)을 다음 병이 찰 때까지 그대로 보여 준다 (useMarbleMotion)
  * 방 그림이 화면 맨 위부터 탭 바까지 꽉 채우고, 상단 버튼들은 그림 위에 겹친다. 홈은 한 화면에 고정돼 스크롤되지 않는다
  * (화면이 길면 그림 좌우가, 짧으면 바닥 쪽이 조금 잘린다)
  */
@@ -151,42 +194,40 @@ export function OmokRoom() {
   const jar = useApp((s) => currentJar(s.moods));
   const shelf = useApp((s) => shelfMoods(s.moods, SPHERES.length));
   const streaks = useApp((s) => streakSteps(s.moods));
+  const recordedToday = useApp((s) => s.moods.some((m) => m.day === todayKey()));
+  const today = useApp(() => todayKey());
   const bubble = useApp(bubbleLine);
+  const latestFull = useApp((s) => fullJars(s.moods)[0] ?? null);
   const [jarOpen, setJarOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const { drop, celebration } = useMarbleMotion();
-  const phase = celebration?.phase;
-  // 14일차에는 지금 병이 이미 새 빈 병이라, 연출이 끝날 때까지 방금 다 찬 병의 구슬을 선반과 병에 그대로 보여 준다
-  const shelfEntries = celebration && phase !== 'swap' ? celebration.jar.entries : celebration ? [] : (shelf ?? []);
-  const jarEntries = celebration ? celebration.jar.entries : (jar?.entries ?? []);
+  const { drop, fill, vanish, glow } = useMarbleMotion();
+  // 가장 최근에 다 찬 병의 선반 구슬을 아직 치우지 않았는지 (서버 렌더와 첫 화면은 치운 것으로)
+  const stored = useSyncExternalStore(noopSubscribe, () => (latestFull ? doneFlag(storedKey(latestFull.number)) : '1'), () => '1');
+  // 14번째 날 병을 아직 채우기 전이면 연출이 시작될 때까지 빈 병으로 둔다 (꽉 찬 병이 잠깐 보였다 비는 깜빡임 방지)
+  const filled = useSyncExternalStore(noopSubscribe, () => (latestFull ? doneFlag(filledKey(latestFull.number)) : '1'), () => '1');
+  // 14개가 다 찬 날(과 다음 날 치우기 전): 선반에 그 14개를 그대로 둔다
+  const held = latestFull && (latestFull.entries[JAR_SIZE - 1].day === today || stored === null) ? latestFull : null;
+  const shelfEntries = held ? held.entries : (shelf ?? []);
+  // 병 채우기: 첫날 구슬부터 차례로 입구에서 떨어진다 (떨어지기 전엔 안 보여 빈 병에서 시작)
+  const jarDrops = fill ? new Map(fill.jar.entries.map((e, i) => [e.day, fill.start + i * FILL_STEP])) : undefined;
+  // 오늘 아직 기록 전이면 다음 구슬이 놓일 자리 (선반을 치운 뒤엔 맨 아래 왼쪽부터)
+  const nextSlot = recordedToday === false && !held && shelfEntries.length < SPHERES.length ? SPHERES[shelfEntries.length] : null;
   useLockScroll();
 
   return (
     // 휴대폰 한 화면 높이(h-dvh)에 고정하고 문서 스크롤을 막는다 (-mb-44: 탭 레이아웃의 아래 여백 상쇄)
     <section aria-label="오목이네" className="relative -mb-44 h-dvh overflow-hidden bg-[#d99c67]">
-      {/* 상단: 왼쪽 마을 안내(?), 가운데 오늘의 마음날씨, 오른쪽 내 기록(음표). 처음 온 사람에겐 안내가 한 번 저절로 열린다 */}
+      {/* 상단: 왼쪽 마을 안내(?), 오른쪽 내 기록·내 정보(보라색 버튼, 아래 시트). 처음 온 사람에겐 안내가 한 번 저절로 열린다.
+          오늘의 마음날씨는 선반의 다음 구슬 자리(점선 ?)에서 시작한다 */}
       <header className="absolute inset-x-0 top-0 z-20 grid grid-cols-[64px_1fr_64px] items-center gap-2 px-4 pt-[calc(env(safe-area-inset-top)+10px)]">
         <h1 className="sr-only">오목이네</h1>
         <VillageGuide />
-        <div className="mx-auto w-full max-w-[280px] min-w-0">
-          <DailyMoodQuiz />
-        </div>
-        <MusicButton className="justify-self-end" />
+        <span aria-hidden />
+        <MeButton className="justify-self-end" />
       </header>
 
       {/* ? 버튼 아래: 오하아사 쪽지 (누르면 팝업) */}
       <FortuneNote className="absolute top-[calc(env(safe-area-inset-top)+76px)] left-4 z-20 w-[60px]" />
 
-      {/* 내 기록 아래: 내 정보 (마음 마을 오른쪽 위와 같은 버튼·팝업). 오하아사 쪽지와 같은 높이, 내 기록 그림 가운데 아래 */}
-      <button
-        type="button"
-        aria-label="내 정보 보기"
-        onClick={() => setProfileOpen(true)}
-        className={cn(ROUND, 'absolute top-[calc(env(safe-area-inset-top)+76px)] right-6 z-20')}
-      >
-        <UserIcon size={24} aria-hidden />
-      </button>
-      {profileOpen && <ProfileDialog onClose={() => setProfileOpen(false)} />}
 
       {/* 방 그림: 화면 맨 위부터 탭 바(68px) 위까지 덮는다. 가운데 기준으로 좌우·바닥이 잘릴 수 있다 */}
       <div
@@ -202,8 +243,13 @@ export function OmokRoom() {
             <span
               key={`shadow-${entry.day}`}
               aria-hidden
-              className={cn('absolute rounded-[50%]', entry.day === drop && 'animate-[marble-drop-shadow_1.1s_both]')}
+              className={cn(
+                'absolute rounded-[50%]',
+                entry.day === drop && 'animate-[marble-drop-shadow_1.1s_both]',
+                vanish && 'animate-[marble-vanish_both]',
+              )}
               style={{
+                ...(vanish && { animationDelay: `${i * VANISH_STEP}ms`, animationDuration: `${VANISH_MS}ms` }),
                 left: x(cx - r * 0.85),
                 top: y(cy + r - 5),
                 width: x(r * 1.7),
@@ -229,8 +275,11 @@ export function OmokRoom() {
                 'absolute z-10 aspect-square origin-bottom select-none',
                 // 오늘 구슬: 위에서 톡 떨어져 선반에 닿을 때 찌그러졌다가 두 번 통통 튄다
                 entry.day === drop && 'animate-[marble-drop_1.1s_both]',
+                // 다음 날: 첫날 구슬부터 차례로 스르르 사라진다
+                vanish && 'animate-[marble-vanish_both]',
               )}
               style={{
+                ...(vanish && { animationDelay: `${i * VANISH_STEP}ms`, animationDuration: `${VANISH_MS}ms` }),
                 left: x(cx - r),
                 top: y(cy - r),
                 width: x(r * 2),
@@ -242,7 +291,70 @@ export function OmokRoom() {
           );
         })}
 
-        {/* 맨 아래 선반 오른쪽: 지금 채우는 유리병. 기록한 날마다 구슬이 쌓인다. 누르면 내 마음 병 팝업 */}
+        {/* 오늘 구슬: 누르면 오늘의 마음날씨 3문항을 다시 해서 구슬을 다시 고른다 (그림 위에 투명한 누르는 자리) */}
+        {shelfEntries.map((entry, i) => {
+          if (entry.day !== today) return null;
+          const { cx, cy, r } = SPHERES[i];
+          return (
+            <Link
+              key={`today-${entry.day}`}
+              href="/today"
+              aria-label={`오늘 구슬 ${getMood(entry.mood).label}, 다시 고르기`}
+              title="오늘 구슬 다시 고르기"
+              className="absolute z-[11] rounded-full active:bg-white/20"
+              style={{ left: x(cx - r), top: y(cy - r), width: x(r * 2), aspectRatio: '1' }}
+            />
+          );
+        })}
+
+        {/* 다음 구슬 자리: 점선 동그라미 안 ?가 둥실 떠 있고 위에 말풍선. 누르면 오늘의 마음날씨 3문항으로 */}
+        {nextSlot && (
+          <Link
+            href="/today"
+            aria-label="오늘의 감정 구슬 만들기"
+            className="absolute z-10 transition-transform active:scale-95"
+            style={{ left: x(nextSlot.cx - nextSlot.r), top: y(nextSlot.cy - nextSlot.r), width: x(nextSlot.r * 2), aspectRatio: '1' }}
+          >
+            <span className="absolute inset-0 motion-safe:animate-[omok-bob_2.4s_ease-in-out_infinite]">
+              <span className="grid size-full place-items-center rounded-full border-2 border-dashed border-[#fffaf0] bg-[#fffaf0]/25 text-[4.2cqw] leading-none font-bold text-[#fffaf0] [text-shadow:0_1px_3px_rgba(90,52,18,0.45)] shadow-[0_0_12px_rgba(255,244,220,0.7)] motion-safe:animate-[marble-slot-pulse_1.8s_ease-in-out_infinite]">
+                ?
+              </span>
+              {/* 말풍선: 구슬은 선반 왼쪽부터 채워져 오른쪽이 비어 있으니 오른쪽에 둔다. 선반 마지막 자리면 위에(오른쪽 끝을 맞춰 왼쪽으로) */}
+              <span
+                className={cn(
+                  'absolute rounded-full bg-cream px-2.5 py-1 text-[3.1cqw] font-bold whitespace-nowrap text-cocoa-900 shadow-[0_4px_12px_rgba(75,46,32,0.18)]',
+                  nextSlot.last ? 'right-0 bottom-[calc(100%+7px)]' : 'top-1/2 left-[calc(100%+8px)] -translate-y-1/2',
+                )}
+              >
+                오늘의 감정 구슬은?
+                <span
+                  aria-hidden
+                  className={cn(
+                    'absolute',
+                    nextSlot.last
+                      ? 'top-full right-[calc(3.19cqw-5px)] border-x-[5px] border-t-[6px] border-x-transparent border-t-cream'
+                      : 'top-1/2 right-full -translate-y-1/2 border-y-[5px] border-r-[6px] border-y-transparent border-r-cream',
+                  )}
+                />
+              </span>
+            </span>
+          </Link>
+        )}
+
+        {/* 맨 아래 선반 오른쪽: 유리병. 가장 최근에 다 찬 병(14개)을 보여 주고, 14번째 날엔 빈 병에 하나씩 쌓인다. 누르면 내 마음 병 팝업 */}
+        {glow && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute rounded-full animate-[jar-glow_1.1s_ease-out_both]"
+            style={{
+              left: x(JAR.left - 40),
+              top: y(JAR.top - 40),
+              width: x(JAR.width + 80),
+              height: y(JAR.height + 80),
+              background: 'radial-gradient(closest-side, rgba(255,243,210,0.95), rgba(255,236,190,0))',
+            }}
+          />
+        )}
         <button
           type="button"
           aria-label="내 마음 병 보기"
@@ -253,24 +365,22 @@ export function OmokRoom() {
           <span
             className={cn(
               'absolute inset-0 origin-bottom',
-              phase === 'wiggle' && 'animate-[jar-wiggle_0.6s_ease-in-out]',
-              phase === 'swap' && 'animate-[jar-away_0.6s_ease-in_forwards]',
+              glow && 'animate-[jar-wiggle_0.6s_ease-in-out_0.2s]',
             )}
           >
-            <MoodJar entries={jarEntries} dropDay={drop} className="size-full [filter:drop-shadow(0_4px_6px_rgba(80,55,20,0.14))]" />
+            <MoodJar
+              entries={!fill && filled === null && latestFull?.entries[JAR_SIZE - 1].day === today ? [] : (latestFull?.entries ?? [])}
+              dropDelays={jarDrops}
+              className="size-full [filter:drop-shadow(0_4px_6px_rgba(80,55,20,0.14))]"
+            />
           </span>
-          {phase === 'swap' && (
-            <span className="absolute inset-0 origin-bottom animate-[jar-arrive_0.6s_ease-out_0.45s_both]">
-              <MoodJar className="size-full [filter:drop-shadow(0_4px_6px_rgba(80,55,20,0.14))]" />
-            </span>
-          )}
         </button>
         {jar && (
           <p
-            className="absolute -translate-x-1/2 rounded-lg bg-cream/90 px-2 py-0.5 text-[11px] whitespace-nowrap text-cocoa-900 shadow-[0_4px_12px_rgba(75,46,32,0.10)]"
+            className="absolute -translate-x-1/2 rounded-lg bg-cream/90 px-2 py-0.5 text-center text-[11px] whitespace-nowrap text-cocoa-900 shadow-[0_4px_12px_rgba(75,46,32,0.10)]"
             style={{ left: x(JAR.left + JAR.width / 2), top: y(570) }}
           >
-            {celebration ? `${celebration.jar.number}번째 병 완성!` : `${jar.number}번째 병 · ${jar.entries.length}/${JAR_SIZE}`}
+            {held ? `${held.number}번째 병 완성!` : `${jar.number}번째 병 · ${jar.entries.length}/${JAR_SIZE}`}
           </p>
         )}
 

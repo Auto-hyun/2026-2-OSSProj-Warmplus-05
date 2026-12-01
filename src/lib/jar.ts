@@ -101,3 +101,38 @@ export function summarize(jar: Jar): JarSummary {
     top: counts[0]?.mood ?? null,
   };
 }
+
+/** 2주 흐름 그래프용 마음 높낮이: 맑을수록 위(2), 궂을수록 아래(-2) */
+export const MOOD_LEVEL: Record<MoodId, number> = { joy: 2, flutter: 2, calm: 1, tired: -1, anxious: -1, sad: -2, angry: -2 };
+
+/** 받침 있으면 '이', 없으면 '가' */
+function iGa(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return code >= 0 && code <= 11171 && code % 28 !== 0 ? '이' : '가';
+}
+
+function topOf(entries: MoodEntry[]): MoodId | null {
+  let best: MoodId | null = null;
+  let bestCount = 0;
+  for (const m of MOODS) {
+    const count = entries.filter((e) => e.mood === m.id).length;
+    if (count > bestCount) [best, bestCount] = [m.id, count];
+  }
+  return best;
+}
+
+/** 다 찬 병 한 줄 요약: 첫 주와 둘째 주에 가장 많았던 날씨를 견주고, 평균 높낮이가 0.5 넘게 바뀌었으면 흐름을 덧붙인다 */
+export function flowSummary(jar: Jar): string {
+  const first = jar.entries.slice(0, 7);
+  const second = jar.entries.slice(7);
+  const a = topOf(first);
+  const b = topOf(second);
+  if (!a || !b) return '';
+  const wa = MOODS.find((m) => m.id === a)!.weather;
+  const wb = MOODS.find((m) => m.id === b)!.weather;
+  const head = a === b ? `두 주 내내 ${wb}${iGa(wb)} 가장 많았어요.` : `첫 주엔 ${wa}${iGa(wa)}, 둘째 주엔 ${wb}${iGa(wb)} 많았어요.`;
+  const avg = (es: MoodEntry[]) => es.reduce((sum, e) => sum + MOOD_LEVEL[e.mood], 0) / es.length;
+  const diff = avg(second) - avg(first);
+  const tail = diff >= 0.5 ? ' 마음날씨가 조금씩 맑아졌어요.' : diff <= -0.5 ? ' 둘째 주엔 조금 흐려졌어요.' : '';
+  return head + tail;
+}

@@ -13,6 +13,9 @@ const NOTICES: Partial<Record<KakaoReturn, { message: string; tone: 'info' | 'er
   failed: { message: '카카오 로그인을 하지 못했어요. 잠시 뒤에 다시 해 주세요.', tone: 'error' },
 };
 
+/** 카카오에서 돌아오면 /me가 내 정보 탭으로 열리게 로그인 직전에 남겨 두는 표시 (MeScreen) */
+export const KAKAO_TAB_KEY = 'me-tab';
+
 /** 카카오에서 돌아올 곳 (Supabase Redirect URLs에 이 주소가 들어 있어야 한다) */
 function backHere() {
   return `${window.location.origin}/me`;
@@ -49,6 +52,10 @@ export function AccountCard() {
   async function login() {
     if (!supabase) return;
     setBusy(true);
+    // 돌아오면 /me가 내 정보 탭으로 열리게 표시해 둔다 (MeScreen)
+    try {
+      sessionStorage.setItem(KAKAO_TAB_KEY, 'info');
+    } catch {}
     try {
       await startKakaoLogin(supabase, backHere()); // 성공하면 카카오 화면으로 넘어간다
     } catch (error) {

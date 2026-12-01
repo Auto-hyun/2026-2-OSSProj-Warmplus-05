@@ -64,6 +64,23 @@ export function DebugScreen() {
         </table>
 
         <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => overwrite({ ...state, moods: sampleMoods({ ...state, moods: [] }, 13) })}>
+            13개 채우기 (오늘은 비움, 14번째 연습)
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              // 어제까지 14개가 찬 다음 날: 홈에 가면 병이 반짝이고 선반 구슬이 사라지는 연출이 나온다
+              try {
+                Object.keys(localStorage)
+                  .filter((k) => k.startsWith('omok:jar-stored:') || k.startsWith('omok:jar-filled:'))
+                  .forEach((k) => localStorage.removeItem(k));
+              } catch {}
+              overwrite({ ...state, moods: sampleMoods({ ...state, moods: [] }, 14) });
+            }}
+          >
+            선반 비우기 연출 보기 (어제 14개 완성)
+          </Button>
           <Button variant="secondary" onClick={() => overwrite({ ...state, moods: sampleMoods(state, 20) })}>
             지난 20일 기분 채우기
           </Button>
