@@ -48,6 +48,21 @@ export async function listPosts(supabase: SupabaseClient, before?: string): Prom
   return (data as PostRow[]).map(toPost);
 }
 
+/** 한국 날짜 from~to(둘 다 포함)에 쓴 글, 최신 글부터 (지난 질문 캘린더: 한 주씩 불러온다) */
+export async function listPostsInDays(supabase: SupabaseClient, from: string, to: string): Promise<Post[]> {
+  const start = `${from}T00:00:00+09:00`;
+  const end = new Date(new Date(`${to}T00:00:00+09:00`).getTime() + 86_400_000).toISOString();
+  const { data, error } = await supabase
+    .from('posts')
+    .select(COLUMNS)
+    .gte('created_at', start)
+    .lt('created_at', end)
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) throw new Error('글을 불러오지 못했어요.');
+  return (data as PostRow[]).map(toPost);
+}
+
 /** 내 계정(익명 또는 카카오)으로 쓴 글. 계정이 없으면 빈 목록 */
 export async function listMyPosts(supabase: SupabaseClient): Promise<Post[]> {
   const userId = await currentUserId(supabase);
