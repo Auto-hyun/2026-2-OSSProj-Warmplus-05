@@ -1,0 +1,54 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createPost } from '@/lib/community';
+import { getBrowserStore } from '@/lib/storage/useApp';
+import { WriteScreen } from './WriteScreen';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), back: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/community/write',
+}));
+vi.mock('@/lib/supabase/useSupabase', () => ({ useSupabase: () => ({}) }));
+vi.mock('@/lib/community', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/community')>()),
+  createPost: vi.fn(async () => ({})),
+}));
+
+const store = getBrowserStore();
+
+async function post(content: string) {
+  await userEvent.type(screen.getByLabelText('오늘의 이야기'), content);
+  await userEvent.click(screen.getByRole('button', { name: '올리기' }));
+}
+
+describe('오늘의 질문 글쓰기: 이름', () => {
+  beforeEach(() => {
+    store.clearRecords();
+    vi.mocked(createPost).mockClear();
+  });
+
+  it('바꾸기로 고친 이름은 이 글에만 쓰고, 내 정보의 이름은 그대로 둔다', async () => {
+    store.setNickname('동현');
+    render(<WriteScreen />);
+
+    await userEvent.click(screen.getByRole('button', { name: '바꾸기' }));
+    const name = screen.getByLabelText('커뮤니티에서 쓸 이름');
+    await userEvent.clear(name);
+    await userEvent.type(name, '익명');
+    await post('오늘은 맑았어');
+
+    await waitFor(() => expect(createPost).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ nickname: '익명' })));
+    expect(store.getState().profile.nickname).toBe('동현');
+  });
+
+  it('아직 이름이 없으면 글에 쓴 이름을 내 이름으로 저장한다', async () => {
+    render(<WriteScreen />);
+
+    await userEvent.type(screen.getByLabelText('커뮤니티에서 쓸 이름'), '동글이');
+    await post('안녕');
+
+    await waitFor(() => expect(createPost).toHaveBeenCalled());
+    expect(store.getState().profile.nickname).toBe('동글이');
+  });
+});
