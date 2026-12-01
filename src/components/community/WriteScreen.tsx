@@ -3,38 +3,31 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { XIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { OmokTalk } from '@/components/omok/OmokTalk';
 import { toast } from '@/components/ui/Toast';
-import { TOPICS } from '@/data/topics';
 import { CONTENT_MAX, createPost } from '@/lib/community';
+import { questionForDay } from '@/lib/dailyQuestion';
 import { track } from '@/lib/events';
 import { pickableSongs } from '@/lib/songs';
 import { NICKNAME_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
+import { useToday } from '@/lib/useToday';
 import { BgmPicker } from './BgmPicker';
 import { NeedsSupabase } from './NeedsSupabase';
 
 const length = (s: string) => Array.from(s.trim()).length;
 
-function otherTopic(current: number): number {
-  const next = Math.floor(Math.random() * (TOPICS.length - 1));
-  return next >= current ? next + 1 : next;
-}
-
-/** 글쓰기: 오목이가 주제를 하나씩 건네고, 내 노래를 배경음악으로 붙일 수 있다 */
+/** 오늘의 질문에 답하는 글쓰기: 질문은 하루에 하나(바꿀 수 없음)이고 글에 항상 붙는다. 내 노래를 배경음악으로 붙일 수 있다 */
 export function WriteScreen() {
   const router = useRouter();
   const params = useSearchParams();
   const supabase = useSupabase();
   const store = useStore();
   const savedName = useApp((s) => s.profile.nickname);
-  // 주제는 무작위라 서버 렌더와 다를 수 있어서, 하이드레이션 뒤에 보여 준다
-  const hydrated = useApp(() => true);
-  const [topicIndex, setTopicIndex] = useState(() => Math.floor(Math.random() * TOPICS.length));
-  const [accepted, setAccepted] = useState(false);
+  // 오늘의 질문: 날짜는 브라우저에서만 읽어서(useToday), 그 전엔 질문을 보여 주지 않는다
+  const today = useToday();
   const [content, setContent] = useState('');
   const [name, setName] = useState('');
   const [editingName, setEditingName] = useState(false);
@@ -44,10 +37,10 @@ export function WriteScreen() {
   const bgm = songs?.find((s) => s.id === bgmId) ?? null;
   const [sending, setSending] = useState(false);
 
-  const topic = TOPICS[topicIndex];
+  const topic = today ? questionForDay(today) : null;
   const askName = savedName === null || editingName;
   const nickname = askName ? name.trim() : (savedName ?? '');
-  const valid = length(nickname) >= 1 && length(nickname) <= NICKNAME_MAX && length(content) >= 1 && length(content) <= CONTENT_MAX;
+  const valid = topic !== null && length(nickname) >= 1 && length(nickname) <= NICKNAME_MAX && length(content) >= 1 && length(content) <= CONTENT_MAX;
 
   async function submit() {
     if (!supabase || !valid || sending) return;
@@ -57,7 +50,7 @@ export function WriteScreen() {
       if (savedName === null) store.setNickname(nickname);
       await createPost(supabase, {
         nickname,
-        topic: accepted ? topic : null,
+        topic,
         content: content.trim(),
         bgm: bgm && { title: bgm.title, url: bgm.audioUrl },
       });
@@ -96,17 +89,7 @@ export function WriteScreen() {
     <>
       <AppBar title="글쓰기" backHref="/community" right={sendButton} />
       <div className="space-y-5 px-4 pb-32">
-        {hydrated && !accepted && (
-          <OmokTalk
-            size="sm"
-            avatar="/village/friends/yellow-face.webp"
-            line={`이런 이야기는 어때? “${topic}”`}
-            replies={[
-              { label: '이걸로 쓸래', primary: true, onSelect: () => setAccepted(true) },
-              { label: '다른 주제', onSelect: () => setTopicIndex(otherTopic(topicIndex)) },
-            ]}
-          />
-        )}
+        {topic && <OmokTalk size="sm" avatar="/village/friends/yellow-face.webp" line={`오늘의 질문 “${topic}”`} />}
 
         <section className="space-y-2">
           {askName ? (
@@ -132,17 +115,6 @@ export function WriteScreen() {
                 className="underline underline-offset-2"
               >
                 바꾸기
-              </button>
-            </p>
-          )}
-
-          {accepted && (
-            <p className="flex items-start gap-2 rounded-xl bg-cream px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1">
-                <span className="font-semibold text-leaf-600">오목이의 질문</span> {topic}
-              </span>
-              <button type="button" onClick={() => setAccepted(false)} aria-label="주제 빼기" className="shrink-0 text-ink-400">
-                <XIcon size={16} aria-hidden />
               </button>
             </p>
           )}

@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { CaretRightIcon, MusicNotesSimpleIcon, PencilSimpleLineIcon, TrashIcon } from '@phosphor-icons/react';
+import { MusicNotesSimpleIcon, TrashIcon } from '@phosphor-icons/react';
 import { PlayButton } from '@/components/audio/PlayButton';
 import { Omok } from '@/components/omok/Omok';
 import { Button } from '@/components/ui/Button';
@@ -110,22 +109,8 @@ export function FreeBoard() {
       </>
     );
 
-  return (
-    <div className="space-y-3">
-      <Link
-        href="/community/free/write"
-        className="flex items-center gap-4 rounded-[24px] border border-cream-line bg-surface px-5 py-4 shadow-[0_6px_18px_rgba(75,46,32,0.05)] transition-transform active:scale-[0.98]"
-      >
-        <PencilSimpleLineIcon size={30} weight="light" className="shrink-0 text-cocoa-900" aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="block text-base font-bold text-cocoa-900">무엇이든 자유롭게 적어 보세요</span>
-          <span className="mt-0.5 block text-[13px] text-taupe-500">고민, 일상, 추천 무엇이든 괜찮아요.</span>
-        </span>
-        <CaretRightIcon size={18} className="shrink-0 text-taupe-500" aria-hidden />
-      </Link>
-      {body}
-    </div>
-  );
+  // 글쓰기는 화면 오른쪽 아래 떠 있는 글쓰기 버튼(CommunityScreen)으로만 한다
+  return <div className="space-y-3">{body}</div>;
 }
 
 /** 글 한 개: 이름·시간, 제목, 내용 (길면 접었다 펼친다), 같이 들을 노래. 내 글은 지울 수 있다 */
