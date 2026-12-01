@@ -56,6 +56,11 @@ export function WriteScreen() {
       });
       track('post_create', { board: 'plaza', bgm: Boolean(bgm) });
       toast('이야기를 올렸어요!');
+      // 떠난 화면은 지워지지 않고 숨겨졌다가 다시 열린다(cacheComponents). 다음 글은 빈 칸에서 시작하게 비운다
+      setContent('');
+      setEditingName(false);
+      setBgmId(null);
+      setSending(false);
       router.replace('/community');
     } catch (error) {
       toast(error instanceof Error ? error.message : '글을 올리지 못했어요.', { tone: 'error' });

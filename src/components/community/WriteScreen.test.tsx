@@ -52,3 +52,20 @@ describe('오늘의 질문 글쓰기: 이름', () => {
     expect(store.getState().profile.nickname).toBe('동글이');
   });
 });
+
+describe('오늘의 질문 글쓰기: 올린 뒤', () => {
+  beforeEach(() => {
+    store.clearRecords();
+    store.setNickname('동현');
+  });
+
+  // 떠난 화면은 숨겨졌다가 다시 열리므로(cacheComponents) 올린 글과 '올리는 중…'이 남으면 다음 글을 못 쓴다
+  it('칸을 비우고 버튼을 되돌려 다음 글을 바로 쓸 수 있다', async () => {
+    render(<WriteScreen />);
+    await post('첫 번째 이야기');
+    await waitFor(() => expect(screen.getByLabelText('오늘의 이야기')).toHaveValue(''));
+
+    await post('두 번째 이야기');
+    await waitFor(() => expect(createPost).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ content: '두 번째 이야기' })));
+  });
+});

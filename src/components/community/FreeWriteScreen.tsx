@@ -23,7 +23,14 @@ export function FreeWriteScreen() {
   const supabase = useSupabase();
   const [sending, setSending] = useState(false);
   const songs = useApp(pickableSongs);
-  const [bgmId, setBgmId] = useState<string | null>(params.get('song'));
+  const songParam = params.get('song');
+  const [bgmId, setBgmId] = useState<string | null>(songParam);
+  // 숨겨 두었던 이 화면에 다른 노래(?song=)를 들고 다시 들어오면 그 노래로 바꾼다. 쓰던 글은 그대로
+  const [lastSongParam, setLastSongParam] = useState(songParam);
+  if (songParam !== lastSongParam) {
+    setLastSongParam(songParam);
+    if (songParam) setBgmId(songParam);
+  }
   // 지운 노래 등 없는 곡이면 배경음악 없이
   const bgm = songs?.find((s) => s.id === bgmId) ?? null;
   const store = useStore();
@@ -46,6 +53,12 @@ export function FreeWriteScreen() {
       await createFreePost(supabase, { nickname, title, content, bgm: bgm && { title: bgm.title, url: bgm.audioUrl } });
       track('post_create', { board: 'free', bgm: Boolean(bgm) });
       toast('글을 올렸어요!');
+      // 떠난 화면은 지워지지 않고 숨겨졌다가 다시 열린다(cacheComponents). 다음 글은 빈 칸에서 시작하게 비운다
+      setTitle('');
+      setContent('');
+      setEditingName(false);
+      setBgmId(null);
+      setSending(false);
       router.replace('/community?board=free');
     } catch (error) {
       toast(error instanceof Error ? error.message : '글을 올리지 못했어요.', { tone: 'error' });
