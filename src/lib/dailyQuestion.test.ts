@@ -1,5 +1,5 @@
 import { TOPICS } from '@/data/topics';
-import { groupByDay, QUESTION_FRIENDS, questionForDay, questionFriendForDay } from './dailyQuestion';
+import { addDays, groupByDay, QUESTION_FRIENDS, questionForDay, questionFriendForDay, weekOf } from './dailyQuestion';
 
 const post = (createdAt: string, topic: string | null = null) => ({ createdAt, topic });
 
@@ -30,6 +30,18 @@ describe('오늘의 질문', () => {
       ['2026-12-01', 2],
       ['2026-11-30', 1],
     ]);
+  });
+
+  it('날짜를 옮기면 달·해가 넘어가도 맞다', () => {
+    expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2026-12-01', -1)).toBe('2026-11-30');
+  });
+
+  it('한 주는 월요일부터 일요일까지 (2026-12-01은 화요일)', () => {
+    expect(weekOf('2026-12-01')).toEqual(['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+    expect(weekOf('2026-12-06')[0]).toBe('2026-11-30'); // 일요일은 그 주의 마지막 날
+    expect(weekOf('2026-11-30')[0]).toBe('2026-11-30'); // 월요일은 그 주의 첫날
   });
 
   it('묶음의 질문은 그날 가장 많이 답한 질문, 주제가 없으면 그날의 질문', () => {
