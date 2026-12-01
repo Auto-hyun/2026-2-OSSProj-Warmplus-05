@@ -29,6 +29,30 @@ const MAP_STEPS: TourStep[] = [
   { target: 'button[aria-label="내 기록과 내 정보"]', title: '내 기록 · 내 정보', desc: '만든 노래와 테스트 결과를 보고, 이름을 바꾸거나 카카오로 로그인해요.' },
 ];
 
+/** 음악 공방 음표: 나오는 자리(공방 그림 기준 %), 흘러가는 거리(옆 drift, 위 rise), 색, 시작 시각. 하나씩 번갈아 나와 살짝씩 흘러나온다 */
+const WORKSHOP_NOTES = [
+  { char: '♪', left: '76%', top: '54%', drift: '18px', rise: '-52px', color: '#ec6f98', delay: '0s' },
+  { char: '♫', left: '50%', top: '12%', drift: '-14px', rise: '-44px', color: '#9466dd', delay: '1.2s' },
+  { char: '♬', left: '66%', top: '44%', drift: '8px', rise: '-62px', color: '#eda01e', delay: '2.4s' },
+];
+
+function WorkshopNotes() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0">
+      {WORKSHOP_NOTES.map((n) => (
+        <span
+          key={n.char}
+          // 흰 테두리를 둘러 풀밭·지붕 위에서도 또렷하게 보인다
+          className="absolute text-[20px] leading-none font-bold opacity-0 [text-shadow:1.5px_0_#fff,-1.5px_0_#fff,0_1.5px_#fff,0_-1.5px_#fff,1px_1px_#fff,-1px_-1px_#fff,1px_-1px_#fff,-1px_1px_#fff,0_2px_4px_rgba(75,46,32,0.35)] motion-safe:animate-[village-note_3.6s_ease-in-out_infinite]"
+          style={{ left: n.left, top: n.top, color: n.color, animationDelay: n.delay, ['--drift' as string]: n.drift, ['--rise' as string]: n.rise }}
+        >
+          {n.char}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** 마음 마을: 마을 그림 위 장소를 누르면 각 기능으로 들어간다. 그림은 public/village에서 교체 가능 */
 export function MapScreen() {
   // 홈에서 문을 지나 막 도착했으면: 제목이 부드럽게 나오고 건물이 차례로 살짝 통통 (전환 마지막 장면과 구도가 같아 이음새가 없다)
@@ -93,6 +117,8 @@ export function MapScreen() {
                   )}
                   style={arrived ? { animationDelay: `${0.05 + i * 0.08}s` } : undefined}
                 />
+                {/* 우리 서비스의 중심인 음악 공방: 음표가 살짝씩 흘러나온다 */}
+                {p.src === 'workshop' && <WorkshopNotes />}
                 {/* 이름표(나무 간판): 그림 아래쪽 가운데에 살짝 겹친다 */}
                 <span
                   className={cn(
