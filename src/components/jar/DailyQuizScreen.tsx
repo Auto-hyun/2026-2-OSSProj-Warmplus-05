@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { getMood, type MoodId } from '@/data/moods';
 import { AppBar } from '@/components/layout/AppBar';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -32,6 +32,15 @@ export function DailyQuizScreen() {
   const [picks, setPicks] = useState<MoodId[]>([]);
   const [result, setResult] = useState<MoodId | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // 떠난 화면은 지워지지 않고 숨겨졌다가 다시 열린다(cacheComponents). 다시 들어오면(다시 고르기, 다음 날 ?) 첫 문항부터 시작한다
+  useLayoutEffect(() => {
+    return () => {
+      setPicks([]);
+      setResult(null);
+      setBusy(false);
+    };
+  }, []);
 
   if (!day) return null;
   const quiz = quizForDay(day);

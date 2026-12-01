@@ -95,6 +95,8 @@ function useMarbleMotion(): Motion {
   const [vanish, setVanish] = useState(false);
   const [glow, setGlow] = useState(false);
   const [, setDone] = useState(0);
+  // 홈을 연 뒤에 기록이 들어와도(카카오 로그인 후 동기화) 새로 다 찬 병의 연출을 다시 맞춘다
+  const latestJar = useApp((s) => fullJars(s.moods)[0]?.number);
   useEffect(() => {
     const { moods } = getBrowserStore().getState();
     const today = todayKey();
@@ -120,7 +122,11 @@ function useMarbleMotion(): Motion {
     const dropping = dropValue !== null && savedDrop !== undefined && savedDrop !== dropValue;
     if (dropping) {
       at(0, () => setDrop(today));
-      at(1100, () => writeKey(DROP_KEY, dropValue));
+      at(1100, () => {
+        writeKey(DROP_KEY, dropValue);
+        // 다 떨어지면 내린다: 떠났던 홈이 다시 보일 때 애니메이션이 처음부터 다시 돌지 않게 (cacheComponents)
+        setDrop(null);
+      });
     }
 
     if (fillPending) {
@@ -146,7 +152,7 @@ function useMarbleMotion(): Motion {
       });
     }
     return () => timers.forEach(clearTimeout);
-  }, []);
+  }, [latestJar]);
   return { drop, fill, vanish, glow };
 }
 

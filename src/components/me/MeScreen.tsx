@@ -30,10 +30,11 @@ export function MeScreen() {
   const [chosen, setChosen] = useState<MeTab | null>(null);
   const tab = chosen ?? (kakao ? 'info' : 'records');
 
-  // 화면을 떠나면 표시를 잊는다 (나중에 다시 오면 내 기록부터)
+  // 화면을 떠나면 표시와 고른 탭을 잊는다 (나중에 다시 오면 내 기록부터. 떠난 화면은 숨겨졌다가 다시 열린다, cacheComponents)
   useEffect(
     () => () => {
       fromKakao = undefined;
+      setChosen(null);
     },
     [],
   );
