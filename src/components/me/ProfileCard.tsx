@@ -6,22 +6,31 @@ import { PencilSimpleIcon, XIcon } from '@phosphor-icons/react';
 import { BirthForm } from '@/components/home/BirthForm';
 import { Button } from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
+import { NICKNAME_TAKEN, saveNickname } from '@/lib/nickname';
 import { NICKNAME_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
+import { useSupabase } from '@/lib/supabase/useSupabase';
 
 /** 프로필 카드 (Figma): 이름·한 줄 소개. 연필 버튼으로 커뮤니티 이름과 생일 정보를 바꾼다 */
 export function ProfileCard() {
   const profile = useApp((s) => s.profile);
   const store = useStore();
+  const supabase = useSupabase();
   const [editing, setEditing] = useState<'menu' | 'name' | 'birth' | null>(null);
   const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
 
   if (!profile) return <div className="h-[120px] rounded-[24px] bg-surface/60" />;
 
-  function saveName(e: FormEvent) {
+  // 다른 사람이 쓰는 이름으로는 바꾸지 않는다 (lib/nickname)
+  async function saveName(e: FormEvent) {
     e.preventDefault();
-    if (store.setNickname(name).ok) setEditing(null);
-    else toast(`이름은 1~${NICKNAME_MAX}자로 적어 주세요.`, { tone: 'error' });
+    if (saving) return;
+    setSaving(true);
+    const result = await saveNickname(supabase ?? null, store, name);
+    setSaving(false);
+    if (result === 'ok') setEditing(null);
+    else toast(result === 'taken' ? NICKNAME_TAKEN : `이름은 1~${NICKNAME_MAX}자로 적어 주세요.`, { tone: 'error' });
   }
 
   const birth = profile.birth;
@@ -79,7 +88,7 @@ export function ProfileCard() {
             <Button variant="secondary" onClick={() => setEditing(null)} className="flex-1 rounded-full! border-cream-line!">
               취소
             </Button>
-            <Button type="submit" className="flex-1 rounded-full! bg-leaf-600! text-white!">
+            <Button type="submit" disabled={saving} className="flex-1 rounded-full! bg-leaf-600! text-white!">
               저장
             </Button>
           </div>

@@ -9,6 +9,7 @@ import { toast } from '@/components/ui/Toast';
 import { CONTENT_MAX, createPost } from '@/lib/community';
 import { questionForDay } from '@/lib/dailyQuestion';
 import { track } from '@/lib/events';
+import { claimNickname, NICKNAME_TAKEN } from '@/lib/nickname';
 import { pickableSongs } from '@/lib/songs';
 import { NICKNAME_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
@@ -46,6 +47,12 @@ export function WriteScreen() {
     if (!supabase || !valid || sending) return;
     setSending(true);
     try {
+      // 다른 사람이 쓰는 이름으로는 올리지 않는다. 올리는 이름은 이 글에만 쓰는 이름이라도 내 이름으로 맡아 둔다
+      if ((await claimNickname(supabase, nickname)) === 'taken') {
+        toast(NICKNAME_TAKEN, { tone: 'error' });
+        setSending(false);
+        return;
+      }
       // 이름이 아직 없을 때만 내 이름으로 저장한다. 바꾸기로 고친 이름은 이 글에만 쓴다
       if (savedName === null) store.setNickname(nickname);
       await createPost(supabase, {
