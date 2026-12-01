@@ -3,9 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { UserIcon } from '@phosphor-icons/react';
-import { ProfileDialog } from '@/components/me/ProfileDialog';
-import { ROUND } from '@/components/ui/RoundButton';
+import { MeButton } from '@/components/me/MeButton';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { TOUR_KEYS } from '@/lib/onboarding';
@@ -28,13 +26,11 @@ const MAP_STEPS: TourStep[] = [
   { target: 'a[href="/tests"]', title: '마음 탐색 숲', desc: '재미있는 테스트로 내 마음을 알아봐요.' },
   { target: 'a[href="/create"]', title: '음악 공방', desc: '내 마음과 테스트 결과로 노래를 만들어요.' },
   { target: 'a[href="/community"]', title: '이야기 광장', desc: '만든 노래와 함께 이야기를 나눠요.' },
-  { target: 'button[aria-label="내 정보 보기"]', title: '내 정보', desc: '이름을 바꾸고 카카오 계정을 관리할 수 있어요.' },
+  { target: 'button[aria-label="내 기록과 내 정보"]', title: '내 기록 · 내 정보', desc: '만든 노래와 테스트 결과를 보고, 이름을 바꾸거나 카카오로 로그인해요.' },
 ];
 
 /** 마음 마을: 마을 그림 위 장소를 누르면 각 기능으로 들어간다. 그림은 public/village에서 교체 가능 */
 export function MapScreen() {
-  // 오른쪽 위 내 정보 토글: 이름(프로필)과 카카오 계정을 여기서 본다
-  const [profileOpen, setProfileOpen] = useState(false);
   // 홈에서 문을 지나 막 도착했으면: 제목이 부드럽게 나오고 건물이 차례로 살짝 통통 (전환 마지막 장면과 구도가 같아 이음새가 없다)
   const [arrived] = useState(justArrivedInVillage);
   useLockScroll();
@@ -51,7 +47,7 @@ export function MapScreen() {
         className="fixed inset-x-0 top-0 z-30 mx-auto max-w-[480px]"
         style={{ background: SKY, width: MAP_WIDTH, height: 'calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 12px))' }}
       />
-      {/* 제목은 누르는 곳이 아니라 터치가 아래 지도로 지나간다 (짧은 화면에서 제목 밑에 깔린 오목이네도 눌리게). 내 정보 버튼만 받는다 */}
+      {/* 제목은 누르는 곳이 아니라 터치가 아래 지도로 지나간다 (짧은 화면에서 제목 밑에 깔린 오목이네도 눌리게). 내 기록 · 내 정보 버튼만 받는다 */}
       <header
         className={cn(
           'pointer-events-none absolute inset-x-0 top-0 z-20 grid grid-cols-[48px_1fr_48px] items-start px-3 pt-[calc(env(safe-area-inset-top)+12px)]',
@@ -63,18 +59,9 @@ export function MapScreen() {
           <h1 className="text-[28px] leading-tight font-bold text-cocoa-900">마음 마을</h1>
           <p className="mt-0.5 text-[14px] whitespace-nowrap text-cocoa-900">마음이 가는 곳으로, 천천히 걸어봐요</p>
         </div>
-        <button
-          type="button"
-          aria-label="내 정보 보기"
-          onClick={() => setProfileOpen(true)}
-          className={cn(ROUND, 'pointer-events-auto justify-self-end')}
-        >
-          <UserIcon size={24} aria-hidden />
-        </button>
+        {/* 홈과 같은 보라색 버튼: 누르면 내 기록 · 내 정보 아래 시트가 올라온다 (시트는 body에 떠서 헤더 움직임과 상관없다) */}
+        <MeButton className="pointer-events-auto -mt-2 justify-self-end" />
       </header>
-
-      {/* 내 정보 팝업: 헤더(도착 효과로 움직임) 밖에 두어 화면 전체에 뜬다 */}
-      {profileOpen && <ProfileDialog onClose={() => setProfileOpen(false)} />}
 
       {/* 지도: 아래 여백 위에 붙여 폭에 맞추되, 화면이 짧으면 위 하늘을 잘라 내고 그래도 모자라면 작아진다 (MAP_BOX_STYLE) */}
       <nav aria-label="마음 마을 장소" className="absolute left-1/2 isolate -translate-x-1/2" style={MAP_BOX_STYLE}>

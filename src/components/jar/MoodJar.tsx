@@ -40,12 +40,14 @@ type Props = {
   entries?: MoodEntry[];
   /** 이 날의 구슬은 위에서 톡 떨어지며 들어간다 (오늘 막 기록했을 때) */
   dropDay?: string | null;
+  /** 날짜별로 이만큼(ms) 뒤에 입구에서 떨어져 들어간다 (다 찬 병을 담을 때 선반 구슬이 차례로 들어오는 연출). 그 전엔 안 보인다 */
+  dropDelays?: Map<string, number>;
   className?: string;
   style?: CSSProperties;
 };
 
-/** 감정 유리병 (코르크 뚜껑·리본). 기록한 날마다 선반과 같은 구슬이 병에도 자연스럽게 쌓인다 */
-export function MoodJar({ entries = [], dropDay = null, className, style }: Props) {
+/** 감정 유리병 (코르크 뚜껑·리본). 홈에선 14일 동안 비어 있다가, 병이 다 찬 다음 날 선반 구슬이 차례로 날아와 쌓인다 */
+export function MoodJar({ entries = [], dropDay = null, dropDelays, className, style }: Props) {
   const streaks = useApp((s) => streakSteps(s.moods));
 
   return (
@@ -76,6 +78,7 @@ export function MoodJar({ entries = [], dropDay = null, className, style }: Prop
       <g clipPath="url(#jar-inside)">
         {entries.slice(0, JAR_SLOTS.length).map((entry, i) => {
           const { cx, cy } = JAR_SLOTS[i];
+          const delay = dropDelays?.get(entry.day);
           return (
             <image
               key={entry.day}
@@ -85,8 +88,14 @@ export function MoodJar({ entries = [], dropDay = null, className, style }: Prop
               width={JAR_MARBLE_R * 2}
               height={JAR_MARBLE_R * 2}
               // 선반 구슬이 선반에 닿은 뒤(0.75초 뒤) 병 입구로 떨어져 들어간다
-              className={entry.day === dropDay ? 'animate-[jar-marble-drop_0.75s_ease-in_0.75s_both]' : undefined}
-              style={{ filter: marbleFilter(streaks?.get(entry.day) ?? 0) }}
+              className={
+                delay !== undefined
+                  ? 'animate-[jar-marble-drop_0.55s_ease-in_both]'
+                  : entry.day === dropDay
+                    ? 'animate-[jar-marble-drop_0.75s_ease-in_0.75s_both]'
+                    : undefined
+              }
+              style={{ filter: marbleFilter(streaks?.get(entry.day) ?? 0), animationDelay: delay !== undefined ? `${delay}ms` : undefined }}
             />
           );
         })}
