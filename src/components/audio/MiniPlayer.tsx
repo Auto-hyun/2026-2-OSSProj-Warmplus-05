@@ -2,13 +2,16 @@
 
 import { XIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/cn';
+import { poolSongAt } from '@/lib/music/pool';
 import { useAudio } from './AudioProvider';
+import { LikeButton } from './LikeButton';
 import { PlayButton } from './PlayButton';
 
-/** 재생 중인 곡이 있으면 화면 아래에 떠 있는 작은 재생 바. above="tabs"면 탭 바 위에 */
+/** 재생 중인 곡이 있으면 화면 아래에 떠 있는 작은 재생 바. above="tabs"면 탭 바 위에. 곡 풀 노래면 좋아요 하트도 */
 export function MiniPlayer({ above }: { above: 'tabs' | 'bottom' }) {
   const { current, playing, stop } = useAudio();
   if (!current) return null;
+  const pool = poolSongAt(current.url);
 
   return (
     <div
@@ -34,6 +37,7 @@ export function MiniPlayer({ above }: { above: 'tabs' | 'bottom' }) {
             ))}
           </span>
         )}
+        {pool && <LikeButton song={pool.file} title={current.title} />}
         <button
           type="button"
           onClick={stop}

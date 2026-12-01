@@ -17,8 +17,8 @@ import { getBrowserStore } from '@/lib/storage/useApp';
 import { accountOf, finishKakaoLogin, startKakaoLogin } from '@/lib/supabase/kakao';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 
-/** 첫 화면이 덮지 않는 주소(와 그 아래): 첫 화면에서 여는 개인정보 처리방침 */
-const OPEN_PATHS = ['/privacy'];
+/** 첫 화면이 덮지 않는 주소(와 그 아래): 첫 화면에서 여는 개인정보 처리방침, 링크로 받은 편지 */
+const OPEN_PATHS = ['/privacy', '/letter'];
 const isOpenPath = (path: string) => OPEN_PATHS.some((open) => path === open || path.startsWith(`${open}/`));
 
 const NOTICES = {

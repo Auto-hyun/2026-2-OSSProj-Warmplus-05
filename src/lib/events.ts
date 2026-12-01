@@ -4,7 +4,17 @@ import { getSupabase } from '@/lib/supabase/browser';
  * 이용 기록 (KPI: 유입·체류·전환). Supabase events 테이블에 남기기만 하고, 읽기는 팀이 대시보드에서 한다.
  * 사람 대신 기기마다 만든 무작위 id로 구분하고, 메모·대화 같은 글 내용은 담지 않는다. 기록 목록은 docs/data.md
  */
-export type EventName = 'page_view' | 'test_complete' | 'mood_record' | 'song_create' | 'song_save' | 'post_create' | 'chat_send' | 'login';
+export type EventName =
+  | 'page_view'
+  | 'test_complete'
+  | 'mood_record'
+  | 'song_create'
+  | 'song_save'
+  | 'post_create'
+  | 'chat_send'
+  | 'login'
+  | 'song_like'
+  | 'letter_send';
 export type EventProps = Record<string, string | number | boolean>;
 type EventRow = { device_id: string; name: EventName; props: EventProps };
 

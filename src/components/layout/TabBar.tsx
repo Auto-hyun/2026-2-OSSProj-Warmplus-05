@@ -9,7 +9,7 @@ import { ArtIcon } from '@/components/ui/RoundButton';
 import { cn } from '@/lib/cn';
 
 /** 지도 안 장소들: 왼쪽 위 뒤로 가기가 지도로 이어지니 바를 숨긴다 */
-const MAP_PLACES = ['/create', '/community', '/tests'];
+const MAP_PLACES = ['/create', '/community', '/tests', '/top10', '/post-office'];
 
 /** 진행 중인 문 전환: 방향과, 도착 화면이 열려 걷히는 중인지 */
 type Run = { direction: DoorDirection; leaving: boolean } | null;

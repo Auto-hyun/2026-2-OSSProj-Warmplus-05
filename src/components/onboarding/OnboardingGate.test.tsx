@@ -264,8 +264,8 @@ describe('첫 화면: 카카오 로그인 · 게스트 로그인 · 닉네임', 
     expect(finishKakaoLogin).not.toHaveBeenCalled();
   });
 
-  it('개인정보 처리방침 화면은 덮지 않는다', async () => {
-    vi.mocked(usePathname).mockReturnValue('/privacy');
+  it.each(['/privacy', '/letter'])('%s(개인정보 처리방침, 링크로 받은 편지)는 덮지 않는다', async (path) => {
+    vi.mocked(usePathname).mockReturnValue(path);
     fakeSupabase(null);
     render(<OnboardingGate />);
 
