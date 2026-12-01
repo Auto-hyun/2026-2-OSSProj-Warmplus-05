@@ -44,7 +44,8 @@ export async function POST(request: Request) {
     const picked = result?.actionId?.startsWith('test:') ? getTest(result.actionId.slice(5)) : undefined;
     const action = picked ? { id: `test:${picked.id}`, label: `'${picked.title}' 해보러 가기`, href: `/tests/${picked.id}` } : getAction(result?.actionId);
     return Response.json({
-      reply: result?.text ?? '음, 그 이야기는 내가 잘 대답하기 어려워. 다른 이야기도 들려줄래?',
+      // 모델이 ACTION 줄만 내면 글이 비어서(빈 말풍선) 이 말로 대신한다
+      reply: result?.text || '음, 그 이야기는 내가 잘 대답하기 어려워. 다른 이야기도 들려줄래?',
       crisis: false,
       mode: 'claude',
       action,

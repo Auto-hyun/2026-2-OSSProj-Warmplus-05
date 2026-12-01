@@ -65,7 +65,8 @@ export function parseMessages(raw: unknown, count: number): ChatContext['message
   return raw
     .flatMap((m): ChatContext['messages'] => {
       const { role, text } = (m ?? {}) as { role?: unknown; text?: unknown };
-      return (role === 'user' || role === 'omok') && typeof text === 'string' ? [{ role, text: cut(text, MESSAGE_MAX) }] : [];
+      // 빈 말은 버린다: 내용 없는 대화 줄을 보내면 Claude API가 요청 전체를 거절한다
+      return (role === 'user' || role === 'omok') && typeof text === 'string' && text.trim() ? [{ role, text: cut(text, MESSAGE_MAX) }] : [];
     })
     .slice(-count);
 }
