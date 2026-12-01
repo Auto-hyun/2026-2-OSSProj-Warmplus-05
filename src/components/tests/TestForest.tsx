@@ -10,7 +10,7 @@ export function TestForest() {
       <PageHeader title="마음 탐색 숲" />
       <Image src="/village/screens/forest-hero.webp" alt="" width={882} height={470} preload sizes="480px" className="-mt-2 h-auto w-full" />
       <div className="px-4 pb-4">
-        <h2 className="mt-1 text-center text-[23px] font-bold text-cocoa-900">오늘의 나를 만나보세요.</h2>
+        <h2 className="mt-1 text-center text-[23px] font-bold text-cocoa-900">마음이 끌리는 길로 가 보세요.</h2>
 
         <ul className="mt-4 grid grid-cols-2 gap-2.5">
           {TESTS.map((t) => (
