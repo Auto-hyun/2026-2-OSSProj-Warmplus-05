@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { CaretRightIcon, HeartIcon, PencilSimpleIcon, PlantIcon } from '@phosphor-icons/react';
+import { CaretRightIcon, HeartIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { useAudio } from '@/components/audio/AudioProvider';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Omok } from '@/components/omok/Omok';
@@ -142,13 +142,9 @@ export function CommunityScreen() {
     <>
       <PageHeader title="이야기 광장" align="left" />
       <div className="space-y-4 px-4 pb-6">
-        {/* 이야기 광장 소개 + 광장 그림 */}
+        {/* 소개 + 광장 그림 */}
         <section className="relative -mx-4 h-[150px] px-5 pt-2">
           <div className="relative z-10 max-w-[58%]">
-            <h2 className="flex items-center gap-1.5 text-[25px] font-bold text-cocoa-900">
-              {INTRO[board].title}
-              <PlantIcon size={24} weight="duotone" className="text-leaf-600" aria-hidden />
-            </h2>
             <p className="mt-1.5 text-[15px] font-bold text-cocoa-900">{INTRO[board].lead}</p>
             <p className="mt-1.5 text-xs leading-relaxed text-taupe-500">
               {INTRO[board].lines[0]}
