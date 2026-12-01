@@ -25,6 +25,7 @@
 | `post_create` | 글을 올렸을 때 | `board` (`plaza` / `free`), `bgm` (노래를 붙였는지) |
 | `chat_send` | 오목이에게 말을 걸 때 | 없음 |
 | `login` | 이 기기에서 카카오 계정 기록을 처음 맞출 때 | `provider` |
+| `hook_share` | 오목이네 벽 후크를 공유했을 때 | `count`(키링 수), `method` (`image` 카드 이미지 공유 / `link` 링크 공유 / `download` PC에서 카드 저장 / `copy` 링크 복사) |
 
 새 기록 이름을 쓰려면 `events.name`의 허용 목록(마이그레이션)과 `EventName` 타입을 같이 늘린다.
 

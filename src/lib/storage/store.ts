@@ -120,7 +120,7 @@ export function createStore(adapter: StorageAdapter, clock: () => Date = () => n
 
     saveTestResult(testId, resultId, mood, answers) {
       set({ ...state, tests: [{ testId, resultId, at: now(), answers }, ...state.tests] });
-      // 오늘 구슬이 아직 없을 때만 기록한다: 마음날씨로 고른 오늘 감정을 테스트가 덮어쓰지 않게
+      // 오늘 키링이 아직 없을 때만 기록한다: 마음날씨로 고른 오늘 감정을 테스트가 덮어쓰지 않게
       if (mood && !state.moods.some((m) => m.day === todayKey())) recordMood(mood, { source: 'test', testId });
     },
 

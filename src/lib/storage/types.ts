@@ -7,7 +7,7 @@ import type { MusicMode, SongSource } from '@/lib/music/types';
 export type TestRecord = { testId: string; resultId: string; at: string; answers?: TestAnswer[] };
 export type TestAnswer = { q: string; a: string };
 
-/** 하루 하나의 기분 기록 (유리병 구슬). 같은 날 다시 기록하면 덮어쓴다 */
+/** 하루 하나의 기분 기록 (오목이네 벽 후크의 키링 하나). 같은 날 다시 기록하면 덮어쓴다 */
 export type MoodEntry = {
   day: DayKey;
   mood: MoodId;

@@ -4,7 +4,7 @@ import { MOODS } from '@/data/moods';
 import { AppBar } from '@/components/layout/AppBar';
 import { Button } from '@/components/ui/Button';
 import { buildChatContext } from '@/lib/omok/context';
-import { currentJar, fullJars, JAR_SIZE } from '@/lib/jar';
+import { HOOK_SIZE, pastHooks, splitHooks } from '@/lib/keyrings';
 import { todayKey } from '@/lib/date';
 import { createDefaultState, STORAGE_KEY } from '@/lib/storage/adapters';
 import type { AppState, MoodEntry } from '@/lib/storage/types';
@@ -35,11 +35,11 @@ function sampleMoods(state: AppState, days: number): MoodEntry[] {
 export function DebugScreen() {
   const state = useApp((s) => s);
   if (!state) return null;
-  const jar = currentJar(state.moods);
+  const hook = splitHooks(state.moods).at(-1);
   const rows: [string, string | number][] = [
     ['기분 기록 (일)', state.moods.length],
-    ['지금 병', `${jar.number}번 · ${jar.entries.length}/${JAR_SIZE}`],
-    ['다 찬 병', fullJars(state.moods).length],
+    ['지금 후크', hook ? `${hook.number}번 · ${hook.entries.length}/${HOOK_SIZE}` : '없음'],
+    ['지난 후크 (벽에서 빠짐)', pastHooks(state.moods).length],
     ['심리테스트 결과', state.tests.length],
     ['만든 노래', state.songs.length],
     ['오목이 대화 (줄)', state.chat.messages.length],
@@ -68,7 +68,7 @@ export function DebugScreen() {
             지난 20일 기분 채우기
           </Button>
           <Button variant="secondary" onClick={() => overwrite({ ...state, moods: sampleMoods(state, 45) })}>
-            지난 45일 (병 2개)
+            지난 45일 (후크 9개)
           </Button>
           <Button variant="secondary" onClick={() => overwrite({ ...state, chat: { messages: [], archive: [], note: null } })}>
             오목이 기억까지 지우기
