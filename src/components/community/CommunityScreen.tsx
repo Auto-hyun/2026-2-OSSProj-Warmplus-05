@@ -4,14 +4,16 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { CaretRightIcon, HeartIcon, PencilSimpleIcon } from '@phosphor-icons/react';
+import { CaretRightIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { useAudio } from '@/components/audio/AudioProvider';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Omok } from '@/components/omok/Omok';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { listPosts, PAGE_SIZE, type Post } from '@/lib/community';
 import { cn } from '@/lib/cn';
+import { questionForDay, questionFriendForDay } from '@/lib/dailyQuestion';
 import { useSupabase } from '@/lib/supabase/useSupabase';
+import { useToday } from '@/lib/useToday';
 import { FreeBoard } from './FreeBoard';
 import { NeedsSupabase } from './NeedsSupabase';
 import { PostCard } from './PostCard';
@@ -37,6 +39,7 @@ export function CommunityScreen() {
   const [feed, setFeed] = useState<Feed>({ status: 'loading' });
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const today = useToday();
 
   useEffect(() => {
     if (!supabase) return;
@@ -155,17 +158,32 @@ export function CommunityScreen() {
 
         {board === 'free' && <FreeBoard />}
 
-        {board === 'plaza' && supabase && (
+        {/* 오늘의 질문: 날마다 바뀌는 캐릭터가 말풍선으로 질문을 던진다. 누르면 답하는 글쓰기로 (이 탭엔 떠 있는 글쓰기 버튼이 없다) */}
+        {board === 'plaza' && supabase && today && (
           <Link
             href="/community/write"
-            className="flex items-center gap-4 rounded-[24px] border border-cream-line bg-surface px-5 py-4 shadow-[0_6px_18px_rgba(75,46,32,0.05)] transition-transform active:scale-[0.98]"
+            aria-label={`오늘의 질문에 답하기: ${questionForDay(today)}`}
+            className="flex items-end gap-1.5 transition-transform active:scale-[0.98]"
           >
-            <HeartIcon size={32} weight="light" className="shrink-0 text-cocoa-900" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block text-base font-bold text-cocoa-900">오늘, 나를 웃게 한 작은 순간은?</span>
-              <span className="mt-0.5 block text-[13px] text-taupe-500">지금, 여러분의 이야기를 들려주세요.</span>
+            <Image
+              src={`/village/question/${questionFriendForDay(today)}.webp`}
+              alt=""
+              width={300}
+              height={320}
+              sizes="96px"
+              draggable={false}
+              className="h-[104px] w-[96px] shrink-0 object-contain select-none [filter:drop-shadow(0_6px_8px_rgba(80,55,20,0.18))]"
+            />
+            <span className="relative mb-5 min-w-0 flex-1 rounded-[22px] border border-cream-line bg-surface px-4 py-3 shadow-[0_6px_18px_rgba(75,46,32,0.06)]">
+              {/* 말풍선 꼬리 (캐릭터 쪽) */}
+              <span aria-hidden className="absolute bottom-4 -left-[7px] size-3.5 rotate-45 border-b border-l border-cream-line bg-surface" />
+              <span className="block text-xs font-bold text-leaf-600">오늘의 질문</span>
+              <span className="mt-0.5 block text-base leading-snug font-bold break-keep text-cocoa-900">{questionForDay(today)}</span>
+              <span className="mt-1 flex items-center gap-0.5 text-[13px] text-taupe-500">
+                눌러서 내 이야기 들려주기
+                <CaretRightIcon size={14} aria-hidden />
+              </span>
             </span>
-            <CaretRightIcon size={18} className="shrink-0 text-taupe-500" aria-hidden />
           </Link>
         )}
 
