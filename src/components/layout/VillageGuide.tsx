@@ -8,8 +8,7 @@ import { TOUR_KEYS } from '@/lib/onboarding';
 
 /** 홈 안내 순서: 실제 화면에서 해당 부분만 밝게 비추며 하나씩 알려 준다 */
 const HOME_STEPS: TourStep[] = [
-  { target: 'a[href="/today"]', title: '오늘의 마음날씨', desc: '여기를 눌러 3문항으로 오늘 기분을 키링으로 남겨요.' },
-  { target: 'button[aria-label*="번째 후크"]', title: '키링 후크', desc: '기록한 날마다 키링이 걸려요. 후크를 누르면 크게 보고, 3개부터 친구에게 공유할 수 있어요.' },
+  { target: 'a[href="/today"]', title: '오늘의 마음날씨', desc: '여기를 눌러 3문항으로 오늘 기분을 구슬로 남겨요.' },
   { target: 'a[aria-label="감정 친구들과 대화하기"]', title: '오목이와 대화', desc: '감정 친구들을 누르면 오목이와 이야기할 수 있어요.' },
   { target: 'button[aria-label="오늘의 오하아사 쪽지 열기"]', title: '오늘의 오하아사', desc: '쪽지를 열면 오늘의 운세를 볼 수 있어요.' },
   { target: 'a[aria-label="내 기록"]', title: '내 기록', desc: '만든 노래, 테스트 결과, 내가 쓴 글을 모아 봐요.' },

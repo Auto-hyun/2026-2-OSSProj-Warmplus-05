@@ -6,7 +6,7 @@
 ## 구조
 | 무엇 | 어디 | 설명 |
 | --- | --- | --- |
-| 첫 화면 | `components/onboarding/OnboardingGate.tsx` · `lib/onboarding.ts` | 앱 화면 위에 덮는다 (`/privacy`와 친구가 공유 링크로 여는 `/k`는 빼고, Supabase 설정이 없으면 안 뜸). 카카오 로그인 또는 게스트 로그인 → 닉네임이 없으면 닉네임 정하기(카카오 닉네임을 채워 둠) → 홈 사용 안내. 이 기기에서 누구로 시작했는지 `localStorage`의 `omok:onboarded`(`guest` 또는 회원 id)에 남겨 다음부터 묻지 않는다 (만료된 로그인을 네트워크 때문에 잠깐 못 받아도 막지 않는다). 로그아웃하면 이 표시를 지워 다음에 열 때 첫 화면부터 보인다. 카카오 회원이 이 기기에서 처음이면 계정(`profiles`)에 닉네임이 있는지 보고, 있으면 다른 기기에서 이미 시작한 계정이라 닉네임을 묻지 않고 사용 안내(`tour-home-v1`, `tour-map-v1`)도 본 것으로 한다 |
+| 첫 화면 | `components/onboarding/OnboardingGate.tsx` · `lib/onboarding.ts` | 앱 화면 위에 덮는다 (`/privacy`는 빼고, Supabase 설정이 없으면 안 뜸). 카카오 로그인 또는 게스트 로그인 → 닉네임이 없으면 닉네임 정하기(카카오 닉네임을 채워 둠) → 홈 사용 안내. 이 기기에서 누구로 시작했는지 `localStorage`의 `omok:onboarded`(`guest` 또는 회원 id)에 남겨 다음부터 묻지 않는다 (만료된 로그인을 네트워크 때문에 잠깐 못 받아도 막지 않는다). 로그아웃하면 이 표시를 지워 다음에 열 때 첫 화면부터 보인다. 카카오 회원이 이 기기에서 처음이면 계정(`profiles`)에 닉네임이 있는지 보고, 있으면 다른 기기에서 이미 시작한 계정이라 닉네임을 묻지 않고 사용 안내(`tour-home-v1`, `tour-map-v1`)도 본 것으로 한다 |
 | 로그인 로직 | `lib/supabase/kakao.ts` | 시작, 카카오에서 돌아온 결과 알림, 로그아웃, 계정 표시 |
 | 계정 카드 | `components/me/AccountCard.tsx` | 지도(`/map`)·홈(`/`, 내 기록 아래) 오른쪽 위 내 정보 버튼을 누르면 프로필 아래에 보인다 (`components/me/ProfileDialog.tsx`). 손님이면 저장 안내와 카카오 로그인 버튼, 로그인했으면 닉네임·로그아웃·내 기록 지우기·처리방침 |
 | 기록 맞추기 | `lib/recordSync.ts` · `components/sync/RecordSync.tsx` | 로그인해 있는 동안 기기 기록과 계정 기록을 맞춘다 (아래) |

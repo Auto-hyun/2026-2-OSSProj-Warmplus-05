@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { getMood, type MoodId } from '@/data/moods';
@@ -25,7 +24,7 @@ const MOOD_WORD: Record<MoodId, string> = {
   angry: 'anger',
 };
 
-/** /today: 오늘의 마음 날씨 테스트 3문항 → 결과 화면. 결과는 오늘의 키링이 되어 오목이네 벽 후크에 걸린다 (뼈대 UI) */
+/** /today: 오늘의 마음 날씨 테스트 3문항 → 결과 화면. 결과는 오늘의 구슬로 유리병에 들어간다 (뼈대 UI) */
 export function DailyQuizScreen() {
   const store = useStore();
   const router = useRouter();
@@ -70,13 +69,13 @@ export function DailyQuizScreen() {
           </p>
           <h2 className="mt-4 text-2xl font-bold text-cocoa-900">{mood.weather}</h2>
           <p className="mt-1 text-taupe-500">오늘 마음은 {mood.label}에 가까워</p>
-          <Image src={mood.keyring} alt={`${mood.label} 키링`} width={330} height={608} sizes="72px" className="mt-6 h-auto w-[72px]" />
-          <p className="mt-2 text-sm text-taupe-500">이 키링을 오목이네 벽 후크에 걸어 뒀어. 내일은 새 테스트가 기다려!</p>
+          <span className="mt-6 size-10 rounded-full border border-cream-line" style={{ background: mood.color }} aria-hidden />
+          <p className="mt-2 text-sm text-taupe-500">이 구슬이 유리병에 들어갔어. 내일은 새 테스트가 기다려!</p>
           <Button onClick={() => composeToday(result)} disabled={busy} className="mt-8 w-full">
             {busy ? '오목이에게 부탁하는 중…' : '오늘의 마음으로 노래 만들기'}
           </Button>
           <ButtonLink href="/" variant="secondary" className="mt-2 w-full">
-            홈에서 키링 보기
+            홈에서 유리병 보기
           </ButtonLink>
           <Button
             variant="ghost"

@@ -16,7 +16,7 @@ const TABS: { value: Tab; label: string; Icon: Icon }[] = [
   { value: 'posts', label: '내가 쓴 글', Icon: PencilSimpleIcon },
 ];
 
-/** 내 기록 (홈 오른쪽 위 음표 버튼): 내 노래 · 테스트 · 내가 쓴 글. 프로필·계정은 지도 오른쪽 위, 마음 기록(키링)은 홈 벽 후크에 있다 */
+/** 내 기록 (홈 오른쪽 위 음표 버튼): 내 노래 · 테스트 · 내가 쓴 글. 프로필·계정은 지도 오른쪽 위, 마음 병은 홈 유리병으로 옮겼다 */
 export function MeScreen() {
   const [tab, setTab] = useState<Tab>('songs');
 

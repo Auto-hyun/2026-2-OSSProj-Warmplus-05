@@ -202,23 +202,6 @@ describe('첫 화면: 카카오 로그인 · 게스트 로그인 · 닉네임', 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it.each(['/k', '/k/abc'])('친구가 공유 링크로 여는 키링 페이지(%s)는 덮지 않는다', async (path) => {
-    vi.mocked(usePathname).mockReturnValue(path);
-    fakeSupabase(null);
-    render(<OnboardingGate />);
-
-    await waitFor(() => expect(getGatePhase()).toBe('login'));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('/k로 시작하는 다른 주소(/kakao)는 덮는다', async () => {
-    vi.mocked(usePathname).mockReturnValue('/kakao');
-    fakeSupabase(null);
-    render(<OnboardingGate />);
-
-    expect(await screen.findByRole('button', { name: '카카오 로그인' })).toBeInTheDocument();
-  });
-
   it('계정 닉네임을 확인하지 못하면 막지 않고, 다음에 열 때 다시 확인한다', async () => {
     fakeSupabase(KAKAO_USER, { error: true });
     render(<OnboardingGate />);

@@ -45,7 +45,7 @@ export function DailyMoodQuiz() {
       <WeatherIcon size={30} weight="light" className="shrink-0 text-leaf-600" aria-hidden />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block text-[11px] text-taupe-500">오늘의 마음날씨</span>
-        <span className="block truncate text-[15px] font-bold text-cocoa-900">{mood ? mood.label : '3문항으로 키링 만들기'}</span>
+        <span className="block truncate text-[15px] font-bold text-cocoa-900">{mood ? mood.label : '3문항으로 구슬 만들기'}</span>
       </span>
       <span className="shrink-0 border-l border-cream-line pl-3 text-[13px] whitespace-nowrap text-taupe-500">{mood ? '다시 고르기 ›' : '시작 ›'}</span>
     </Link>
