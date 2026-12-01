@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CaretRightIcon, MusicNotesSimpleIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -15,14 +15,16 @@ import type { SongSource } from '@/lib/music/types';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { Composing } from './Composing';
 import { Outcome } from './Outcome';
+import { TestPreview, WordsPreview } from './MethodPreview';
 import { TestMethod } from './TestMethod';
 import { WordMethod } from './WordMethod';
 
 type Method = 'test' | 'words';
 
-const METHODS: { value: Method; title: string; hint: [string, string]; art: string }[] = [
-  { value: 'test', title: '심리테스트로 만들기', hint: ['내 마음을 알아보고 어울리는', '노래를 만나요.'], art: '/village/screens/create-test.webp' },
-  { value: 'words', title: '감정 단어로 만들기', hint: ['지금 떠오르는 단어부터', '골라볼까요.'], art: '/village/screens/create-words.webp' },
+/** preview: 가로로 긴 그림 (왼쪽 들어가면 보이는 화면 → 오른쪽 완성된 노래) */
+const METHODS: { value: Method; title: string; hint: string; preview: ReactNode }[] = [
+  { value: 'test', title: '심리테스트로 만들기', hint: '내 마음을 알아보고 어울리는 노래를 만나요.', preview: <TestPreview /> },
+  { value: 'words', title: '감정 단어로 만들기', hint: '지금 떠오르는 단어부터 골라볼까요.', preview: <WordsPreview /> },
 ];
 
 /** 탭 2: 심리테스트 유형 또는 감정 단어로 노래 만들기 */
@@ -79,29 +81,21 @@ function CreateLanding() {
       <Image src="/village/screens/create-hero.webp" alt="" width={882} height={590} preload sizes="480px" className="-mt-1 h-auto w-full" />
       <div className="px-4 pb-4">
         <h2 className="mt-2 text-center text-[21px] font-bold text-cocoa-900">내 마음이 노래가 되는 곳</h2>
-        <p className="mt-1.5 text-center text-[13px] leading-relaxed text-taupe-500">
-          지금 이 순간의 마음을 음악으로 표현해 보세요.
-          <br />
-          온기가 당신의 이야기를 노래로 만들어 드려요.
-        </p>
+        <p className="mt-1.5 text-center text-[13px] leading-relaxed text-taupe-500">지금 이 순간의 마음을 음악으로 표현해 보세요.</p>
 
         <div className="mt-5 space-y-3">
           {METHODS.map((m) => (
             <Link
               key={m.value}
               href={`/create?method=${m.value}`}
-              className="flex h-[118px] items-center gap-1 rounded-[18px] border border-cream-line bg-surface pr-3 pl-5 transition-transform active:scale-[0.98]"
+              className="block rounded-[18px] border border-cream-line bg-surface p-4 transition-transform active:scale-[0.98]"
             >
-              <span className="min-w-0 flex-1">
-                <span className="block text-base font-bold text-cocoa-900">{m.title}</span>
-                <span className="mt-2 block text-[13px] leading-relaxed text-taupe-500">
-                  {m.hint[0]}
-                  <br />
-                  {m.hint[1]}
-                </span>
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-base font-bold text-cocoa-900">{m.title}</span>
+                <CaretRightIcon size={18} className="shrink-0 text-taupe-500" aria-hidden />
               </span>
-              <Image src={m.art} alt="" width={285} height={217} className="h-[96px] w-[126px] shrink-0 mix-blend-multiply" />
-              <CaretRightIcon size={18} className="shrink-0 text-taupe-500" aria-hidden />
+              <span className="mt-1 block text-[13px] leading-relaxed text-taupe-500">{m.hint}</span>
+              <span className="mt-3 block">{m.preview}</span>
             </Link>
           ))}
         </div>
