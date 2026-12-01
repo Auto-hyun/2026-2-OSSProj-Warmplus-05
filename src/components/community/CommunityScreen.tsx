@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { CaretDownIcon, CaretRightIcon, PencilSimpleIcon } from '@phosphor-icons/react';
+import { CalendarBlankIcon, CaretRightIcon, PencilSimpleIcon } from '@phosphor-icons/react';
 import { useAudio } from '@/components/audio/AudioProvider';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Omok } from '@/components/omok/Omok';
@@ -12,11 +12,11 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { listPosts, PAGE_SIZE, type Post } from '@/lib/community';
 import { cn } from '@/lib/cn';
 import { groupByDay, questionForDay, questionFriendForDay } from '@/lib/dailyQuestion';
-import { formatKoreanDate } from '@/lib/date';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { useToday } from '@/lib/useToday';
 import { FreeBoard } from './FreeBoard';
 import { NeedsSupabase } from './NeedsSupabase';
+import { PastQuestions } from './PastQuestions';
 import { PostCard } from './PostCard';
 
 type Feed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; posts: Post[]; more: boolean };
@@ -41,6 +41,7 @@ export function CommunityScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const today = useToday();
+  const [pastOpen, setPastOpen] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -104,16 +105,26 @@ export function CommunityScreen() {
       </div>
     );
   else {
-    // 오늘 답변은 펼쳐서, 지난 날의 답변은 날짜(질문)별로 묶어 접어 둔다
+    // 탭에는 오늘 답변만. 지난 날의 질문과 답변은 '지난 질문' 버튼(한 주 캘린더)에서 본다
     const groups = groupByDay(feed.posts);
     const todayGroup = groups.find((g) => g.day === today);
-    const past = groups.filter((g) => g.day !== today);
+    const hasOlder = groups.some((g) => g.day !== today);
     body = (
       <>
         <section aria-label="오늘의 답변" className="space-y-3">
-          <h3 className="px-1 text-sm font-bold text-cocoa-900">
-            오늘의 답변 <span className="text-taupe-500">{todayGroup?.posts.length ?? 0}</span>
-          </h3>
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-sm font-bold text-cocoa-900">
+              오늘의 답변 <span className="text-taupe-500">{todayGroup?.posts.length ?? 0}</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() => setPastOpen(true)}
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-leaf-600 px-3 text-[13px] font-bold text-white transition-transform active:scale-95"
+            >
+              <CalendarBlankIcon size={15} aria-hidden />
+              지난 질문
+            </button>
+          </div>
           {todayGroup ? (
             <ul className="space-y-3">
               {todayGroup.posts.map((post) => (
@@ -129,32 +140,8 @@ export function CommunityScreen() {
             </p>
           )}
         </section>
-
-        {past.length > 0 && (
-          <section aria-label="지난 질문" className="space-y-2.5">
-            <h3 className="px-1 pt-2 text-sm font-bold text-cocoa-900">지난 질문</h3>
-            {past.map((g) => (
-              <details key={g.day} className="group rounded-[24px] border border-cream-line bg-surface shadow-[0_6px_18px_rgba(75,46,32,0.05)]">
-                <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs text-taupe-500">{formatKoreanDate(g.day)}</span>
-                    <span className="mt-0.5 block text-[15px] leading-snug font-bold break-keep text-cocoa-900">{g.question}</span>
-                  </span>
-                  <span className="shrink-0 rounded-full bg-leaf-600/15 px-2 py-0.5 text-xs font-semibold text-leaf-600">답변 {g.posts.length}</span>
-                  <CaretDownIcon size={16} className="shrink-0 text-taupe-500 transition-transform group-open:rotate-180" aria-hidden />
-                </summary>
-                <ul className="space-y-3 border-t border-cream-line p-3">
-                  {g.posts.map((post) => (
-                    <li key={post.id}>
-                      <PostCard post={post} />
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ))}
-          </section>
-        )}
-        {feed.more && (
+        {/* 더 보기: 불러온 글이 모두 오늘 글일 때만 (오늘 답변이 더 남아 있을 수 있음) */}
+        {feed.more && !hasOlder && (
           <Button variant="secondary" onClick={loadMore} disabled={loadingMore} className="w-full rounded-full! border-cream-line!">
             {loadingMore ? '불러오는 중…' : '더 보기'}
           </Button>
@@ -230,6 +217,7 @@ export function CommunityScreen() {
         )}
 
         {board === 'plaza' && body}
+        {board === 'plaza' && pastOpen && today && <PastQuestions today={today} onClose={() => setPastOpen(false)} />}
       </div>
 
       {/* 떠 있는 글쓰기 버튼 (재생 바가 뜨면 그 위로). 자유게시판에만: 오늘의 질문은 위 질문 말풍선을 눌러 답한다 */}
