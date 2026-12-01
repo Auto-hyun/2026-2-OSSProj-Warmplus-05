@@ -4,6 +4,7 @@ import './globals.css';
 import { PageViews } from '@/components/analytics/PageViews';
 import { AudioProvider } from '@/components/audio/AudioProvider';
 import { SongWatcher } from '@/components/music/SongWatcher';
+import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
 import { RecordSync } from '@/components/sync/RecordSync';
 import { Toaster } from '@/components/ui/Toast';
 
@@ -35,6 +36,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           <PageViews />
           {/* 카카오 회원이면 기기 기록을 계정과 맞춘다 */}
           <RecordSync />
+          {/* 처음 온 사람: 카카오 로그인(또는 게스트 로그인) → 닉네임. 다 하면 홈 사용 안내가 열린다 */}
+          <OnboardingGate />
           <Toaster />
         </AudioProvider>
       </body>

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from '@/components/ui/Toast';
+import { forgetOnboarded } from '@/lib/onboarding';
 import { deleteMyRecords, forgetSyncedRecords, saveBeforeSignOut } from '@/lib/recordSync';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { accountOf, finishKakaoLogin, signOutHere, startKakaoLogin, type Account, type KakaoReturn } from '@/lib/supabase/kakao';
@@ -73,6 +74,8 @@ export function AccountCard() {
         setBusy(false);
         return;
       }
+      // 다시 열면 첫 화면부터 (로그아웃이 실패해도 다음에 열 때 계정을 다시 확인할 뿐이다)
+      forgetOnboarded();
       await signOutHere(supabase);
       forgetSyncedRecords(store, window.localStorage, { force: true });
       window.location.reload(); // 내가 쓴 글처럼 계정에 딸린 목록을 새로 불러온다
@@ -163,7 +166,7 @@ export function AccountCard() {
   );
 }
 
-function KakaoSymbol() {
+export function KakaoSymbol() {
   return (
     <svg viewBox="0 0 24 24" width={18} height={18} aria-hidden>
       <path

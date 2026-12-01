@@ -8,6 +8,7 @@ import { ProfileDialog } from '@/components/me/ProfileDialog';
 import { ROUND } from '@/components/ui/RoundButton';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
+import { TOUR_KEYS } from '@/lib/onboarding';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { SpotlightTour, type TourStep } from '@/components/layout/SpotlightTour';
 import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, MAP_WIDTH, PLACES, placeStyle, SKY } from './village';
@@ -27,7 +28,7 @@ const MAP_STEPS: TourStep[] = [
   { target: 'a[href="/tests"]', title: '마음 탐색 숲', desc: '재미있는 테스트로 내 마음을 알아봐요.' },
   { target: 'a[href="/create"]', title: '음악 공방', desc: '내 마음과 테스트 결과로 노래를 만들어요.' },
   { target: 'a[href="/community"]', title: '이야기 광장', desc: '만든 노래와 함께 이야기를 나눠요.' },
-  { target: 'button[aria-label="내 정보 보기"]', title: '내 정보', desc: '이름을 바꾸고 카카오로 로그인할 수 있어요.' },
+  { target: 'button[aria-label="내 정보 보기"]', title: '내 정보', desc: '이름을 바꾸고 카카오 계정을 관리할 수 있어요.' },
 ];
 
 /** 마음 마을: 마을 그림 위 장소를 누르면 각 기능으로 들어간다. 그림은 public/village에서 교체 가능 */
@@ -156,7 +157,7 @@ export function MapScreen() {
       </nav>
 
       {/* 처음 지도에 오면 장소 안내 (한 번) */}
-      <SpotlightTour steps={MAP_STEPS} storageKey="tour-map-v1" finishLabel="둘러보기" />
+      <SpotlightTour steps={MAP_STEPS} storageKey={TOUR_KEYS.map} finishLabel="둘러보기" />
     </section>
   );
 }
