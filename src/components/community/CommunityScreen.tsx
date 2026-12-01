@@ -232,8 +232,8 @@ export function CommunityScreen() {
         {board === 'plaza' && body}
       </div>
 
-      {/* 떠 있는 글쓰기 버튼 (재생 바가 뜨면 그 위로) */}
-      {(board === 'free' || supabase) && (
+      {/* 떠 있는 글쓰기 버튼 (재생 바가 뜨면 그 위로). 자유게시판에만: 오늘의 질문은 위 질문 말풍선을 눌러 답한다 */}
+      {board === 'free' && (
         <div
           className={cn(
             'pointer-events-none fixed inset-x-0 z-30 mx-auto flex max-w-[480px] justify-end px-4',
@@ -241,7 +241,7 @@ export function CommunityScreen() {
           )}
         >
           <Link
-            href={board === 'free' ? '/community/free/write' : '/community/write'}
+            href="/community/free/write"
             className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full bg-leaf-600 px-5 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(60,85,55,0.3)] transition-transform active:scale-95"
           >
             <PencilSimpleIcon size={18} aria-hidden />
