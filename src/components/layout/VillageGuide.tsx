@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { SpotlightTour, type TourStep } from '@/components/layout/SpotlightTour';
 import { ART_BUTTON, ArtIcon } from '@/components/ui/RoundButton';
 import { cn } from '@/lib/cn';
+import { TOUR_KEYS } from '@/lib/onboarding';
 
 /** 홈 안내 순서: 실제 화면에서 해당 부분만 밝게 비추며 하나씩 알려 준다 */
 const HOME_STEPS: TourStep[] = [
@@ -25,7 +26,7 @@ export function VillageGuide({ className }: { className?: string }) {
       <button type="button" aria-label="사용 안내 다시 보기" onClick={() => setReplay(replay + 1)} className={cn(ART_BUTTON, 'size-14', className)}>
         <ArtIcon name="guide" />
       </button>
-      <SpotlightTour steps={HOME_STEPS} storageKey="tour-home-v1" replay={replay} />
+      <SpotlightTour steps={HOME_STEPS} storageKey={TOUR_KEYS.home} replay={replay} />
     </>
   );
 }

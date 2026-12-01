@@ -6,6 +6,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { MeButton } from '@/components/me/MeButton';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
+import { TOUR_KEYS } from '@/lib/onboarding';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { SpotlightTour, type TourStep } from '@/components/layout/SpotlightTour';
 import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, MAP_WIDTH, PLACES, placeStyle, SKY } from './village';
@@ -143,7 +144,7 @@ export function MapScreen() {
       </nav>
 
       {/* 처음 지도에 오면 장소 안내 (한 번) */}
-      <SpotlightTour steps={MAP_STEPS} storageKey="tour-map-v1" finishLabel="둘러보기" />
+      <SpotlightTour steps={MAP_STEPS} storageKey={TOUR_KEYS.map} finishLabel="둘러보기" />
     </section>
   );
 }

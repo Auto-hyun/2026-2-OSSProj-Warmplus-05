@@ -46,7 +46,8 @@ export function WriteScreen() {
     if (!supabase || !valid || sending) return;
     setSending(true);
     try {
-      if (askName) store.setNickname(nickname);
+      // 이름이 아직 없을 때만 내 이름으로 저장한다. 바꾸기로 고친 이름은 이 글에만 쓴다
+      if (savedName === null) store.setNickname(nickname);
       await createPost(supabase, {
         nickname,
         topic,

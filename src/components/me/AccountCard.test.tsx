@@ -96,8 +96,24 @@ describe('AccountCard', () => {
     confirm.mockRestore();
   });
 
+  it('카카오 회원: 로그아웃하면 이 기기에서 시작한 표시를 지워, 다시 열면 첫 화면(카카오 로그인·게스트 로그인)부터 보인다', async () => {
+    fakeSession(KAKAO_USER);
+    localStorage.setItem('omok:onboarded', 'u1');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const location = window.location;
+    vi.stubGlobal('location', { ...location, origin: location.origin, reload: vi.fn() });
+    render(<AccountCard />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '로그아웃' }));
+    await waitFor(() => expect(window.location.reload).toHaveBeenCalled());
+    expect(localStorage.getItem('omok:onboarded')).toBeNull();
+    vi.unstubAllGlobals();
+    confirm.mockRestore();
+  });
+
   it('카카오 회원: 계정에 못 올린 기록이 있으면 경고하고, 그만두면 로그아웃하지 않는다', async () => {
     const auth = fakeSession(KAKAO_USER);
+    localStorage.setItem('omok:onboarded', 'u1');
     vi.mocked(saveBeforeSignOut).mockResolvedValueOnce(false);
     vi.mocked(forgetSyncedRecords).mockClear();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(true).mockReturnValueOnce(false);
@@ -108,6 +124,7 @@ describe('AccountCard', () => {
     expect(confirm.mock.calls[1][0]).toMatch('아직 계정에 올리지 못한 기록');
     expect(auth.signOut).not.toHaveBeenCalled();
     expect(forgetSyncedRecords).not.toHaveBeenCalled();
+    expect(localStorage.getItem('omok:onboarded')).toBe('u1');
     confirm.mockRestore();
   });
 

@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
+import { getGatePhase, subscribeGate } from '@/lib/onboarding';
 
 /** 안내 한 단계: 밝게 비출 화면 요소(CSS 선택자)와 설명 */
 export type TourStep = { target: string; title: string; desc: string };
@@ -36,7 +37,8 @@ const PAD = 8;
 
 /**
  * 스포트라이트 안내: 실제 화면 위에 회색 막을 덮고, 설명하는 부분만 밝게 뚫어 말풍선으로 알려 준다.
- * auto면 처음 온 사람에게 한 번 저절로 열리고(본 뒤엔 storageKey에 기록), replay가 바뀌면 처음부터 다시 연다
+ * auto면 처음 온 사람에게 첫 화면(로그인·닉네임)이 끝난 뒤 한 번 저절로 열리고(여는 순간 storageKey에 기록),
+ * replay가 바뀌면 처음부터 다시 연다
  */
 export function SpotlightTour({ steps, storageKey, auto = true, replay = 0, finishLabel = '시작하기' }: {
   steps: TourStep[];
@@ -47,9 +49,13 @@ export function SpotlightTour({ steps, storageKey, auto = true, replay = 0, fini
   finishLabel?: string;
 }) {
   const first = useSyncExternalStore(noopSubscribe, () => firstVisit(storageKey), () => false);
+  // 첫 화면(카카오 로그인·닉네임)이 끝났는지. 그 전에는 저절로 열지 않는다
+  const gateDone = useSyncExternalStore(subscribeGate, () => getGatePhase() === 'done', () => false);
   const [dismissed, setDismissed] = useState(false);
-  // 화면이 자리 잡은 뒤(문 전환이 걷히고 그림이 뜬 뒤) 연다
+  // 화면이 자리 잡은 뒤(첫 화면이 걷히고, 문 전환이 걷히고 그림이 뜬 뒤) 연다
   const [ready, setReady] = useState(false);
+  // 저절로 열었는지. 여는 순간 본 것으로 남겨서, 안내 도중 앱을 닫아도 다음에 다시 저절로 열리지 않는다
+  const [autoOpened, setAutoOpened] = useState(false);
   const [step, setStep] = useState(0);
   const [openedAt, setOpenedAt] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
@@ -60,12 +66,21 @@ export function SpotlightTour({ steps, storageKey, auto = true, replay = 0, fini
     setStep(0);
     setDismissed(false);
   }
-  const open = ready && !dismissed && ((auto && first) || replay > 0);
+  if (auto && first && gateDone && ready && !autoOpened) setAutoOpened(true);
+  const open = ready && !dismissed && (autoOpened || replay > 0);
 
   useEffect(() => {
+    if (!gateDone) return;
     const timer = setTimeout(() => setReady(true), 700);
     return () => clearTimeout(timer);
-  }, []);
+  }, [gateDone]);
+
+  useEffect(() => {
+    if (!autoOpened) return;
+    try {
+      localStorage.setItem(storageKey, '1');
+    } catch {}
+  }, [autoOpened, storageKey]);
 
   // 비출 요소 위치: 그림이 늦게 떠서 자리가 바뀔 수 있어 열려 있는 동안 계속 잰다
   useEffect(() => {
