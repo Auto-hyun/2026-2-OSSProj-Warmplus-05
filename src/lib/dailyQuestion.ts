@@ -26,6 +26,20 @@ export function questionFriendForDay(day: DayKey): QuestionFriend {
   return QUESTION_FRIENDS[dayNumber(day) % QUESTION_FRIENDS.length];
 }
 
+/** 날짜를 n일 옮긴다 ('2026-12-01' + 1 → '2026-12-02') */
+export function addDays(day: DayKey, n: number): DayKey {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** 그 날이 든 한 주(월요일~일요일) 7일. 지난 질문 캘린더의 한 줄 */
+export function weekOf(day: DayKey): DayKey[] {
+  const [y, m, d] = day.split('-').map(Number);
+  const fromMonday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  const monday = addDays(day, -fromMonday);
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
 export type DayGroup<T> = { day: DayKey; question: string; posts: T[] };
 
 /**
