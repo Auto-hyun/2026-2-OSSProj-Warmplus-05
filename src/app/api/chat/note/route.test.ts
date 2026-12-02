@@ -3,9 +3,21 @@ import { POST } from './route';
 
 vi.mock('@/lib/omok/claude', () => ({ hasClaudeKey: () => true, omokNote: vi.fn(async () => '시험 기간이라 힘들어함') }));
 
-function post(body: unknown, ip: string) {
-  return POST(new Request('http://localhost/api/chat/note', { method: 'POST', body: JSON.stringify(body), headers: { 'x-forwarded-for': ip } }));
+function post(body: unknown, ip: string, headers: Record<string, string> = {}) {
+  return POST(
+    new Request('http://localhost/api/chat/note', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': ip, ...headers },
+    }),
+  );
 }
+
+describe('오목이 메모 API (우리 화면이 보낸 요청만)', () => {
+  it('다른 사이트가 부르면 받지 않는다', async () => {
+    expect((await post({ previous: null, messages: [{ role: 'user', text: '안녕' }] }, '10.0.0.9', { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
+  });
+});
 
 const body = { previous: null, messages: [{ role: 'user', text: '시험 망쳤어' }] };
 
