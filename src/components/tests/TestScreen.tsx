@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftIcon } from '@phosphor-icons/react';
 import { getTest, getTestResult, type PsychTest, type TestResult } from '@/data/tests';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
@@ -70,6 +70,16 @@ function Runner({ test }: { test: PsychTest }) {
   const [selected, setSelected] = useState<number | null>(null);
   // 넘어가는 중 연타 방지
   const pending = useRef(false);
+  // 고른 뒤 다음 문항으로 넘기는 타이머: 뒤로 가거나 화면을 떠나면(Next가 숨겨 둔다) 취소해야 넘어간 문항·결과 저장이 되살아나지 않는다
+  const advance = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useLayoutEffect(
+    () => () => {
+      clearTimeout(advance.current);
+      pending.current = false;
+      setSelected(null);
+    },
+    [],
+  );
 
   if (!started) {
     return (
@@ -105,7 +115,7 @@ function Runner({ test }: { test: PsychTest }) {
     if (pending.current) return;
     pending.current = true;
     setSelected(i);
-    setTimeout(() => {
+    advance.current = setTimeout(() => {
       pending.current = false;
       const all = [...picks, i];
       if (all.length < total) {
@@ -124,6 +134,7 @@ function Runner({ test }: { test: PsychTest }) {
 
   /** 뒤로: 앞 문항으로 (앞에서 고른 답을 다시 보여 준다). 첫 문항이면 시작 화면으로 */
   function back() {
+    clearTimeout(advance.current);
     pending.current = false;
     if (index === 0) {
       setStarted(false);
