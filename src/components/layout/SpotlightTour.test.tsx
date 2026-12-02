@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { setGatePhase } from '@/lib/onboarding';
 import { SpotlightTour } from './SpotlightTour';
 
@@ -48,6 +48,24 @@ describe('사용 안내 (스포트라이트)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     rerender(tour(1));
+    expect(screen.getByRole('dialog', { name: '사용 안내: 하나' })).toBeInTheDocument();
+  });
+
+  it('두 번째 단계부터 이전 버튼으로 앞 단계로 돌아간다', () => {
+    localStorage.setItem(KEY, '1');
+    setGatePhase('done');
+    const steps = [
+      { target: 'body', title: '하나', desc: '설명' },
+      { target: 'body', title: '둘', desc: '설명' },
+    ];
+    render(<SpotlightTour steps={steps} storageKey={KEY} replay={1} />);
+    act(() => vi.advanceTimersByTime(700));
+    expect(screen.queryByRole('button', { name: '이전' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    expect(screen.getByRole('dialog', { name: '사용 안내: 둘' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '이전' }));
     expect(screen.getByRole('dialog', { name: '사용 안내: 하나' })).toBeInTheDocument();
   });
 });

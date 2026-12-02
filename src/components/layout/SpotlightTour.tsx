@@ -154,9 +154,16 @@ export function SpotlightTour({ steps, storageKey, auto = true, replay = 0, fini
         <button type="button" onClick={close} className="h-11 rounded-full bg-bg/90 px-4 text-sm text-taupe-500 shadow-[0_4px_12px_rgba(0,0,0,0.18)] active:brightness-95">
           건너뛰기
         </button>
-        <Button onClick={() => (last ? close() : setStep(step + 1))} className="h-11! px-6! text-sm! shadow-[0_4px_12px_rgba(0,0,0,0.25)]">
-          {last ? finishLabel : '다음'}
-        </Button>
+        <div className="flex items-center gap-2">
+          {step > 0 && (
+            <button type="button" onClick={() => setStep(step - 1)} className="h-11 rounded-full bg-bg/90 px-5 text-sm font-semibold text-cocoa-900 shadow-[0_4px_12px_rgba(0,0,0,0.18)] active:brightness-95">
+              이전
+            </button>
+          )}
+          <Button onClick={() => (last ? close() : setStep(step + 1))} className="h-11! px-6! text-sm! shadow-[0_4px_12px_rgba(0,0,0,0.25)]">
+            {last ? finishLabel : '다음'}
+          </Button>
+        </div>
       </div>
     </div>,
     document.body,
