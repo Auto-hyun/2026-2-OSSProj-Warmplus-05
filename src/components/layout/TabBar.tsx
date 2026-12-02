@@ -64,6 +64,11 @@ export function TabBar() {
   }, [run]);
 
   function goToMap(e: MouseEvent) {
+    // 지도로 가는 문 전환이 도는 중에 한 번 더 누르면 링크로 바로 가 버려 전환이 중간에 끊긴다: 전환이 지도로 데려간다
+    if (run?.direction === 'exit') {
+      e.preventDefault();
+      return;
+    }
     if (pathname !== '/' || run) return;
     // '동작 줄이기'를 켠 사람은 바로 이동
     if (reducedMotion()) return;

@@ -18,10 +18,14 @@ function firstVisit(key: string) {
   }
 }
 
-/** 요소와 그 안의 것들을 모두 감싸는 상자: 지도 장소처럼 이름 간판이 그림 밖으로 걸쳐 있어도 함께 비춘다 */
+/**
+ * 요소와 그 안의 것들을 모두 감싸는 상자: 지도 장소처럼 이름 간판이 그림 밖으로 걸쳐 있어도 함께 비춘다.
+ * 꾸밈(aria-hidden, 예: 음악 공방에서 흘러나오는 음표)은 계속 움직여 테두리가 출렁이므로 뺀다
+ */
 function outline(el: Element): DOMRect {
   let { left, top, right, bottom } = el.getBoundingClientRect();
   el.querySelectorAll('*').forEach((child) => {
+    if (child.closest('[aria-hidden="true"]')) return;
     const r = child.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
     left = Math.min(left, r.left);
