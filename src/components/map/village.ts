@@ -6,7 +6,7 @@ export const MAP_H = 1672;
 /** 그림 맨 위 하늘색: 키 큰 휴대폰에서 그림 위로 남는 자리를 이 색으로 이어 칠한다 */
 export const SKY = '#d3d4ea';
 
-/** 지도 아래 여백: 맨 아래 우체국 이름표가 휴대폰 아래 가장자리(홈 바)에 잘리지 않게 지도를 이만큼 올린다 */
+/** 지도 아래 여백: 맨 아래 우체국 이름표·준비 중이 휴대폰 아래 가장자리(홈 바)에 잘리지 않게 지도를 이만큼 올린다 */
 export const MAP_BOTTOM = 'calc(env(safe-area-inset-bottom) + 20px)';
 
 /**
@@ -24,7 +24,8 @@ export const MAP_BOX_STYLE = {
 
 export type Place = {
   name: string;
-  href: string;
+  /** 없으면 준비 중 */
+  href?: string;
   /** public/village 그림과 원본 크기 */
   src: string;
   size: [number, number];
@@ -38,7 +39,7 @@ export const PLACES: Place[] = [
   { name: '음악 공방', href: '/create', src: 'workshop', size: [600, 534], at: { x: 285, y: 565, w: 380 } },
   { name: '이야기 광장', href: '/community', src: 'plaza', size: [600, 532], at: { x: 40, y: 885, w: 325 } },
   { name: 'Music Top 10', href: '/top10', src: 'stage', size: [600, 522], at: { x: 595, y: 950, w: 295 } },
-  { name: '온기 우체국', href: '/post-office', src: 'post-office', size: [600, 496], at: { x: 55, y: 1275, w: 345 } },
+  { name: '온기 우체국', src: 'post-office', size: [600, 496], at: { x: 55, y: 1275, w: 345 } },
 ];
 
 export const pct = (v: number, of: number) => `${(v / of) * 100}%`;

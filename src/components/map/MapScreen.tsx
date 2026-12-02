@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { MeButton } from '@/components/me/MeButton';
+import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { TOUR_KEYS } from '@/lib/onboarding';
 import { useLockScroll } from '@/lib/useLockScroll';
@@ -26,7 +27,6 @@ const MAP_STEPS: TourStep[] = [
   { target: 'a[href="/create"]', title: '음악 공방', desc: '내 마음과 테스트 결과로 노래를 만들어요.' },
   { target: 'a[href="/community"]', title: '이야기 광장', desc: '만든 노래와 함께 이야기를 나눠요.' },
   { target: 'a[href="/top10"]', title: 'Music Top 10', desc: '좋아요를 많이 받은 노래를 들어요.' },
-  { target: 'a[href="/post-office"]', title: '온기 우체국', desc: '노래를 담은 편지를 링크로 보내요.' },
   { target: 'button[aria-label="내 기록과 내 정보"]', title: '내 기록 · 내 정보', desc: '만든 노래와 테스트 결과를 보고, 이름을 바꾸거나 카카오로 로그인해요.' },
 ];
 
@@ -136,6 +136,7 @@ export function MapScreen() {
                   >
                     {p.name}
                   </span>
+                  {!p.href && <span className="rounded-full bg-peach-200 px-2 py-0.5 text-xs text-cocoa-900">준비 중</span>}
                 </span>
               </>
             );
@@ -144,20 +145,26 @@ export function MapScreen() {
 
             return (
               <li key={p.name}>
-                <Link
-                  href={p.href}
-                  aria-label={p.name}
-                  className={className}
-                  style={style}
-                  onClick={(e) => {
-                    // 오목이 집은 문을 열고 걸어 들어가는 전환으로 (하단 바가 띄운다)
-                    if (p.href !== '/') return;
-                    e.preventDefault();
-                    window.dispatchEvent(new Event(ENTER_HOME_EVENT));
-                  }}
-                >
-                  {content}
-                </Link>
+                {p.href ? (
+                  <Link
+                    href={p.href}
+                    aria-label={p.name}
+                    className={className}
+                    style={style}
+                    onClick={(e) => {
+                      // 오목이 집은 문을 열고 걸어 들어가는 전환으로 (하단 바가 띄운다)
+                      if (p.href !== '/') return;
+                      e.preventDefault();
+                      window.dispatchEvent(new Event(ENTER_HOME_EVENT));
+                    }}
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <button type="button" aria-label={`${p.name} (준비 중)`} className={className} style={style} onClick={() => toast('준비 중이에요')}>
+                    {content}
+                  </button>
+                )}
               </li>
             );
           })}
