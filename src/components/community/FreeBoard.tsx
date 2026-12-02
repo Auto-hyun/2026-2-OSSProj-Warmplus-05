@@ -9,6 +9,7 @@ import { FRIEND_TINTS, FriendAvatar, friendFor } from '@/components/ui/FriendAva
 import { toast } from '@/components/ui/Toast';
 import { timeAgo } from '@/lib/date';
 import { deleteFreePost, FREE_PAGE_SIZE, listFreePosts, type FreePost } from '@/lib/freeBoard';
+import { isOurSongUrl } from '@/lib/music/pool';
 import { currentUserId } from '@/lib/supabase/browser';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { NeedsSupabase } from './NeedsSupabase';
@@ -152,7 +153,8 @@ export function FreePostCard({ post, mine, onDelete }: { post: FreePost; mine: b
           {open ? '접기' : '더 보기'}
         </button>
       )}
-      {post.bgm && (
+      {/* 배경음악은 우리 노래 주소일 때만 (다른 사이트 주소를 넣은 글이면 재생하지 않는다) */}
+      {post.bgm && isOurSongUrl(post.bgm.url) && (
         <div className="mt-3 flex items-center gap-3 rounded-2xl border border-cream-line p-2.5">
           <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-leaf-600/15 text-leaf-600">
             <MusicNotesSimpleIcon size={22} />

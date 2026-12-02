@@ -43,7 +43,7 @@ describe.skipIf(!url || !key)('자유게시판 (Supabase 연결)', () => {
 
   it('남의 글은 지울 수 없고, 내 글은 지울 수 있다', async () => {
     const [mine] = await listMyFreePosts(alice);
-    await deleteFreePost(bob, mine.id);
+    await expect(deleteFreePost(bob, mine.id)).rejects.toThrow('글을 지우지 못했어요.');
     expect((await listFreePosts(guest)).some((p) => p.id === mine.id)).toBe(true);
 
     await deleteFreePost(alice, mine.id);

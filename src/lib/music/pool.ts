@@ -35,3 +35,13 @@ export function poolSongAt(url: string): PoolSong | undefined {
   const file = SAMPLE_URL.exec(url)?.[1];
   return file ? POOL.get(file) : undefined;
 }
+
+/**
+ * 우리 노래 주소인지: 곡 풀 노래이거나, 이 서비스 저장소(songs 버킷, lib/music/persist.ts)에 옮겨 둔 노래.
+ * 글의 배경음악 주소는 누구나 Supabase API로 아무 주소나 넣을 수 있어서, 다른 사이트 주소는 재생하지 않는다
+ */
+export function isOurSongUrl(url: string): boolean {
+  if (poolSongAt(url)) return true;
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
+  return !!base && url.startsWith(`${base}/storage/v1/object/public/songs/`);
+}
