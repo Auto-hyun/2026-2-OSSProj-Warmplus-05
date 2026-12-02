@@ -145,6 +145,35 @@ export function ChatScreen() {
     [],
   );
 
+  // 키보드가 올라오면 화면을 실제로 보이는 높이·위치(visualViewport)에 맞춘다. h-dvh는 키보드에 줄지 않아서
+  // 브라우저가 입력칸을 보이려고 화면 전체를 위로 밀어 올린다 (처음 대화할 땐 제목·첫인사가 통째로 밀려나 위가 텅 빈다).
+  // 보이는 만큼으로 맞추면 제목은 제자리, 말풍선 부분만 줄고 입력칸은 키보드 바로 위에 붙는다
+  const frameRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const frame = frameRef.current;
+    if (!vv || !frame) return;
+    const place = () => {
+      frame.style.height = `${vv.height}px`;
+      frame.style.top = `${vv.offsetTop}px`;
+    };
+    // 높이가 바뀌면(키보드가 오르내리면) 마지막 말풍선이 입력칸 위에 보이게 맨 아래로
+    const resize = () => {
+      place();
+      const box = scrollRef.current;
+      if (!box) return;
+      box.scrollTop = box.scrollHeight;
+      lastTopRef.current = box.scrollTop;
+    };
+    place();
+    vv.addEventListener('resize', resize);
+    vv.addEventListener('scroll', place);
+    return () => {
+      vv.removeEventListener('resize', resize);
+      vv.removeEventListener('scroll', place);
+    };
+  }, []);
+
   // 입력칸: 쓰다가 끝까지 차면 아래 줄로 내려가며 4줄까지 늘어난다
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -269,8 +298,8 @@ export function ChatScreen() {
   }
 
   return (
-    // 휴대폰 한 화면에 고정: 키보드가 올라와도 제목·입력칸은 제자리, 말풍선 부분만 스크롤된다
-    <div className="fixed inset-y-0 left-1/2 flex h-dvh w-full max-w-[480px] -translate-x-1/2 flex-col bg-bg">
+    // 휴대폰 한 화면에 고정: 키보드가 올라와도 제목·입력칸은 제자리, 말풍선 부분만 스크롤된다 (높이·위치는 frameRef 효과가 보이는 화면에 맞춘다)
+    <div ref={frameRef} className="fixed top-0 left-1/2 flex h-dvh w-full max-w-[480px] -translate-x-1/2 flex-col bg-bg">
       <div className={cn('shrink-0 overflow-hidden transition-[max-height] duration-200', headerHidden ? 'max-h-0' : 'max-h-28')}>
         <AppBar
           title="오목이와 대화"
