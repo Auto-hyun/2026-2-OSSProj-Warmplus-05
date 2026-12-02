@@ -235,6 +235,28 @@ describe('첫 화면: 카카오 로그인 · 게스트 로그인 · 닉네임', 
     expect(localStorage.getItem(ONBOARDED_KEY)).toBe('u1');
   });
 
+  it('기록 맞추기가 게스트 닉네임을 계정에 먼저 올렸어도, 그 이름을 다른 사람이 맡았으면 새 이름을 정한다', async () => {
+    store.setNickname('보송이');
+    localStorage.setItem(ONBOARDED_KEY, 'guest');
+    fakeSupabase(KAKAO_USER, { nickname: '보송이' }, ['보송이']);
+    render(<OnboardingGate />);
+
+    const input = await screen.findByRole('textbox', { name: '닉네임' });
+    expect(input).toHaveValue('보송이');
+    expect(screen.getByRole('alert')).toHaveTextContent(NICKNAME_TAKEN);
+  });
+
+  it('기록 맞추기가 게스트 닉네임을 계정에 먼저 올렸으면, 이 기기에서 맡아 둔 그 이름을 계정으로 옮기고 바로 들어간다', async () => {
+    store.setNickname('보송이');
+    localStorage.setItem(ONBOARDED_KEY, 'guest');
+    const { rpc } = fakeSupabase(KAKAO_USER, { nickname: '보송이' });
+    render(<OnboardingGate />);
+
+    await waitFor(() => expect(getGatePhase()).toBe('done'));
+    expect(rpc).toHaveBeenCalledWith('claim_nickname', expect.objectContaining({ p_name: '보송이' }));
+    expect(localStorage.getItem(ONBOARDED_KEY)).toBe('u1');
+  });
+
   it('이 기기에서 이미 시작한 회원은 계정을 다시 묻지 않는다', async () => {
     localStorage.setItem(ONBOARDED_KEY, 'u1');
     const { maybeSingle } = fakeSupabase(KAKAO_USER, { nickname: '동현' });

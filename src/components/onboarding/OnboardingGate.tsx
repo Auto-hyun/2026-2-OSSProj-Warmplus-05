@@ -106,6 +106,17 @@ export function OnboardingGate() {
       if (!active || seen !== memberId) return;
       const deviceNickname = getBrowserStore().getState().profile.nickname;
       if (accountNickname !== null) {
+        // 게스트로 쓰던 기기에서 처음 로그인했는데 계정 닉네임이 이 기기 닉네임과 같다: 기록 맞추기(RecordSync)가 기기 닉네임을
+        // 계정에 먼저 올렸을 수 있다. 이 기기에서 맡아 둔 이름을 계정으로 옮기고, 그사이 다른 사람이 맡은 이름이면 새 이름을 정한다
+        if (device === GUEST && accountNickname === deviceNickname) {
+          const claimed = await claimNickname(client, accountNickname);
+          if (!active || seen !== memberId) return;
+          if (claimed === 'taken') {
+            setEntrant({ who: memberId, suggestion: accountNickname, taken: true });
+            setGatePhase('nickname');
+            return;
+          }
+        }
         // 다른 기기에서 이미 시작한 계정: 닉네임을 묻지 않고, 사용 안내도 다시 띄우지 않는다 (done보다 먼저 남긴다)
         markToursSeen();
         markOnboarded(memberId);
@@ -162,7 +173,7 @@ export function OnboardingGate() {
     try {
       // 로그인하고 나면 지금 보던 화면으로 돌아온다 (Supabase Redirect URLs의 /** 에 들어간다)
       const { origin, pathname: path, search } = window.location;
-      await startKakaoLogin(supabase, `${origin}${path}${search}`);
+      await startKakaoLogin(supabase, `${origin}${path}${search}`, getBrowserStore().getState().profile.nickname);
     } catch (error) {
       console.error('[kakao] 로그인을 시작하지 못함', error);
       setNotice(NOTICES.unavailable);

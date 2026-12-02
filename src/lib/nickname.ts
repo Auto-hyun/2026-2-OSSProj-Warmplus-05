@@ -30,10 +30,21 @@ function deviceKey(): string {
 
 export type ClaimResult = 'ok' | 'taken' | 'unknown';
 
-/** 이 이름을 내 이름으로 맡는다. 다른 사람이 맡은 이름이면 taken, 확인하지 못하면(오류·네트워크) unknown */
+/** 이만큼 기다려도 답이 없으면 확인하지 못한 것으로 본다 (약한 네트워크에서 첫 화면·글쓰기가 멈춰 있지 않게) */
+export const ANSWER_MS = 5000;
+
+function withinAnswerTime<T>(request: PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('닉네임 명단이 답하지 않아요')), ANSWER_MS);
+  });
+  return Promise.race([Promise.resolve(request).finally(() => clearTimeout(timer)), late]);
+}
+
+/** 이 이름을 내 이름으로 맡는다. 다른 사람이 맡은 이름이면 taken, 확인하지 못하면(오류·네트워크·늦은 답) unknown */
 export async function claimNickname(supabase: SupabaseClient, name: string): Promise<ClaimResult> {
   try {
-    const { data, error } = await supabase.rpc('claim_nickname', { p_name: name.trim(), p_device_key: deviceKey() });
+    const { data, error } = await withinAnswerTime(supabase.rpc('claim_nickname', { p_name: name.trim(), p_device_key: deviceKey() }));
     if (error) return 'unknown';
     return data === true ? 'ok' : 'taken';
   } catch {
@@ -44,7 +55,7 @@ export async function claimNickname(supabase: SupabaseClient, name: string): Pro
 /** 이 이름들 가운데 다른 사람이 맡은 이름. 확인하지 못하면 빈 목록 */
 export async function takenNicknames(supabase: SupabaseClient, names: string[]): Promise<Set<string>> {
   try {
-    const { data, error } = await supabase.rpc('taken_nicknames', { p_names: names, p_device_key: deviceKey() });
+    const { data, error } = await withinAnswerTime(supabase.rpc('taken_nicknames', { p_names: names, p_device_key: deviceKey() }));
     return new Set(error ? [] : (data as string[]));
   } catch {
     return new Set();

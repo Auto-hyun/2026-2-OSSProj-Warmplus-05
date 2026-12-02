@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NICKNAME_ADJECTIVES, NICKNAME_NOUNS } from '@/data/nicknames';
 import { getBrowserStore } from '@/lib/storage/useApp';
-import { claimNickname, NICKNAME_KEY, recommendNicknames, saveNickname, takenNicknames } from './nickname';
+import { ANSWER_MS, claimNickname, NICKNAME_KEY, recommendNicknames, saveNickname, takenNicknames } from './nickname';
 
 type Rpc = (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 
@@ -50,6 +50,18 @@ describe('claimNickname: 이름을 내 이름으로 맡기', () => {
       throw new TypeError('Failed to fetch');
     });
     expect(await claimNickname(broken.client, '동글이')).toBe('unknown');
+  });
+
+  it('약한 네트워크에서 답이 오지 않으면 오래 기다리지 않고 unknown (첫 화면·글쓰기가 멈춰 있지 않게)', async () => {
+    vi.useFakeTimers();
+    try {
+      const silent = fakeSupabase(() => new Promise(() => {}));
+      const result = claimNickname(silent.client, '동글이');
+      await vi.advanceTimersByTimeAsync(ANSWER_MS);
+      expect(await result).toBe('unknown');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -58,7 +58,7 @@ export function AccountCard() {
       sessionStorage.setItem(KAKAO_TAB_KEY, 'info');
     } catch {}
     try {
-      await startKakaoLogin(supabase, backHere()); // 성공하면 카카오 화면으로 넘어간다
+      await startKakaoLogin(supabase, backHere(), getBrowserStore().getState().profile.nickname); // 성공하면 카카오 화면으로 넘어간다
     } catch (error) {
       console.error('[kakao] 로그인을 시작하지 못함', error);
       toast('지금은 카카오 로그인을 할 수 없어요. 잠시 뒤에 다시 해 주세요.', { tone: 'error' });
