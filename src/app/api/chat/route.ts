@@ -6,8 +6,11 @@ import { cut, parseChatContext } from '@/lib/omok/context';
 import { CRISIS_REPLY, isCrisis } from '@/lib/omok/safety';
 import { createRateLimiter, fromOwnPage } from '@/lib/rate-limit';
 
-/** API 비용 때문에 한 사람(IP)이 10분에 30번까지만 */
-const allow = createRateLimiter(30, 10 * 60_000);
+/**
+ * API 비용 때문에 IP 하나가 10분에 300번까지만. 학교 와이파이처럼 반 전체가 IP 하나를 나눠 쓰는 시연에서도
+ * 한 사람이 열 마디쯤은 하게 넉넉히 둔다 (비용의 진짜 상한은 Anthropic 콘솔의 지출 한도)
+ */
+const allow = createRateLimiter(300, 10 * 60_000);
 
 /** Claude를 25초씩 두 번까지 기다릴 수 있게 (lib/omok/claude.ts) */
 export const maxDuration = 60;
