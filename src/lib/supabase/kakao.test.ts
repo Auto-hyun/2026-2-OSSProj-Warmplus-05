@@ -121,6 +121,13 @@ describe('finishKakaoLogin', () => {
     expect(window.location.hash).toBe('');
   });
 
+  it('오류를 지울 때 보던 화면의 주소 값(?board=free)은 남긴다', async () => {
+    window.history.replaceState(null, '', '/community?board=free&error=access_denied&error_code=unspecified_code&error_description=User+denied');
+    const finish = await freshPage();
+    expect(await finish(fakeSupabase({ initError: urlError('access_denied', 'unspecified_code') }).client)).toBe('canceled');
+    expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe('/community?board=free');
+  });
+
   it('그 밖의 오류는 failed', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     window.history.replaceState(null, '', '/me#error=server_error&error_code=unexpected_failure');

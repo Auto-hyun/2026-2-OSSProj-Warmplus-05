@@ -58,8 +58,10 @@ export async function finishKakaoLogin(supabase: SupabaseClient): Promise<KakaoR
 async function handleReturn(supabase: SupabaseClient): Promise<KakaoReturn> {
   const { error } = await supabase.auth.initialize();
   if (!error || !isAuthImplicitGrantRedirectError(error)) return 'none';
-  // 오류는 주소에 남아 있어서 지운다 (새로 고침해도 다시 알리지 않게)
-  window.history.replaceState(window.history.state, '', window.location.pathname);
+  // 오류는 주소에 남아 있어서 지운다 (새로 고침해도 다시 알리지 않게). 보던 화면의 ?board=free 같은 값은 남긴다
+  const url = new URL(window.location.href);
+  for (const key of ['error', 'error_code', 'error_description']) url.searchParams.delete(key);
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
   if (error.details?.error === 'access_denied') return 'canceled';
   console.error('[kakao] 로그인 실패', error);
   return 'failed';

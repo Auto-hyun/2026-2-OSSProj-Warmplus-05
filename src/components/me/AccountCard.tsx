@@ -47,6 +47,15 @@ export function AccountCard() {
     };
   }, [supabase]);
 
+  // 카카오 화면에서 뒤로 돌아오면 브라우저가 떠나기 전 화면을 그대로 되살린다(bfcache): 눌러 둔 로그인 버튼이 막혀 있지 않게
+  useEffect(() => {
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) setBusy(false);
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
+
   if (supabase === null) return null;
   if (supabase === undefined || account === null) return <div className="h-[92px] rounded-[18px] bg-surface/60" />;
 

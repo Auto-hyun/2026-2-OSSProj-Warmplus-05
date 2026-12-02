@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { deleteMyRecords, forgetSyncedRecords, saveBeforeSignOut } from '@/lib/recordSync';
 import { AccountCard } from './AccountCard';
@@ -30,6 +30,19 @@ describe('AccountCard', () => {
     await userEvent.click(await screen.findByRole('button', { name: '카카오 로그인' }));
     expect(screen.getByText(NOT_MOVED)).toBeInTheDocument();
     expect(auth.signInWithOAuth).toHaveBeenCalledWith({ provider: 'kakao', options: { redirectTo: `${window.location.origin}/me` } });
+  });
+
+  it('카카오 화면에서 뒤로 돌아와 화면이 되살아나면(bfcache) 로그인 버튼을 다시 누를 수 있다', async () => {
+    fakeSession(null);
+    render(<AccountCard />);
+    const button = await screen.findByRole('button', { name: '카카오 로그인' });
+    await userEvent.click(button);
+    expect(button).toBeDisabled();
+
+    const restored = new Event('pageshow') as PageTransitionEvent;
+    Object.defineProperty(restored, 'persisted', { value: true });
+    act(() => void window.dispatchEvent(restored));
+    expect(button).toBeEnabled();
   });
 
   it('계정이 없으면 옮길 글 안내 없이 로그인 버튼만', async () => {
