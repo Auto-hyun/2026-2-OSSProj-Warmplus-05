@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AudioProvider, useAudio } from './AudioProvider';
 import { MiniPlayer } from './MiniPlayer';
@@ -86,5 +86,59 @@ describe('재생 구슬', () => {
     await userEvent.click(screen.getByRole('button', { name: '재생 끄기' }));
     await userEvent.click(screen.getByRole('button', { name: '노래 틀기' }));
     expect(screen.getByRole('button', { name: '비 오는 밤 재생 중' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('구슬을 끌면 아래 가운데에 쓰레기통이 나오고, 쓰레기통에 놓으면 재생이 꺼진다', async () => {
+    renderPlayer();
+    await userEvent.click(screen.getByRole('button', { name: '노래 틀기' }));
+    const marble = screen.getByRole('button', { name: '비 오는 밤 재생 중' });
+    // 쓰레기통은 (200, 760) 가운데에 있다고 친다
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(172, 732, 56, 56));
+
+    // 조금 움직인 건 끌기가 아니다
+    fireEvent.pointerDown(marble, { clientX: 340, clientY: 600 });
+    fireEvent.pointerMove(marble, { clientX: 342, clientY: 601 });
+    expect(screen.queryByRole('img', { name: /재생 끄기/ })).not.toBeInTheDocument();
+
+    fireEvent.pointerMove(marble, { clientX: 300, clientY: 680 });
+    expect(screen.getByRole('img', { name: '여기에 놓으면 재생 끄기' })).toBeInTheDocument();
+    fireEvent.pointerMove(marble, { clientX: 205, clientY: 755 });
+    expect(screen.getByRole('img', { name: '놓으면 재생 끄기' })).toBeInTheDocument();
+    fireEvent.pointerUp(marble, { clientX: 205, clientY: 755 });
+
+    expect(screen.queryByRole('button', { name: /비 오는 밤/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /재생 끄기/ })).not.toBeInTheDocument();
+  });
+
+  it('쓰레기통 밖에 놓으면 구슬은 그 자리로 옮겨지고, 끌기는 누르기로 치지 않는다', async () => {
+    renderPlayer();
+    await userEvent.click(screen.getByRole('button', { name: '노래 틀기' }));
+    const marble = screen.getByRole('button', { name: '비 오는 밤 재생 중' });
+
+    // 오른쪽 아래(위쪽 600px)에서 왼쪽 위로 200px 끌어 올린다
+    fireEvent.pointerDown(marble, { clientX: 340, clientY: 620 });
+    fireEvent.pointerMove(marble, { clientX: 100, clientY: 420 });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(60, 400, 56, 56));
+    fireEvent.pointerUp(marble, { clientX: 100, clientY: 420 });
+    fireEvent.click(marble);
+
+    expect(marble).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('img', { name: /재생 끄기/ })).not.toBeInTheDocument();
+    // 놓은 높이에 남고, 화면 왼쪽 절반에 놓았으니 왼쪽 가장자리로 붙어 오른쪽으로 펼쳐진다
+    const pill = marble.parentElement!;
+    expect(pill.style.translate).toBe('0px -200px');
+    expect(pill).toHaveClass('flex-row-reverse');
+    expect(pill.parentElement).toHaveClass('justify-start');
+
+    // 화면 위쪽(80px)보다 높이는 못 올린다
+    fireEvent.pointerDown(marble, { clientX: 100, clientY: 420 });
+    fireEvent.pointerMove(marble, { clientX: 100, clientY: 20 });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(60, 0, 56, 56));
+    fireEvent.pointerUp(marble, { clientX: 100, clientY: 20 });
+    expect(pill.style.translate).toBe('0px -520px');
+
+    // 끈 뒤 그냥 누르면 다시 펼쳐진다
+    await userEvent.click(marble);
+    expect(marble).toHaveAttribute('aria-expanded', 'true');
   });
 });
