@@ -75,11 +75,14 @@ export function CreateScreen() {
 
 /** 음악 공방 첫 화면 (Figma): 공방 그림, 소개, 만드는 방법 두 가지 */
 function CreateLanding() {
+  // 스크롤 없이 한 화면: 아래 탭 바만큼 비우고, 공방 그림이 남는 높이에 맞춰 줄어든다
   return (
-    <>
+    <section className="-mb-44 flex h-dvh flex-col overflow-hidden pb-[calc(env(safe-area-inset-bottom)+76px)]">
       <PageHeader title="음악 공방" />
-      <Image src="/village/screens/create-hero.webp" alt="" width={882} height={590} preload sizes="480px" className="-mt-1 h-auto w-full" />
-      <div className="px-4 pb-4">
+      <div className="relative -mt-1 min-h-0 flex-1">
+        <Image src="/village/screens/create-hero.webp" alt="" fill preload sizes="480px" className="object-contain object-bottom" />
+      </div>
+      <div className="shrink-0 px-4 pb-4">
         <h2 className="mt-2 text-center text-[21px] font-bold text-cocoa-900">내 마음이 노래가 되는 곳</h2>
         <p className="mt-1.5 text-center text-[13px] leading-relaxed text-taupe-500">지금 이 순간의 마음을 음악으로 표현해 보세요.</p>
 
@@ -105,6 +108,6 @@ function CreateLanding() {
           만든 노래는 내 기록에서 다시 들을 수 있어요.
         </p>
       </div>
-    </>
+    </section>
   );
 }
