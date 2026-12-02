@@ -75,9 +75,10 @@ export function CreateScreen() {
 
 /** 음악 공방 첫 화면 (Figma): 공방 그림, 소개, 만드는 방법 두 가지 */
 function CreateLanding() {
-  // 스크롤 없이 한 화면: 아래 탭 바만큼 비우고, 공방 그림이 남는 높이에 맞춰 줄어든다
+  // 스크롤 없이 한 화면: 아래 탭 바만큼 비우고, 공방 그림이 남는 높이에 맞춰 줄어든다.
+  // 그림이 다 줄어도 모자라는 짧은 화면(작은 아이폰 Safari, 가로 화면)에서는 잘리지 않고 이 안에서 스크롤된다
   return (
-    <section className="-mb-44 flex h-dvh flex-col overflow-hidden pb-[calc(env(safe-area-inset-bottom)+76px)]">
+    <section className="-mb-44 flex h-dvh flex-col overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+76px)]">
       <PageHeader title="음악 공방" />
       <div className="relative -mt-1 min-h-0 flex-1">
         <Image src="/village/screens/create-hero.webp" alt="" fill preload sizes="480px" className="object-contain object-bottom" />
