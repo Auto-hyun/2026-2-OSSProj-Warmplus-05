@@ -81,8 +81,21 @@ export async function startRecordSync(
   storage: SyncStorage,
   isCurrent: () => boolean = () => true,
 ): Promise<RecordSync> {
+  // 이 기기에서 이 계정 기록을 처음 맞추는지 (아래에서 이 회원 기기로 표시하므로 그 전에 본다)
+  const firstHere = storage.getItem(SYNCED_USER_KEY) !== userId || readBase(storage, userId) === null;
+  // 아무 회원 것도 아닌 기기면 받아 오기 전에 이 회원 기기로 표시해 둔다. 받아 오기가 실패한 채 기록을 남기고 로그아웃해도
+  // '못 올린 기록'으로 알아보고(경고·지우기), 다음에 로그인하는 다른 회원 계정에 섞지 않는다
+  const tagged = storage.getItem(SYNCED_USER_KEY) === null;
+  if (tagged) {
+    storage.removeItem(SYNC_BASE_KEY);
+    storage.setItem(SYNCED_USER_KEY, userId);
+  }
   const remote = await retry(() => pullRecords(supabase));
-  if (!isCurrent()) throw new SyncCancelled();
+  if (!isCurrent()) {
+    // 로그아웃·계정 전환으로 그만두면 표시도 되돌린다 (기기에는 아무것도 남기지 않는다)
+    if (tagged && storage.getItem(SYNCED_USER_KEY) === userId) storage.removeItem(SYNCED_USER_KEY);
+    throw new SyncCancelled();
+  }
 
   // 받아 오는 사이 다른 탭이 기록을 바꿨을 수 있어, 어떻게 맞출지는 받아 온 뒤에 정한다
   const syncedUser = storage.getItem(SYNCED_USER_KEY);
@@ -122,7 +135,7 @@ export async function startRecordSync(
   await flush();
 
   const sync: RecordSync = {
-    firstHere: syncedUser !== userId,
+    firstHere,
     idle: flush,
     stop() {
       stopped = true;

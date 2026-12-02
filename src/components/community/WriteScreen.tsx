@@ -11,7 +11,7 @@ import { questionForDay } from '@/lib/dailyQuestion';
 import { track } from '@/lib/events';
 import { claimNickname, NICKNAME_TAKEN } from '@/lib/nickname';
 import { pickableSongs } from '@/lib/songs';
-import { NICKNAME_MAX } from '@/lib/storage/store';
+import { cleanName, isNicknameValid, NICKNAME_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { useToday } from '@/lib/useToday';
@@ -40,8 +40,8 @@ export function WriteScreen() {
 
   const topic = today ? questionForDay(today) : null;
   const askName = savedName === null || editingName;
-  const nickname = askName ? name.trim() : (savedName ?? '');
-  const valid = topic !== null && length(nickname) >= 1 && length(nickname) <= NICKNAME_MAX && length(content) >= 1 && length(content) <= CONTENT_MAX;
+  const nickname = askName ? cleanName(name) : (savedName ?? '');
+  const valid = topic !== null && isNicknameValid(nickname) && length(content) >= 1 && length(content) <= CONTENT_MAX;
 
   async function submit() {
     if (!supabase || !valid || sending) return;
@@ -112,7 +112,7 @@ export function WriteScreen() {
                 onChange={(e) => setName(e.target.value)}
                 maxLength={NICKNAME_MAX * 2}
                 placeholder={`${NICKNAME_MAX}자까지`}
-                className="h-12 w-full rounded-2xl border border-line bg-surface px-4 text-[15px]"
+                className="h-12 w-full rounded-2xl border border-line bg-surface px-4 text-base"
               />
             </label>
           ) : (
@@ -138,7 +138,7 @@ export function WriteScreen() {
               onChange={(e) => setContent(e.target.value)}
               rows={7}
               placeholder="오늘 있었던 일을 들려주세요"
-              className="w-full resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] leading-relaxed"
+              className="w-full resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-base leading-relaxed"
             />
           </label>
           <p className={length(content) > CONTENT_MAX ? 'text-right text-xs text-danger' : 'text-right text-xs text-ink-400'}>

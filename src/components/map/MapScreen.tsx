@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { MeButton } from '@/components/me/MeButton';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
@@ -56,28 +56,36 @@ function WorkshopNotes() {
 
 /** 마음 마을: 마을 그림 위 장소를 누르면 각 기능으로 들어간다. 그림은 public/village에서 교체 가능 */
 export function MapScreen() {
-  // 홈에서 문을 지나 막 도착했으면: 제목이 부드럽게 나오고 건물이 차례로 살짝 통통 (전환 마지막 장면과 구도가 같아 이음새가 없다)
-  const [arrived] = useState(justArrivedInVillage);
+  // 홈에서 문을 지나 막 도착했으면: 제목이 부드럽게 나오고 건물이 차례로 살짝 통통 (전환 마지막 장면과 구도가 같아 이음새가 없다).
+  // Next는 떠난 지도를 지우지 않고 숨겨 두었다가 다시 보여 주므로(cacheComponents), 처음 그릴 때 한 번만 보면 장소에서 돌아올 때마다
+  // 효과가 다시 돌거나 문으로 다시 들어와도 빠진다. 보일 때마다 도착했는지 보고 숨을 때 지운다 (첫 그림 전에 정해 깜빡임이 없다)
+  const sectionRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const section = sectionRef.current!;
+    section.toggleAttribute('data-arrived', justArrivedInVillage());
+    return () => section.removeAttribute('data-arrived');
+  }, []);
   useLockScroll();
 
   return (
     // 휴대폰 한 화면에 고정: 스크롤되지 않는다. 지도는 아래 여백(MAP_BOTTOM) 위에 붙고, 남는 위쪽은 하늘색으로 이어진다.
     // 틀 폭을 지도 폭(MAP_WIDTH)에 맞춰, PC처럼 짧은 창에서 지도가 작아져도 양옆에 하늘색 띠가 남지 않는다
-    <section aria-label="마음 마을" className="relative mx-auto -mb-44 h-dvh overflow-hidden" style={{ background: SKY, width: MAP_WIDTH }}>
+    <section ref={sectionRef} aria-label="마음 마을" className="group relative mx-auto -mb-44 h-dvh overflow-hidden" style={{ background: SKY, width: MAP_WIDTH }}>
       {/* 휴대폰 맨 위(상태 표시줄 자리)를 하늘색으로 칠하게 한다. iOS Safari 26은 화면 위 가장자리 가운데에 있는 고정(fixed) 요소의 바탕색으로
           상태 표시줄 자리와 그 아래 흐린 띠를 칠하고, 그런 요소가 없으면 페이지 바탕색(크림)으로 칠해 하늘 위쪽이 뿌옇게 보인다.
           Safari 세로 화면은 상태 표시줄 여백이 0이고 10px 이하로 얇은 요소는 읽지 않으므로, 여백과 상관없이 제목 위 12px까지 덮는다.
-          제목·내 기록 버튼보다 아래(z-10)에 깔고, 제목 줄은 이 띠 아래에서 시작해 위 가장자리 가운데에는 이 띠만 있다 */}
+          제목·내 기록 버튼보다 아래(z-10)에 깔고, 제목 줄은 이 띠 아래에서 시작해 위 가장자리 가운데에는 이 띠만 있다.
+          칠하기만 하고 터치는 받지 않는다 (짧은 화면에서 띠 밑에 깔린 오목이네 지붕도 눌리게) */}
       <span
         aria-hidden
-        className="fixed inset-x-0 top-0 z-10 mx-auto max-w-[480px]"
+        className="pointer-events-none fixed inset-x-0 top-0 z-10 mx-auto max-w-[480px]"
         style={{ background: SKY, width: MAP_WIDTH, height: 'calc(env(safe-area-inset-top) + 12px)' }}
       />
       {/* 제목은 누르는 곳이 아니라 터치가 아래 지도로 지나간다 (짧은 화면에서 제목 밑에 깔린 오목이네도 눌리게). 내 기록 · 내 정보 버튼만 받는다 */}
       <header
         className={cn(
           'pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-20 grid grid-cols-[48px_1fr_48px] items-start px-3',
-          arrived && 'motion-safe:animate-[village-arrive_0.5s_ease-out_both]',
+          'group-data-[arrived]:motion-safe:animate-[village-arrive_0.5s_ease-out_both]',
         )}
       >
         <span aria-hidden />
@@ -115,9 +123,9 @@ export function MapScreen() {
                   draggable={false}
                   className={cn(
                     'h-auto w-full origin-[50%_90%] select-none [filter:drop-shadow(0_8px_10px_rgba(80,55,20,0.22))]',
-                    arrived && 'motion-safe:animate-[place-bob_0.55s_cubic-bezier(.3,.6,.4,1)_both]',
+                    'group-data-[arrived]:motion-safe:animate-[place-bob_0.55s_cubic-bezier(.3,.6,.4,1)_both]',
                   )}
-                  style={arrived ? { animationDelay: `${0.05 + i * 0.08}s` } : undefined}
+                  style={{ animationDelay: `${0.05 + i * 0.08}s` }}
                 />
                 {/* 우리 서비스의 중심인 음악 공방: 음표가 살짝씩 흘러나온다 */}
                 {p.src === 'workshop' && <WorkshopNotes />}
@@ -125,9 +133,9 @@ export function MapScreen() {
                 <span
                   className={cn(
                     'absolute top-[calc(86%+14px)] left-1/2 flex -translate-x-1/2 flex-col items-center gap-1',
-                    arrived && 'motion-safe:animate-[omok-fade_0.4s_ease-out_both]',
+                    'group-data-[arrived]:motion-safe:animate-[omok-fade_0.4s_ease-out_both]',
                   )}
-                  style={arrived ? { animationDelay: `${0.15 + i * 0.08}s` } : undefined}
+                  style={{ animationDelay: `${0.15 + i * 0.08}s` }}
                 >
                   {/* 나무 간판 그림: 글자 수에 맞춰 가운데만 늘어나고, 고리 달린 양 끝은 그대로 */}
                   <span

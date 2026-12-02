@@ -8,10 +8,23 @@ import type { AppState, ChatMessage, ChatThread, MoodEntry, OmokNote, PendingSon
 export const NICKNAME_MAX = 12;
 export const SONG_TITLE_MAX = 30;
 
-/** 닉네임 규칙: 앞뒤 공백을 빼고 1~12자 */
+/**
+ * 이름 다듬기: 보이지 않는 글자(폭 없는 공백 등)를 지우고, 한글 조합 방식을 한 가지(NFC)로 맞춘 뒤 앞뒤 공백을 뺀다.
+ * 겉보기에 같은 이름이 서로 다른 이름으로 맡아지지 않게 (예: 풀어 쓴 '오목이', 끝에 폭 없는 공백을 붙인 '오목이')
+ */
+export function cleanName(name: string): string {
+  // 이모지를 잇는 글자(ZWJ, U+200D)는 남긴다: 지우면 👩‍💻 같은 이모지가 둘로 갈라진다
+  return name.normalize('NFC').replace(/[\u200B\u200C\u200E\u200F\u2060\uFEFF]/g, '').trim();
+}
+
+/** 빈칸처럼 보이는 한글 채움 글자 (ㅤ 등): 이름에 쓰면 빈 이름처럼 보인다 */
+const HANGUL_FILLER = /[\u115F\u1160\u3164\uFFA0]/;
+
+/** 닉네임 규칙: 다듬은 뒤 1~12자, 빈칸처럼 보이는 글자는 안 된다 */
 export function isNicknameValid(name: string): boolean {
-  const length = Array.from(name.trim()).length;
-  return length >= 1 && length <= NICKNAME_MAX;
+  const clean = cleanName(name);
+  const length = Array.from(clean).length;
+  return length >= 1 && length <= NICKNAME_MAX && !HANGUL_FILLER.test(clean);
 }
 
 export type AppStore = {
@@ -110,7 +123,7 @@ export function createStore(adapter: StorageAdapter, clock: () => Date = () => n
 
     setNickname(name) {
       if (!isNicknameValid(name)) return { ok: false };
-      set({ ...state, profile: { ...state.profile, nickname: name.trim() } });
+      set({ ...state, profile: { ...state.profile, nickname: cleanName(name) } });
       return { ok: true };
     },
 

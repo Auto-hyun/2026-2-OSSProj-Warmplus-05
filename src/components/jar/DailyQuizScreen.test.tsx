@@ -56,3 +56,43 @@ describe('오늘의 마음 날씨: 숨겼다가 다시 열 때', () => {
     expect(screen.getByRole('button', { name: '오늘의 마음으로 노래 만들기' })).toBeEnabled();
   });
 });
+
+describe('오늘의 마음 날씨: 노래 맡기기와 자정', () => {
+  beforeEach(() => {
+    store.clearRecords();
+    push.mockClear();
+    vi.mocked(startSong).mockClear();
+  });
+
+  it('이미 만들고 있는 노래가 있으면 새로 맡기지 않고 그 노래를 보러 공방으로 간다 (먼저 맡긴 노래 결과가 사라지지 않게)', async () => {
+    store.addPending({ taskId: 'sample-before', title: '먼저 맡긴 노래', source: { kind: 'words', words: ['happy'] }, mode: 'sample' });
+    const pendingBefore = store.getState().pending.map((p) => p.taskId);
+    const user = userEvent.setup();
+    render(<DailyQuizScreen />);
+    await finishQuiz(user);
+    await user.click(screen.getByRole('button', { name: '오늘의 마음으로 노래 만들기' }));
+    expect(push).toHaveBeenCalledWith('/create');
+    expect(startSong).not.toHaveBeenCalled();
+    expect(store.getState().pending.map((p) => p.taskId)).toEqual(pendingBefore);
+  });
+
+  it('자정을 넘겨 답해도 시작한 날의 문항 세트로 끝까지 간다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-02T14:59:30Z')); // 한국 12월 2일 23:59:30
+      const user = userEvent.setup();
+      render(<DailyQuizScreen />);
+      const title = () => screen.getByText(/· \d\/3$/).textContent!.split(' · ')[0];
+      const started = title();
+      const [first] = screen.getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== '뒤로 가기');
+      await user.click(first);
+
+      vi.setSystemTime(new Date('2026-12-02T15:00:30Z')); // 12월 3일 00:00:30
+      const [second] = screen.getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== '뒤로 가기');
+      await user.click(second);
+      expect(title()).toBe(started);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

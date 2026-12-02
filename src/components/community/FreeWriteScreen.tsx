@@ -9,7 +9,7 @@ import { track } from '@/lib/events';
 import { createFreePost, FREE_CONTENT_MAX, FREE_TITLE_MAX, validateFreePost } from '@/lib/freeBoard';
 import { claimNickname, NICKNAME_TAKEN } from '@/lib/nickname';
 import { pickableSongs } from '@/lib/songs';
-import { NICKNAME_MAX } from '@/lib/storage/store';
+import { cleanName, isNicknameValid, NICKNAME_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { BgmPicker } from './BgmPicker';
@@ -42,8 +42,8 @@ export function FreeWriteScreen() {
   const [content, setContent] = useState('');
 
   const askName = savedName === null || editingName;
-  const nickname = askName ? name.trim() : (savedName ?? '');
-  const valid = validateFreePost({ nickname, title, content }) === null && length(nickname) <= NICKNAME_MAX;
+  const nickname = askName ? cleanName(name) : (savedName ?? '');
+  const valid = validateFreePost({ nickname, title, content }) === null && isNicknameValid(nickname);
 
   async function submit() {
     if (!supabase || !valid || sending) return;
@@ -108,7 +108,7 @@ export function FreeWriteScreen() {
                 onChange={(e) => setName(e.target.value)}
                 maxLength={NICKNAME_MAX * 2}
                 placeholder={`${NICKNAME_MAX}자까지`}
-                className="h-12 w-full rounded-2xl border border-cream-line bg-surface px-4 text-[15px] text-cocoa-900"
+                className="h-12 w-full rounded-2xl border border-cream-line bg-surface px-4 text-base text-cocoa-900"
               />
             </label>
           ) : (
@@ -147,7 +147,7 @@ export function FreeWriteScreen() {
               onChange={(e) => setContent(e.target.value)}
               rows={10}
               placeholder="자유롭게 이야기를 적어 주세요"
-              className="w-full resize-none rounded-2xl border border-cream-line bg-surface px-4 py-3 text-[15px] leading-relaxed text-cocoa-900"
+              className="w-full resize-none rounded-2xl border border-cream-line bg-surface px-4 py-3 text-base leading-relaxed text-cocoa-900"
             />
           </label>
           <p className={length(content) > FREE_CONTENT_MAX ? 'text-right text-xs text-danger' : 'text-right text-xs text-taupe-500'}>

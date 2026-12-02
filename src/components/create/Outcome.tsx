@@ -55,7 +55,8 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
           </li>
         ))}
       </ul>
-      {sample && (
+      {/* 개발할 때만 보이는 안내: 배포에서는 늘 샘플(곡 풀) 모드라 사용자에게는 보이지 않는다 */}
+      {sample && process.env.NODE_ENV !== 'production' && (
         <p className="rounded-2xl bg-cream px-4 py-3 text-[13px] leading-relaxed text-cocoa-900">
           샘플 곡이에요. Suno를 연결하면 새로 작곡해요.
         </p>

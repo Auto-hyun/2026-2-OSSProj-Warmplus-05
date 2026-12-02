@@ -100,6 +100,7 @@ export async function createFreePost(supabase: SupabaseClient, post: NewFreePost
 }
 
 export async function deleteFreePost(supabase: SupabaseClient, id: string): Promise<void> {
-  const { error } = await supabase.from('free_posts').delete().eq('id', id);
-  if (error) throw new Error('글을 지우지 못했어요.');
+  // 지울 수 없는 글이면(다른 탭에서 로그인해 계정이 바뀐 경우 등) 오류 없이 0개가 지워진다: 지운 줄을 돌려받아 확인한다
+  const { data, error } = await supabase.from('free_posts').delete().eq('id', id).select('id');
+  if (error || !data?.length) throw new Error('글을 지우지 못했어요.');
 }

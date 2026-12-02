@@ -32,6 +32,7 @@ const RECENT_COMPOSES = 5;
 
 /** 서버가 받는 맥락의 길이 제한: 화면이 보낸 값을 그대로 믿지 않는다 (API 비용 폭주·잘못된 요청 막기) */
 export const NOTE_MAX = 1000;
+/** 닉네임 규칙과 같이 12자 (이모지도 한 글자로 센다) */
 const NICKNAME_MAX = 12;
 const LINE_MAX = 300;
 const MESSAGE_MAX = 1000;
@@ -49,8 +50,14 @@ function composeLines(songs: Song[]): string[] {
   });
 }
 
-const cut = (text: string, max: number) => (text.length > max ? text.slice(0, max) : text);
+/** max칸까지 자른다. 이모지(두 칸짜리 글자)를 반으로 자르면 Claude API가 요청 전체를 거절하므로, 끝에 반쪽이 남으면 그 글자는 뺀다 */
+export function cut(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  return /[\ud800-\udbff]$/.test(head) ? head.slice(0, -1) : head;
+}
 const textOf = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? cut(v, max) : null);
+const nicknameOf = (v: unknown) => (typeof v === 'string' && v.trim() ? Array.from(v).slice(0, NICKNAME_MAX).join('') : null);
 const linesOf = (v: unknown, count: number) =>
   Array.isArray(v)
     ? v
@@ -76,7 +83,7 @@ export function parseChatContext(raw: unknown): ChatContext {
   const c = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   return {
     note: textOf(c.note, NOTE_MAX),
-    nickname: textOf(c.nickname, NICKNAME_MAX),
+    nickname: nicknameOf(c.nickname),
     moods: linesOf(c.moods, RECENT_MOOD_DAYS),
     tests: linesOf(c.tests, RECENT_TESTS),
     answers: linesOf(c.answers, RECENT_ANSWERS),
@@ -106,6 +113,10 @@ export function buildChatContext(state: AppState, today: DayKey = todayKey()): C
     fortune: fortune
       ? `${fortune.zodiac.name} ${fortune.rank}위(${fortune.rankLabel}) · ${fortune.luck} · ${fortune.advice} · 럭키 아이템 ${fortune.item.name}, 럭키 컬러 ${fortune.color.name}`
       : null,
-    messages: state.chat.messages.slice(-RECENT_MESSAGES).map(({ role, text }) => ({ role, text })),
+    // 연결 실패 같은 안내(error)는 오목이가 한 말이 아니라서 모델에 넘기지 않는다
+    messages: state.chat.messages
+      .filter((m) => !m.error)
+      .slice(-RECENT_MESSAGES)
+      .map(({ role, text }) => ({ role, text })),
   };
 }

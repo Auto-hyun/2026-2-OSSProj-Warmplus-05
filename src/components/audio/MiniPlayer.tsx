@@ -60,6 +60,25 @@ function MarblePlayer({ track, overTabs }: { track: PlayableTrack; overTabs: boo
     return () => document.removeEventListener('pointerdown', close);
   }, [open]);
 
+  // 기본 높이가 바뀌면(탭 바가 있는 화면 ↔ 없는 화면, 화면 회전, 주소창 접힘) 위로 올려 둔 구슬이 위쪽 버튼을 덮거나 화면 밖으로 나간다.
+  // 바닥 위치가 다 옮겨진 뒤(0.3초) 놓을 때와 같은 규칙(화면 위쪽 80px 아래)으로 다시 맞춘다
+  useEffect(() => {
+    let timer = 0;
+    const clamp = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const top = ref.current?.getBoundingClientRect().top;
+        if (top !== undefined && top < 80 && !dragRef.current?.moved) setSpot((s) => ({ ...s, y: Math.min(0, s.y + 80 - top) }));
+      }, 320);
+    };
+    clamp();
+    window.addEventListener('resize', clamp);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', clamp);
+    };
+  }, [overTabs]);
+
   useLayoutEffect(() => {
     const from = releasedAt.current;
     const el = ref.current;
@@ -193,9 +212,11 @@ function MarblePlayer({ track, overTabs }: { track: PlayableTrack; overTabs: boo
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerCancel}
+            // 길게 누르면 휴대폰이 그림 메뉴(저장·복사)를 띄우며 끌기를 끊는다: 메뉴를 막아 길게 눌렀다 끌어도 옮겨지게
+            onContextMenu={(e) => e.preventDefault()}
             aria-expanded={open}
             aria-label={`${track.title} ${playing ? '재생 중' : '일시정지됨'}`}
-            className="size-12 shrink-0 touch-none rounded-full transition-transform active:scale-95"
+            className="size-12 shrink-0 touch-none rounded-full transition-transform [-webkit-touch-callout:none] active:scale-95"
           >
             <Image
               src={getMood(pool?.mood ?? 'calm').marble}
@@ -204,7 +225,7 @@ function MarblePlayer({ track, overTabs }: { track: PlayableTrack; overTabs: boo
               height={160}
               sizes="48px"
               draggable={false}
-              className="size-full animate-[marble-spin_6s_linear_infinite] select-none"
+              className="size-full animate-[marble-spin_6s_linear_infinite] select-none [-webkit-touch-callout:none]"
               style={{ animationPlayState: playing ? 'running' : 'paused' }}
             />
           </button>

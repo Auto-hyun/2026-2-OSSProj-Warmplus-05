@@ -43,7 +43,8 @@ describe.skipIf(!url || !key)('커뮤니티 (Supabase 연결)', () => {
 
   it('남의 글은 지울 수 없고, 내 글은 지울 수 있다', async () => {
     const [mine] = await listMyPosts(alice);
-    await deletePost(bob, mine.id); // 정책에 막혀 0건 삭제 (오류 없이 아무 일도 없다)
+    // 정책에 막혀 0건 삭제: 지웠다고 하지 않고 실패로 알린다
+    await expect(deletePost(bob, mine.id)).rejects.toThrow('글을 지우지 못했어요.');
     expect((await listPosts(guest)).some((p) => p.id === mine.id)).toBe(true);
 
     await deletePost(alice, mine.id);

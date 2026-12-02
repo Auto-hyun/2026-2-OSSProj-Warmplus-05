@@ -20,9 +20,11 @@ export function toRanking(rows: { song: string; likes: number }[]): RankedSong[]
     .slice(0, TOP_SIZE);
 }
 
+/** 순위에서 받아 오는 줄 수: 서버가 주는 최대(50). 곡 풀에 없는 이름(빠진 곡, 누가 일부러 넣은 가짜 이름)이 위를 차지해도 10곡을 채우도록 넉넉히 */
+const RANKING_ROWS = 50;
+
 export async function songRanking(supabase: SupabaseClient): Promise<RankedSong[]> {
-  // 곡 풀에서 빠진 곡이 끼어 있어도 10곡을 채우도록 넉넉히 받는다
-  const { data, error } = await supabase.rpc('song_ranking', { max_count: TOP_SIZE * 2 });
+  const { data, error } = await supabase.rpc('song_ranking', { max_count: RANKING_ROWS });
   if (error) throw new Error('순위를 불러오지 못했어요.');
   return toRanking(data as { song: string; likes: number }[]);
 }

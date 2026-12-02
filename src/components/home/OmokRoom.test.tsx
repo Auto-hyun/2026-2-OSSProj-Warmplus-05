@@ -1,5 +1,5 @@
 import { Activity } from 'react';
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { todayKey } from '@/lib/date';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { OmokRoom } from './OmokRoom';
@@ -58,5 +58,37 @@ describe('홈 구슬 연출', () => {
 
     expect(container.querySelectorAll('img[title]')).toHaveLength(4);
     expect(container.querySelector('a[aria-label="오늘의 감정 구슬 만들기"]')).not.toBeNull();
+  });
+
+  it('홈을 켜 둔 채 자정을 넘기면 새 날로 바뀐다 (다음 구슬 자리가 열리고 어제 구슬은 오늘 구슬이 아니다)', async () => {
+    vi.setSystemTime(new Date('2026-12-02T14:58:00Z')); // 한국 12월 2일 23:58
+    store.recordMood('joy', { source: 'daily' });
+    const { container } = render(<OmokRoom />);
+    await wait(3000);
+    const nextSlot = () => container.querySelector('a[aria-label="오늘의 감정 구슬 만들기"]');
+    const todayMarble = () => container.querySelector('a[aria-label^="오늘 구슬"]');
+    expect(nextSlot()).toBeNull();
+    expect(todayMarble()).not.toBeNull();
+
+    vi.setSystemTime(new Date('2026-12-02T15:05:00Z')); // 12월 3일 00:05: 잠갔던 폰을 다시 켰다
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    await wait(0);
+    expect(nextSlot()).not.toBeNull();
+    expect(todayMarble()).toBeNull();
+  });
+
+  it('내 마음 병 팝업을 연 채 다른 화면에 갔다 돌아오면 닫혀 있다', async () => {
+    const room = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <OmokRoom />
+      </Activity>
+    );
+    const { rerender } = render(room('visible'));
+    await act(async () => screen.getByRole('button', { name: '내 마음 병 보기' }).click());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    rerender(room('hidden'));
+    rerender(room('visible'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

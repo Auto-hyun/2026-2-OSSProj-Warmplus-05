@@ -1,5 +1,5 @@
 import { SAMPLE_SONGS } from '@/data/samples';
-import { poolSong, poolSongAt } from './pool';
+import { isOurSongUrl, poolSong, poolSongAt } from './pool';
 import { WORD_POOLS } from './sample';
 
 /** supabase/migrations/20261202000000_top10_letters.sql의 song 칸 규칙 */
@@ -33,5 +33,18 @@ describe('곡 풀 (Music Top 10과 편지에 보이는 곡)', () => {
     expect(poolSongAt('https://example.com/samples/calm-2.mp3')).toBeUndefined();
     expect(poolSongAt('/samples/calm-99.mp3')).toBeUndefined();
     expect(poolSong('calm-99')).toBeUndefined();
+  });
+});
+
+describe('글 배경음악으로 재생해도 되는 주소 (isOurSongUrl)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('곡 풀 노래와 이 서비스 저장소에 옮긴 노래만 재생한다 (누가 다른 사이트 주소를 넣어도 틀지 않는다)', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abc.supabase.co');
+    expect(isOurSongUrl('/samples/sad-3.mp3')).toBe(true);
+    expect(isOurSongUrl('https://abc.supabase.co/storage/v1/object/public/songs/t1-1.mp3')).toBe(true);
+    expect(isOurSongUrl('https://attacker.example/x.mp3')).toBe(false);
+    expect(isOurSongUrl('https://abc.supabase.co.attacker.example/storage/v1/object/public/songs/x.mp3')).toBe(false);
+    expect(isOurSongUrl('/samples/calm-99.mp3')).toBe(false);
   });
 });

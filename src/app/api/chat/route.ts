@@ -2,17 +2,21 @@ import Anthropic from '@anthropic-ai/sdk';
 import { getTest } from '@/data/tests';
 import { getAction } from '@/lib/omok/actions';
 import { hasClaudeKey, omokReply } from '@/lib/omok/claude';
-import { parseChatContext } from '@/lib/omok/context';
+import { cut, parseChatContext } from '@/lib/omok/context';
 import { CRISIS_REPLY, isCrisis } from '@/lib/omok/safety';
-import { createRateLimiter } from '@/lib/rate-limit';
+import { createRateLimiter, fromOwnPage } from '@/lib/rate-limit';
 
 /** API 비용 때문에 한 사람(IP)이 10분에 30번까지만 */
 const allow = createRateLimiter(30, 10 * 60_000);
 
+/** Claude를 25초씩 두 번까지 기다릴 수 있게 (lib/omok/claude.ts) */
+export const maxDuration = 60;
+
 /** 오목이 대답: { text, context } → { reply, crisis, mode }. API 키가 없으면 정해진 말(offline) */
 export async function POST(request: Request) {
+  if (!fromOwnPage(request)) return Response.json({ error: '이 주소로는 이야기할 수 없어요.' }, { status: 403 });
   const body = (await request.json().catch(() => null)) as { text?: unknown; context?: unknown } | null;
-  const text = typeof body?.text === 'string' ? body.text.trim().slice(0, 500) : '';
+  const text = typeof body?.text === 'string' ? cut(body.text.trim(), 500) : '';
   if (!text) return Response.json({ error: '할 말을 적어 줘.' }, { status: 400 });
   const context = parseChatContext(body?.context);
 
@@ -52,8 +56,9 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error('[chat] 오목이 대답 실패', error);
+    // 키 안내는 개발 중에만: 배포에서 키가 막히면 사용자에게는 보통 안내만 보인다
     const reply =
-      error instanceof Anthropic.AuthenticationError
+      error instanceof Anthropic.AuthenticationError && process.env.NODE_ENV !== 'production'
         ? 'API 키가 맞지 않아. .env.local을 확인해 줘.'
         : error instanceof Anthropic.RateLimitError
           ? '지금 말이 너무 많이 몰렸어. 잠시 뒤에 다시 말해 줘.'

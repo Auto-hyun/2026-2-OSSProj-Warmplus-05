@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import { ChatsCircleIcon, ChatTeardropDotsIcon, PhoneCallIcon, PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { Omok } from '@/components/omok/Omok';
@@ -20,6 +20,10 @@ const MAX_LENGTH = 500;
 const INPUT_MAX_HEIGHT = 4 * 24 + 24;
 /** 대화가 이만큼 쌓일 때마다 오목이 메모 갱신 */
 const NOTE_EVERY = 20;
+/** 대답을 이만큼 못 받으면(연결 멈춤 등) 기다림을 끝낸다. 서버는 Claude를 25초씩 두 번까지 기다린다 */
+const REPLY_WAIT_MS = 70_000;
+/** AbortSignal.timeout이 없는 옛 브라우저는 시간 제한 없이 기다린다 */
+const waitLimit = () => (typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(REPLY_WAIT_MS) : undefined);
 
 /** 시간대에 맞는 첫인사 (아침·낮·저녁·밤) */
 function timeGreeting(): string {
@@ -131,6 +135,16 @@ export function ChatScreen() {
     else if (delta < -6) setHeaderHidden(false);
   }
 
+  // 다른 화면으로 가도 Next가 이 화면을 숨긴 채 살려 둔다(cacheComponents): 돌아왔을 때 팝업이 열려 있거나 제목이 숨어 있지 않게
+  useLayoutEffect(
+    () => () => {
+      setListOpen(false);
+      setForgetOpen(false);
+      setHeaderHidden(false);
+    },
+    [],
+  );
+
   // 키보드가 올라오면 화면을 실제로 보이는 높이·위치(visualViewport)에 맞춘다. h-dvh는 키보드에 줄지 않아서
   // 브라우저가 입력칸을 보이려고 화면 전체를 위로 밀어 올린다 (처음 대화할 땐 제목·첫인사가 통째로 밀려나 위가 텅 빈다).
   // 보이는 만큼으로 맞추면 제목은 제자리, 말풍선 부분만 줄고 입력칸은 키보드 바로 위에 붙는다
@@ -184,6 +198,7 @@ export function ChatScreen() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: trimmed, context }),
+        signal: waitLimit(),
       });
       const data = (await res.json()) as { reply?: string; crisis?: boolean; error?: string; action?: { label: string; href: string } | null };
       store.addChatMessage({
@@ -191,29 +206,40 @@ export function ChatScreen() {
         text: data.reply || data.error || '잠깐 말을 놓쳤어. 다시 말해 줄래?',
         crisis: data.crisis || undefined,
         action: data.action ?? undefined,
+        error: data.reply ? undefined : true,
       });
     } catch {
-      store.addChatMessage({ role: 'omok', text: '연결이 잠깐 끊겼어. 다시 말해 줄래?' });
+      store.addChatMessage({ role: 'omok', text: '연결이 잠깐 끊겼어. 다시 말해 줄래?', error: true });
     } finally {
       setSending(false);
     }
     void refreshNote();
   }
 
+  // 지금 가는 메모 요청 수: 하나가 가는 중이면 배경 정리는 또 보내지 않는다 (빠르게 두 번 보내면 같은 대화를 두 번 정리한다).
+  // 새 대화·다음 날 정리(force)는 그래도 보낸다 (늦게 온 배경 메모는 대화가 바뀌어 버려진다)
+  const notingRef = useRef(0);
+
   /** 지난 메모 뒤로 대화가 NOTE_EVERY줄 쌓이면 오목이 메모를 새로 쓴다. 메모가 대화를 다 담았으면 true */
   async function refreshNote(force = false): Promise<boolean> {
     const { chat } = getBrowserStore().getState();
     const since = chat.messages.length - (chat.note?.messageCount ?? 0);
     if (since <= 0) return true; // 새로 정리할 대화가 없다
-    if (!force && since < NOTE_EVERY) return false;
+    if (!force && (since < NOTE_EVERY || notingRef.current > 0)) return false;
+    notingRef.current += 1;
     try {
       const res = await fetch('/api/chat/note', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           previous: chat.note?.summary ?? null,
-          messages: chat.messages.slice(-since).map(({ role, text }) => ({ role, text })),
+          // 대답을 못 받아 띄운 안내(error)는 오목이가 한 말이 아니라 빼고 보낸다
+          messages: chat.messages
+            .slice(-since)
+            .filter((m) => !m.error)
+            .map(({ role, text }) => ({ role, text })),
         }),
+        signal: waitLimit(),
       });
       const data = (await res.json()) as { summary?: string };
       if (!data.summary) return false;
@@ -223,6 +249,8 @@ export function ChatScreen() {
       return true;
     } catch {
       return false; // 다음 기회에 다시
+    } finally {
+      notingRef.current -= 1;
     }
   }
 

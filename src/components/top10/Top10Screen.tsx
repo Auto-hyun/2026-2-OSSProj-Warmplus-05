@@ -67,7 +67,7 @@ export function Top10Screen() {
       <p className="rounded-[24px] border border-dashed border-cream-line px-4 py-8 text-center text-sm leading-relaxed text-taupe-500">
         아직 좋아요를 받은 노래가 없어요.
         <br />
-        노래를 들으며 재생 바의 하트를 누르면 순위에 올라요.
+        노래를 들으며 재생 구슬을 눌러 하트를 누르면 순위에 올라요.
         <br />
         <Link href="/create" className="mt-3 inline-block font-semibold text-leaf-600 underline underline-offset-2">
           노래 만들러 가기

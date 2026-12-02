@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NICKNAME_ADJECTIVES, NICKNAME_NOUNS } from '@/data/nicknames';
 import { seededShuffle } from '@/lib/random';
-import { type AppStore, isNicknameValid } from '@/lib/storage/store';
+import { type AppStore, cleanName, isNicknameValid } from '@/lib/storage/store';
 
 /**
  * 닉네임 명단 (supabase/migrations/20261201235900_nicknames.sql): 다른 사람과 같은 닉네임을 쓰지 않게 이름을 먼저 맡아 둔다.
@@ -44,7 +44,7 @@ function withinAnswerTime<T>(request: PromiseLike<T>): Promise<T> {
 /** 이 이름을 내 이름으로 맡는다. 다른 사람이 맡은 이름이면 taken, 확인하지 못하면(오류·네트워크·늦은 답) unknown */
 export async function claimNickname(supabase: SupabaseClient, name: string): Promise<ClaimResult> {
   try {
-    const { data, error } = await withinAnswerTime(supabase.rpc('claim_nickname', { p_name: name.trim(), p_device_key: deviceKey() }));
+    const { data, error } = await withinAnswerTime(supabase.rpc('claim_nickname', { p_name: cleanName(name), p_device_key: deviceKey() }));
     if (error) return 'unknown';
     return data === true ? 'ok' : 'taken';
   } catch {

@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { XIcon } from '@phosphor-icons/react';
 import { getMood } from '@/data/moods';
 import { getTest, getTestResult } from '@/data/tests';
@@ -12,10 +12,11 @@ import { MoodJar } from '@/components/jar/MoodJar';
 import { VillageGuide } from '@/components/layout/VillageGuide';
 import { JarBanner } from '@/components/me/JarBanner';
 import { MeButton } from '@/components/me/MeButton';
-import { todayKey } from '@/lib/date';
+import { todayKey, type DayKey } from '@/lib/date';
 import { cn } from '@/lib/cn';
 import { currentJar, fullJars, type Jar, JAR_SIZE, shelfMoods, streakSteps } from '@/lib/jar';
 import { useLockScroll } from '@/lib/useLockScroll';
+import { useToday } from '@/lib/useToday';
 import { getBrowserStore, useApp } from '@/lib/storage/useApp';
 import type { AppState } from '@/lib/storage/types';
 
@@ -89,7 +90,8 @@ type Motion = {
   glow: boolean;
 };
 
-function useMarbleMotion(): Motion {
+/** today: 자정을 넘기면 새 날로 다시 맞춘다 (다음 날 선반 비우기 등). 서버 렌더·첫 화면은 null이라 아무것도 하지 않는다 */
+function useMarbleMotion(today: DayKey | null): Motion {
   const [drop, setDrop] = useState<string | null>(null);
   const [fill, setFill] = useState<Motion['fill']>(null);
   const [vanish, setVanish] = useState(false);
@@ -98,8 +100,8 @@ function useMarbleMotion(): Motion {
   // 홈을 연 뒤에 기록이 들어와도(카카오 로그인 후 동기화) 새로 다 찬 병의 연출을 다시 맞춘다
   const latestJar = useApp((s) => fullJars(s.moods)[0]?.number);
   useEffect(() => {
+    if (today === null) return;
     const { moods } = getBrowserStore().getState();
-    const today = todayKey();
     const latest = fullJars(moods)[0];
     const lastDay = latest?.entries[JAR_SIZE - 1].day;
     const fillPending = latest && lastDay === today && readKey(filledKey(latest.number)) === null;
@@ -152,7 +154,7 @@ function useMarbleMotion(): Motion {
       });
     }
     return () => timers.forEach(clearTimeout);
-  }, [latestJar]);
+  }, [latestJar, today]);
   return { drop, fill, vanish, glow };
 }
 
@@ -160,9 +162,7 @@ function useMarbleMotion(): Motion {
  * 말풍선: 오목이가 오늘의 다음 할 일을 안내한다 (누르면 그곳으로 이동).
  * 처음 온 사람에겐 대화를 먼저 소개하고, 오늘 할 일(마음날씨 → 노래)을 다 하면 기록을 떠올리는 멘트가 돌아간다
  */
-function bubbleLine(state: AppState): { main: string; sub: string; href: string } {
-  const today = todayKey();
-
+function bubbleLine(state: AppState, today: DayKey): { main: string; sub: string; href: string } {
   // ① 아직 오목이와 이야기해 본 적 없음: 대화부터 소개
   if (state.chat.messages.length === 0 && state.chat.archive.length === 0 && !state.chat.note)
     return { main: '처음 보는 얼굴이다! 난 오목이야', sub: '심심하면 언제든 말 걸어 줘', href: '/chat' };
@@ -200,12 +200,15 @@ export function OmokRoom() {
   const jar = useApp((s) => currentJar(s.moods));
   const shelf = useApp((s) => shelfMoods(s.moods, SPHERES.length));
   const streaks = useApp((s) => streakSteps(s.moods));
-  const recordedToday = useApp((s) => s.moods.some((m) => m.day === todayKey()));
-  const today = useApp(() => todayKey());
-  const bubble = useApp(bubbleLine);
+  // 오늘: 화면을 켜 둔 채 자정을 넘기거나, 잠갔던 폰을 다음 날 다시 켜도 새 날로 바뀐다 (서버 렌더·첫 화면은 null)
+  const today = useToday();
+  const recordedToday = useApp((s) => (today === null ? undefined : s.moods.some((m) => m.day === today)));
+  const bubble = useApp((s) => (today === null ? undefined : bubbleLine(s, today)));
   const latestFull = useApp((s) => fullJars(s.moods)[0] ?? null);
   const [jarOpen, setJarOpen] = useState(false);
-  const { drop, fill, vanish, glow } = useMarbleMotion();
+  // 병 팝업을 연 채 다른 화면으로 가도 Next가 홈을 숨긴 채 살려 둔다(cacheComponents): 돌아왔을 때 닫혀 있게
+  useLayoutEffect(() => () => setJarOpen(false), []);
+  const { drop, fill, vanish, glow } = useMarbleMotion(today);
   // 가장 최근에 다 찬 병의 선반 구슬을 아직 치우지 않았는지 (서버 렌더와 첫 화면은 치운 것으로)
   const stored = useSyncExternalStore(noopSubscribe, () => (latestFull ? doneFlag(storedKey(latestFull.number)) : '1'), () => '1');
   // 14번째 날 병을 아직 채우기 전이면 연출이 시작될 때까지 빈 병으로 둔다 (꽉 찬 병이 잠깐 보였다 비는 깜빡임 방지)

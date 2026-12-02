@@ -48,7 +48,7 @@ export function SongRow({ song }: { song: Song }) {
             onChange={(e) => setEditing(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
             maxLength={SONG_TITLE_MAX * 2}
-            className="h-10 w-full rounded-xl border border-cream-line bg-bg px-3 text-[15px] font-bold text-cocoa-900"
+            className="h-10 w-full rounded-xl border border-cream-line bg-bg px-3 text-base font-bold text-cocoa-900"
           />
         </label>
         <div className="mt-2 flex justify-end gap-1.5">

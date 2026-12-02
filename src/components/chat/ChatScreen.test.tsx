@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getBrowserStore } from '@/lib/storage/useApp';
@@ -62,6 +63,28 @@ describe('오목이 대화: 대답·메모를 기다리는 동안', () => {
     expect(store.getState().chat).toEqual({ messages: [], archive: [], note: null });
   });
 
+  it('배경 메모가 가는 중에 새 대화를 열어도, 새 대화 정리 메모는 따로 보내 지난 대화를 메모에 담는다', async () => {
+    for (let i = 0; i < 19; i++) store.addChatMessage({ role: i % 2 ? 'omok' : 'user', text: `줄 ${i}` });
+    const user = userEvent.setup();
+    render(<ChatScreen />);
+    await user.type(screen.getByLabelText('오목이에게 할 말'), '마지막 이야기');
+    await user.click(screen.getByRole('button', { name: '보내기' }));
+    await answer('/api/chat', { reply: '그랬구나' });
+    await waitFor(() => expect(pending.map((p) => p.url)).toEqual(['/api/chat/note']));
+
+    await user.click(screen.getByRole('button', { name: '대화 목록' }));
+    await user.click(screen.getByRole('button', { name: '새 대화 시작하기' }));
+    // 새 대화 정리 메모가 하나 더 간다 (배경 메모가 가는 중이라고 건너뛰지 않는다)
+    await waitFor(() => expect(pending.map((p) => p.url)).toEqual(['/api/chat/note', '/api/chat/note']));
+    const [, tidy] = pending;
+    await act(async () => tidy.resolve({ summary: '마지막 이야기를 함' }));
+    pending.splice(1, 1);
+    await waitFor(() => expect(store.getState().chat.archive).toHaveLength(1));
+    // 늦게 온 배경 메모는 대화가 바뀌어 버려지고, 정리 메모가 남는다
+    await answer('/api/chat/note', { summary: '옛 메모' });
+    expect(store.getState().chat.note?.summary).toBe('마지막 이야기를 함');
+  });
+
   it('다음 날 들어오면 지난 대화를 정리하는 동안 보내기·대화 목록을 막고, 끝나면 새 대화에서 이어 간다', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
@@ -96,5 +119,30 @@ describe('오목이 대화: 대답·메모를 기다리는 동안', () => {
     await user.click(screen.getByRole('button', { name: '보내기' }));
     await answer('/api/chat', { reply: '' });
     expect(store.getState().chat.messages.map((m) => m.text)).toEqual(['안녕', '잠깐 말을 놓쳤어. 다시 말해 줄래?']);
+    // 화면이 대신 띄운 안내라 다음 대답·메모에는 오목이 말로 넘기지 않는다
+    expect(store.getState().chat.messages[1].error).toBe(true);
+  });
+
+  it('대화 목록을 연 채 다른 화면에 갔다 돌아오면 목록은 닫혀 있다 (Next가 떠난 화면을 숨겨 둔다)', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <Activity mode="visible">
+        <ChatScreen />
+      </Activity>,
+    );
+    await user.click(screen.getByRole('button', { name: '대화 목록' }));
+    expect(screen.getByRole('dialog', { name: '대화 목록' })).toBeInTheDocument();
+
+    rerender(
+      <Activity mode="hidden">
+        <ChatScreen />
+      </Activity>,
+    );
+    rerender(
+      <Activity mode="visible">
+        <ChatScreen />
+      </Activity>,
+    );
+    expect(screen.queryByRole('dialog', { name: '대화 목록' })).not.toBeInTheDocument();
   });
 });

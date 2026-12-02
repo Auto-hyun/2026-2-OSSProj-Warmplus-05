@@ -46,7 +46,7 @@ describe.skipIf(!url || !key)('온기 우체국 편지 (Supabase 연결)', () =>
 
   it('남의 편지는 지울 수 없고, 지운 편지는 링크로도 읽을 수 없다', async () => {
     const [letter] = await listMyLetters(writer);
-    await deleteLetter(other, letter.id);
+    await expect(deleteLetter(other, letter.id)).rejects.toThrow('편지를 지우지 못했어요.');
     expect(await readLetter(guest, letter.id)).not.toBeNull();
 
     await deleteLetter(writer, letter.id);

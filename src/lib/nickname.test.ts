@@ -35,6 +35,13 @@ describe('claimNickname: 이름을 내 이름으로 맡기', () => {
     expect(localStorage.getItem(NICKNAME_KEY)).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('겉보기에 같은 이름은 같은 이름으로 맡는다 (풀어 쓴 한글, 폭 없는 공백)', async () => {
+    const { client, rpc } = answers(true);
+    await claimNickname(client, '오목이'.normalize('NFD'));
+    await claimNickname(client, '오목이​');
+    expect(rpc.mock.calls.map(([, args]) => args.p_name)).toEqual(['오목이', '오목이']);
+  });
+
   it('기기 열쇠는 한 번 만들어 두고 계속 같은 것을 쓴다', async () => {
     const { client, rpc } = answers(true);
     await claimNickname(client, '동글이');

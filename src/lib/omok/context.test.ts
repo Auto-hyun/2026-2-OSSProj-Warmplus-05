@@ -31,6 +31,17 @@ describe('화면이 보낸 맥락 받기 (서버)', () => {
     expect(context.messages).toHaveLength(20);
     expect(context.messages[0].text).toHaveLength(1000);
   });
+
+  it('자를 때 이모지를 반으로 가르지 않는다 (반쪽 글자가 있으면 Claude API가 요청을 거절한다)', () => {
+    const lone = /[\ud800-\udbff](?![\udc00-\udfff])/;
+    // 11자지만 13칸: 12칸에서 자르면 마지막 🌸가 반으로 갈린다
+    expect(parseChatContext({ nickname: '하루하루행복해요요🌸🌸' }).nickname).toBe('하루하루행복해요요🌸🌸');
+    const context = parseChatContext({ note: `${'n'.repeat(999)}🌸`, moods: [`${'m'.repeat(299)}🌸`], messages: [{ role: 'user', text: `${'t'.repeat(999)}🌸` }] });
+    expect(context.note).toBe('n'.repeat(999));
+    expect(context.moods[0]).toBe('m'.repeat(299));
+    expect(context.messages[0].text).toBe('t'.repeat(999));
+    expect([context.nickname, context.note, ...context.moods, ...context.messages.map((m) => m.text)].some((t) => lone.test(t ?? ''))).toBe(false);
+  });
 });
 
 describe('오목이 대화 맥락', () => {
@@ -54,6 +65,18 @@ describe('오목이 대화 맥락', () => {
         { role: 'omok', text: '안녕!' },
       ],
     });
+  });
+
+  it('대답을 못 받아 띄운 안내(error)는 오목이가 한 말로 넘기지 않는다', () => {
+    const store = createStore(createMemoryAdapter(), () => new Date('2026-10-18T10:00:00Z'));
+    store.addChatMessage({ role: 'user', text: '안녕' });
+    store.addChatMessage({ role: 'omok', text: '연결이 잠깐 끊겼어. 다시 말해 줄래?', error: true });
+    store.addChatMessage({ role: 'user', text: '안녕?' });
+
+    expect(buildChatContext(store.getState(), '2026-10-18').messages).toEqual([
+      { role: 'user', text: '안녕' },
+      { role: 'user', text: '안녕?' },
+    ]);
   });
 
   it('닉네임, 테스트 결과 요약, 만든 노래, 오늘의 오하아사도 담는다', () => {
