@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AudioProvider, useAudio } from './AudioProvider';
 import { MiniPlayer } from './MiniPlayer';
@@ -140,5 +140,37 @@ describe('재생 구슬', () => {
     // 끈 뒤 그냥 누르면 다시 펼쳐진다
     await userEvent.click(marble);
     expect(marble).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('화면이 바뀌어(회전·탭 바 있는 화면) 올려 둔 구슬이 위로 밀려나면 화면 위쪽 80px 아래로 다시 맞춘다', () => {
+    vi.useFakeTimers();
+    try {
+      renderPlayer();
+      fireEvent.click(screen.getByRole('button', { name: '노래 틀기' }));
+      const marble = screen.getByRole('button', { name: '비 오는 밤 재생 중' });
+      const pill = marble.parentElement!;
+
+      // 400px 끌어 올려 놓았다 (구슬 위쪽 200px)
+      fireEvent.pointerDown(marble, { clientX: 340, clientY: 620 });
+      fireEvent.pointerMove(marble, { clientX: 340, clientY: 220 });
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 200, 56, 56));
+      fireEvent.pointerUp(marble, { clientX: 340, clientY: 220 });
+      expect(pill.style.translate).toBe('0px -400px');
+
+      // 가로로 돌려 화면이 짧아지니 구슬 위쪽이 화면 밖(-100px)으로 밀려났다
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, -100, 56, 56));
+      fireEvent(window, new Event('resize'));
+      act(() => void vi.advanceTimersByTime(400));
+      expect(pill.style.translate).toBe('0px -220px');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('구슬을 길게 눌러도 휴대폰 그림 메뉴가 뜨지 않는다 (끌기가 끊기지 않게)', async () => {
+    renderPlayer();
+    await userEvent.click(screen.getByRole('button', { name: '노래 틀기' }));
+    const marble = screen.getByRole('button', { name: '비 오는 밤 재생 중' });
+    expect(fireEvent.contextMenu(marble)).toBe(false);
   });
 });
