@@ -61,6 +61,45 @@ describe('startKakaoLogin', () => {
     auth.signInWithOAuth.mockResolvedValueOnce({ data: {}, error: new Error('Unsupported provider') });
     await expect(startKakaoLogin(client, REDIRECT)).rejects.toThrow('Unsupported provider');
   });
+
+  /** 글을 쓰며 생긴 익명 계정(또는 세션 없음)과 닉네임 명단 서버 함수를 붙인 가짜 Supabase */
+  function withSession(sessionUser: User | null, answer: () => Promise<unknown> = async () => ({ data: true, error: null })) {
+    const { client, auth } = fakeSupabase();
+    const order: string[] = [];
+    Object.assign(auth, { getSession: vi.fn(async () => ({ data: { session: sessionUser ? { user: sessionUser } : null }, error: null })) });
+    auth.signInWithOAuth.mockImplementation(async () => {
+      order.push('kakao');
+      return { data: {}, error: null };
+    });
+    const claim = vi.fn(async () => {
+      order.push('claim');
+      return answer();
+    });
+    Object.assign(client, { rpc: claim });
+    return { client, auth, claim, order };
+  }
+
+  it('게스트로 글을 쓴 익명 계정이 있으면, 그 계정이 맡은 기기 닉네임을 로그인 전에 이 기기 몫으로 옮긴다', async () => {
+    const { client, claim, order } = withSession(anonymous);
+    await startKakaoLogin(client, REDIRECT, '동글이');
+    expect(claim).toHaveBeenCalledWith('claim_nickname', expect.objectContaining({ p_name: '동글이' }));
+    expect(order).toEqual(['claim', 'kakao']);
+  });
+
+  it('익명 계정이 없으면(글을 쓴 적 없음) 옮길 이름이 없어 바로 로그인한다', async () => {
+    const { client, claim, auth } = withSession(null);
+    await startKakaoLogin(client, REDIRECT, '동글이');
+    expect(claim).not.toHaveBeenCalled();
+    expect(auth.signInWithOAuth).toHaveBeenCalled();
+  });
+
+  it('이름을 옮기지 못해도(네트워크) 로그인은 이어 간다', async () => {
+    const { client, auth } = withSession(anonymous, async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await startKakaoLogin(client, REDIRECT, '동글이');
+    expect(auth.signInWithOAuth).toHaveBeenCalled();
+  });
 });
 
 describe('finishKakaoLogin', () => {

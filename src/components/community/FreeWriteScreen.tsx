@@ -7,6 +7,7 @@ import { AppBar } from '@/components/layout/AppBar';
 import { toast } from '@/components/ui/Toast';
 import { track } from '@/lib/events';
 import { createFreePost, FREE_CONTENT_MAX, FREE_TITLE_MAX, validateFreePost } from '@/lib/freeBoard';
+import { claimNickname, NICKNAME_TAKEN } from '@/lib/nickname';
 import { pickableSongs } from '@/lib/songs';
 import { NICKNAME_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
@@ -23,7 +24,14 @@ export function FreeWriteScreen() {
   const supabase = useSupabase();
   const [sending, setSending] = useState(false);
   const songs = useApp(pickableSongs);
-  const [bgmId, setBgmId] = useState<string | null>(params.get('song'));
+  const songParam = params.get('song');
+  const [bgmId, setBgmId] = useState<string | null>(songParam);
+  // 숨겨 두었던 이 화면에 다른 노래(?song=)를 들고 다시 들어오면 그 노래로 바꾼다. 쓰던 글은 그대로
+  const [lastSongParam, setLastSongParam] = useState(songParam);
+  if (songParam !== lastSongParam) {
+    setLastSongParam(songParam);
+    if (songParam) setBgmId(songParam);
+  }
   // 지운 노래 등 없는 곡이면 배경음악 없이
   const bgm = songs?.find((s) => s.id === bgmId) ?? null;
   const store = useStore();
@@ -41,11 +49,23 @@ export function FreeWriteScreen() {
     if (!supabase || !valid || sending) return;
     setSending(true);
     try {
+      // 다른 사람이 쓰는 이름으로는 올리지 않는다. 올리는 이름은 이 글에만 쓰는 이름이라도 내 이름으로 맡아 둔다
+      if ((await claimNickname(supabase, nickname)) === 'taken') {
+        toast(NICKNAME_TAKEN, { tone: 'error' });
+        setSending(false);
+        return;
+      }
       // 이름이 아직 없을 때만 내 이름으로 저장한다. 바꾸기로 고친 이름은 이 글에만 쓴다
       if (savedName === null) store.setNickname(nickname);
       await createFreePost(supabase, { nickname, title, content, bgm: bgm && { title: bgm.title, url: bgm.audioUrl } });
       track('post_create', { board: 'free', bgm: Boolean(bgm) });
       toast('글을 올렸어요!');
+      // 떠난 화면은 지워지지 않고 숨겨졌다가 다시 열린다(cacheComponents). 다음 글은 빈 칸에서 시작하게 비운다
+      setTitle('');
+      setContent('');
+      setEditingName(false);
+      setBgmId(null);
+      setSending(false);
       router.replace('/community?board=free');
     } catch (error) {
       toast(error instanceof Error ? error.message : '글을 올리지 못했어요.', { tone: 'error' });

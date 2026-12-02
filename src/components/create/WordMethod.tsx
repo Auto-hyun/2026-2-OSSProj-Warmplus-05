@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
-import type { MoodFamily } from '@/data/music';
+import { FAMILIES, type MoodFamily } from '@/data/music';
 import { MAX_WORDS, WORDS } from '@/data/words';
 import { particle } from '@/lib/josa';
 import { songRequestFor } from '@/lib/music/prompt';
@@ -16,6 +16,9 @@ const GROUPS = ORDER.map((family) => WORDS.filter((w) => w.family === family));
 const MIXED = Array.from({ length: Math.max(...GROUPS.map((g) => g.length)) }, (_, i) => GROUPS.map((g) => g[i]))
   .flat()
   .filter((w) => w !== undefined);
+
+/** 색 안내 순서: 밝은 마음 → 무거운 마음 */
+const LEGEND: MoodFamily[] = ['happy', 'calm', 'sad', 'stress'];
 
 type Props = { busy: boolean; onCompose: (source: SongSource) => void };
 
@@ -44,6 +47,14 @@ export function WordMethod({ busy, onCompose }: Props) {
           {picked.length}/{MAX_WORDS}
         </span>
       </p>
+      <ul aria-label="방울 색 안내" className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[12px] text-taupe-500">
+        {LEGEND.map((f) => (
+          <li key={f} className="flex items-center gap-1">
+            <span aria-hidden className="size-3 rounded-full border border-black/10" style={{ backgroundColor: FAMILIES[f].tint }} />
+            {FAMILIES[f].label}
+          </li>
+        ))}
+      </ul>
       <WordCloud words={MIXED} picked={picked} onToggle={toggle} />
 
       <div className="rounded-3xl border border-line bg-surface p-4">

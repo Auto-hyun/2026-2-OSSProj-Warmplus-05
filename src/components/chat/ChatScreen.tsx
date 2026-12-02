@@ -92,6 +92,8 @@ export function ChatScreen() {
   const hasNote = useApp((s) => s.chat.note !== null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  // 지난 대화를 메모로 정리해 목록으로 넘기는 중 (그동안 보낸 말이 지난 대화에 섞이지 않게 보내기를 막는다)
+  const [tidying, setTidying] = useState(false);
   // 처음 들어오면 안내 팝업 한 번, 오목이(위 얼굴)를 누르면 잊게 하기 팝업
   const noticeSeen = useSyncExternalStore(noopSubscribe, noticeSeenInStorage, () => true);
   const [noticeClosed, setNoticeClosed] = useState(false);
@@ -141,7 +143,7 @@ export function ChatScreen() {
   async function send(e?: FormEvent) {
     e?.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sending || tidying) return;
     // 맥락은 내 말을 넣기 전 기록으로 만든다 (내 말은 text로 따로 보낸다)
     const context = buildChatContext(getBrowserStore().getState());
     store.addChatMessage({ role: 'user', text: trimmed });
@@ -157,7 +159,7 @@ export function ChatScreen() {
       const data = (await res.json()) as { reply?: string; crisis?: boolean; error?: string; action?: { label: string; href: string } | null };
       store.addChatMessage({
         role: 'omok',
-        text: data.reply ?? data.error ?? '잠깐 말을 놓쳤어. 다시 말해 줄래?',
+        text: data.reply || data.error || '잠깐 말을 놓쳤어. 다시 말해 줄래?',
         crisis: data.crisis || undefined,
         action: data.action ?? undefined,
       });
@@ -186,6 +188,8 @@ export function ChatScreen() {
       });
       const data = (await res.json()) as { summary?: string };
       if (!data.summary) return false;
+      // 기다리는 사이 대화를 지웠거나(잊게 하기·지우기) 다른 대화로 바꿨으면 이 메모는 버린다
+      if (getBrowserStore().getState().chat.messages[0]?.id !== chat.messages[0]?.id) return false;
       store.setOmokNote({ summary: data.summary, messageCount: chat.messages.length });
       return true;
     } catch {
@@ -199,9 +203,14 @@ export function ChatScreen() {
     const { chat } = getBrowserStore().getState();
     const last = chat.messages[chat.messages.length - 1];
     if (!last || todayKey(new Date(last.at)) === todayKey()) return;
-    void refreshNote(true).then((ok) => {
-      if (ok) store.startNewChat();
-    });
+    const timer = window.setTimeout(() => {
+      setTidying(true);
+      void refreshNote(true).then((ok) => {
+        if (ok) store.startNewChat();
+        setTidying(false);
+      });
+    }, 0);
+    return () => clearTimeout(timer);
     // 들어올 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -217,8 +226,10 @@ export function ChatScreen() {
   /** 새 대화: 지금 대화를 메모에 정리해 두고(실패해도 진행) 목록으로 넘긴다 */
   async function newChat() {
     setListOpen(false);
+    setTidying(true);
     await refreshNote(true);
     store.startNewChat();
+    setTidying(false);
   }
 
   // 엔터: 컴퓨터에선 보내기(Shift+엔터는 줄바꿈), 휴대폰에선 줄바꿈 (보내기는 버튼)
@@ -241,7 +252,9 @@ export function ChatScreen() {
               type="button"
               aria-label="대화 목록"
               onClick={() => setListOpen(true)}
-              className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5"
+              // 오목이 대답을 기다리는 동안 다른 대화로 바꾸면 대답이 바뀐 대화에 붙는다
+              disabled={sending || tidying}
+              className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5 disabled:opacity-40"
             >
               <ChatsCircleIcon size={26} aria-hidden />
             </button>
@@ -283,6 +296,7 @@ export function ChatScreen() {
           ))}
         </ul>
         {sending && <p className="text-sm text-ink-400">오목이가 생각 중…</p>}
+        {tidying && <p className="text-sm text-ink-400">오목이가 지난 대화를 정리하는 중…</p>}
       </div>
       <form onSubmit={send} className="flex shrink-0 items-end gap-2 border-t border-line bg-bg px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
         <label htmlFor="chat-input" className="sr-only">
@@ -301,7 +315,7 @@ export function ChatScreen() {
           autoComplete="off"
           className="min-h-12 min-w-0 flex-1 resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-base leading-6"
         />
-        <Button type="submit" disabled={!text.trim() || sending}>
+        <Button type="submit" disabled={!text.trim() || sending || tidying}>
           보내기
         </Button>
       </form>

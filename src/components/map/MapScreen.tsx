@@ -26,8 +26,33 @@ const MAP_STEPS: TourStep[] = [
   { target: 'a[href="/tests"]', title: '마음 탐색 숲', desc: '재미있는 테스트로 내 마음을 알아봐요.' },
   { target: 'a[href="/create"]', title: '음악 공방', desc: '내 마음과 테스트 결과로 노래를 만들어요.' },
   { target: 'a[href="/community"]', title: '이야기 광장', desc: '만든 노래와 함께 이야기를 나눠요.' },
+  { target: 'a[href="/top10"]', title: 'Music Top 10', desc: '좋아요를 많이 받은 노래를 들어요.' },
   { target: 'button[aria-label="내 기록과 내 정보"]', title: '내 기록 · 내 정보', desc: '만든 노래와 테스트 결과를 보고, 이름을 바꾸거나 카카오로 로그인해요.' },
 ];
+
+/** 음악 공방 음표: 나오는 자리(공방 그림 기준 %), 흘러가는 거리(옆 drift, 위 rise), 색, 시작 시각. 하나씩 번갈아 나와 살짝씩 흘러나온다 */
+const WORKSHOP_NOTES = [
+  { char: '♪', left: '76%', top: '54%', drift: '18px', rise: '-52px', color: '#ec6f98', delay: '0s' },
+  { char: '♫', left: '50%', top: '12%', drift: '-14px', rise: '-44px', color: '#9466dd', delay: '1.2s' },
+  { char: '♬', left: '66%', top: '44%', drift: '8px', rise: '-62px', color: '#eda01e', delay: '2.4s' },
+];
+
+function WorkshopNotes() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0">
+      {WORKSHOP_NOTES.map((n) => (
+        <span
+          key={n.char}
+          // 흰 테두리를 둘러 풀밭·지붕 위에서도 또렷하게 보인다
+          className="absolute text-[20px] leading-none font-bold opacity-0 [text-shadow:1.5px_0_#fff,-1.5px_0_#fff,0_1.5px_#fff,0_-1.5px_#fff,1px_1px_#fff,-1px_-1px_#fff,1px_-1px_#fff,-1px_1px_#fff,0_2px_4px_rgba(75,46,32,0.35)] motion-safe:animate-[village-note_3.6s_ease-in-out_infinite]"
+          style={{ left: n.left, top: n.top, color: n.color, animationDelay: n.delay, ['--drift' as string]: n.drift, ['--rise' as string]: n.rise }}
+        >
+          {n.char}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 /** 마음 마을: 마을 그림 위 장소를 누르면 각 기능으로 들어간다. 그림은 public/village에서 교체 가능 */
 export function MapScreen() {
@@ -39,18 +64,19 @@ export function MapScreen() {
     // 휴대폰 한 화면에 고정: 스크롤되지 않는다. 지도는 아래 여백(MAP_BOTTOM) 위에 붙고, 남는 위쪽은 하늘색으로 이어진다.
     // 틀 폭을 지도 폭(MAP_WIDTH)에 맞춰, PC처럼 짧은 창에서 지도가 작아져도 양옆에 하늘색 띠가 남지 않는다
     <section aria-label="마음 마을" className="relative mx-auto -mb-44 h-dvh overflow-hidden" style={{ background: SKY, width: MAP_WIDTH }}>
-      {/* 휴대폰 맨 위(상태 표시줄 자리)를 하늘색으로 채운다. iOS Safari 26은 위 가장자리에 고정된 요소의 색을 상태 표시줄 자리까지 늘려 칠하고,
-          그런 요소가 없으면 페이지 바탕색(크림)으로 흐리게 덮어 하늘 위쪽이 뿌옇게 보인다. 경계에서 색을 읽어도 잡히게 제목 위 여백(12px)까지 덮고,
-          상태 표시줄 여백이 없는 화면(안드로이드·PC)에서는 높이 0이라 아무것도 덮지 않는다 */}
+      {/* 휴대폰 맨 위(상태 표시줄 자리)를 하늘색으로 칠하게 한다. iOS Safari 26은 화면 위 가장자리 가운데에 있는 고정(fixed) 요소의 바탕색으로
+          상태 표시줄 자리와 그 아래 흐린 띠를 칠하고, 그런 요소가 없으면 페이지 바탕색(크림)으로 칠해 하늘 위쪽이 뿌옇게 보인다.
+          Safari 세로 화면은 상태 표시줄 여백이 0이고 10px 이하로 얇은 요소는 읽지 않으므로, 여백과 상관없이 제목 위 12px까지 덮는다.
+          제목·내 기록 버튼보다 아래(z-10)에 깔고, 제목 줄은 이 띠 아래에서 시작해 위 가장자리 가운데에는 이 띠만 있다 */}
       <span
         aria-hidden
-        className="fixed inset-x-0 top-0 z-30 mx-auto max-w-[480px]"
-        style={{ background: SKY, width: MAP_WIDTH, height: 'calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 12px))' }}
+        className="fixed inset-x-0 top-0 z-10 mx-auto max-w-[480px]"
+        style={{ background: SKY, width: MAP_WIDTH, height: 'calc(env(safe-area-inset-top) + 12px)' }}
       />
       {/* 제목은 누르는 곳이 아니라 터치가 아래 지도로 지나간다 (짧은 화면에서 제목 밑에 깔린 오목이네도 눌리게). 내 기록 · 내 정보 버튼만 받는다 */}
       <header
         className={cn(
-          'pointer-events-none absolute inset-x-0 top-0 z-20 grid grid-cols-[48px_1fr_48px] items-start px-3 pt-[calc(env(safe-area-inset-top)+12px)]',
+          'pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-20 grid grid-cols-[48px_1fr_48px] items-start px-3',
           arrived && 'motion-safe:animate-[village-arrive_0.5s_ease-out_both]',
         )}
       >
@@ -66,8 +92,8 @@ export function MapScreen() {
       {/* 지도: 아래 여백 위에 붙여 폭에 맞추되, 화면이 짧으면 위 하늘을 잘라 내고 그래도 모자라면 작아진다 (MAP_BOX_STYLE) */}
       <nav aria-label="마음 마을 장소" className="absolute left-1/2 isolate -translate-x-1/2" style={MAP_BOX_STYLE}>
         <Image src="/village/village-map.webp" alt="" fill preload sizes="480px" className="-z-10 object-cover" />
-        {/* 그림 위 끝을 하늘색으로 부드럽게 이어 붙인다 */}
-        <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[8%]" style={{ background: `linear-gradient(${SKY}, transparent)` }} />
+        {/* 그림 위 끝을 하늘색으로 부드럽게 이어 붙인다. 위 끝에 나뭇가지가 걸쳐 있어 짧게 둔다 (길면 잎까지 하늘색으로 바래 흐릿해 보인다) */}
+        <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[3%]" style={{ background: `linear-gradient(${SKY}, transparent)` }} />
         {/* 지도 아래 여백: 그림 아랫부분을 거울처럼 뒤집어 이어 붙여 바닥(개울·풀)이 끊기지 않게 한다 (전환 화면에도 같은 것이 있다) */}
         <span aria-hidden className="absolute inset-x-0 top-full -z-10 overflow-hidden" style={{ height: MAP_BOTTOM }}>
           <span className="absolute top-0 left-0 w-full -scale-y-100" style={{ aspectRatio: MAP_BOX_STYLE.aspectRatio }}>
@@ -93,6 +119,8 @@ export function MapScreen() {
                   )}
                   style={arrived ? { animationDelay: `${0.05 + i * 0.08}s` } : undefined}
                 />
+                {/* 우리 서비스의 중심인 음악 공방: 음표가 살짝씩 흘러나온다 */}
+                {p.src === 'workshop' && <WorkshopNotes />}
                 {/* 이름표(나무 간판): 그림 아래쪽 가운데에 살짝 겹친다 */}
                 <span
                   className={cn(

@@ -1,4 +1,5 @@
 import { isAuthImplicitGrantRedirectError, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { claimNickname } from '@/lib/nickname';
 
 /**
  * 카카오 로그인 (Supabase Auth의 kakao 제공자). 설정 순서는 docs/kakao-login.md
@@ -18,10 +19,23 @@ export function accountOf(user: User | null | undefined): Account {
   return { kind: 'kakao', nickname: nickname?.trim() ?? null };
 }
 
-/** 카카오 로그인 화면으로 보낸다. 실패하면 오류를 던진다 */
-export async function startKakaoLogin(supabase: SupabaseClient, redirectTo: string): Promise<void> {
+/**
+ * 카카오 로그인 화면으로 보낸다. 실패하면 오류를 던진다.
+ * nickname: 이 기기의 닉네임. 게스트로 글을 쓰며 생긴 익명 계정이 그 이름을 맡고 있으면, 로그인하기 전에 이 기기 몫으로 옮겨 둔다.
+ * 카카오 계정은 익명 계정과 따로라서, 옮겨 두지 않으면 로그인한 뒤 내 이름을 다른 사람 이름으로 보고 맡지 못한다
+ */
+export async function startKakaoLogin(supabase: SupabaseClient, redirectTo: string, nickname: string | null = null): Promise<void> {
+  if (nickname) await moveNicknameToDevice(supabase, nickname);
   const { error } = await supabase.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo } });
   if (error) throw error;
+}
+
+/** 익명 계정이 맡은 이름을 이 기기 몫으로 옮긴다 (닉네임 명단의 claim_nickname). 못 옮겨도 로그인은 이어 간다 */
+async function moveNicknameToDevice(supabase: SupabaseClient, nickname: string): Promise<void> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.user.is_anonymous) await claimNickname(supabase, nickname);
+  } catch {}
 }
 
 export type KakaoReturn = 'none' | 'canceled' | 'failed';

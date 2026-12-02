@@ -5,12 +5,18 @@ import { cn } from '@/lib/cn';
 import { sourceLabel } from '@/lib/songs';
 import type { Song } from '@/lib/storage/types';
 
-type Props = { songs: Song[]; value: string | null; onChange: (id: string | null) => void };
+type Props = {
+  songs: Song[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+  /** 노래를 고르지 않는 선택지 이름 (편지는 '노래 없이') */
+  noneLabel?: string;
+};
 
 /** 내 노래 중 하나를 배경음악으로 (미리 듣기 가능) */
-export function BgmPicker({ songs, value, onChange }: Props) {
+export function BgmPicker({ songs, value, onChange, noneLabel = '배경음악 없이' }: Props) {
   const options: { id: string | null; title: string; meta?: string; song?: Song }[] = [
-    { id: null, title: '배경음악 없이' },
+    { id: null, title: noneLabel },
     ...songs.map((song) => ({
       id: song.id,
       title: song.title,

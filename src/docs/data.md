@@ -6,8 +6,11 @@
 | --- | --- | --- |
 | `posts` | 이야기 광장 글 | 누구나 읽음, 내 계정(익명 포함)으로 쓰고 내 글만 지움 |
 | `free_posts` | 자유게시판 글 | 위와 같음 |
+| `letters` | 온기 우체국 편지 (받는 사람·보내는 사람 이름, 내용, 같이 보낸 곡) | 내 계정(익명 포함)으로 보내고 내 편지만 보고 지움. 받는 사람은 링크의 편지 하나만 `read_letter(id)`로 읽음 |
+| `song_likes` | Music Top 10 좋아요 (곡 풀 파일 이름) | 내 계정(익명 포함)으로 누르고 내 좋아요만 봄. 순위는 `song_ranking()`이 곡별 개수만 줌 |
 | `events` | 이용 기록 (아래) | 앱은 남기기만, 읽기는 팀이 대시보드에서 |
 | `profiles`, `mood_entries`, `test_results`, `saved_songs` | 카카오 회원의 닉네임·생일, 마음 기록, 테스트 결과, 저장한 노래 | 카카오 회원 본인만 (익명 계정은 못 씀) |
+| `nicknames` | 닉네임 명단: 겹치는 닉네임을 막으려고 이름(소문자·앞뒤 공백 뺀 것)마다 주인을 적어 둠. 주인은 카카오 계정, 게스트는 기기마다 만든 무작위 열쇠(`omok:nickname-key`, 이용 기록의 기기 id와 따로). 이름을 바꿔도 전에 쓴 이름은 내 것으로 남음 | 직접 읽고 쓰지 못함. `claim_nickname(이름, 열쇠)`로 맡고, `taken_nicknames(이름들, 열쇠)`로 남이 쓰는 이름인지만 확인 |
 
 오목이 대화와 오목이 메모는 서버에 저장하지 않는다 (기기에만). 카카오 회원 기록을 언제 어떻게 맞추는지는 `kakao-login.md`의 '기록 맞추기'. 사용자에게 보여 주는 안내는 `/privacy`(`src/app/privacy/page.tsx`)이고, 저장하는 데이터가 바뀌면 같이 고친다.
 
@@ -25,6 +28,8 @@
 | `post_create` | 글을 올렸을 때 | `board` (`plaza` / `free`), `bgm` (노래를 붙였는지) |
 | `chat_send` | 오목이에게 말을 걸 때 | 없음 |
 | `login` | 이 기기에서 카카오 계정 기록을 처음 맞출 때 | `provider` |
+| `song_like` | 곡 풀 노래에 좋아요를 눌렀을 때 (취소는 남기지 않음) | `song` (파일 이름) |
+| `letter_send` | 온기 우체국에서 편지를 만들었을 때 | `song` (노래를 담았는지) |
 
 새 기록 이름을 쓰려면 `events.name`의 허용 목록(마이그레이션)과 `EventName` 타입을 같이 늘린다.
 
@@ -60,7 +65,7 @@ from first_day f group by 1 order by 1 desc;
 select name, count(distinct device_id) as devices
 from events
 where created_at > now() - interval '7 days'
-  and name in ('page_view', 'test_complete', 'song_create', 'song_save', 'post_create', 'login')
+  and name in ('page_view', 'test_complete', 'song_create', 'song_save', 'post_create', 'letter_send', 'login')
 group by 1 order by 2 desc;
 
 -- 심리테스트 결과 분포
@@ -70,4 +75,14 @@ group by 1, 2 order by 3 desc;
 
 -- 오늘의 마음 날씨 감정 분포
 select props ->> 'mood' as mood, count(*) from events where name = 'mood_record' group by 1 order by 2 desc;
+
+-- 편지로 들어온 기기: 처음 연 화면이 편지(/letter)인 기기 수 (날마다)
+select day, count(*) as devices
+from (
+  select distinct on (device_id) device_id, (created_at at time zone 'Asia/Seoul')::date as day, props ->> 'path' as path
+  from events where name = 'page_view'
+  order by device_id, created_at
+) first_view
+where path = '/letter'
+group by day order by day desc;
 ```

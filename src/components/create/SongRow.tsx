@@ -34,7 +34,7 @@ export function SongRow({ song }: { song: Song }) {
   function toggleSaved() {
     store.setSongSaved(song.id, !song.saved);
     if (!song.saved) track('song_save');
-    toast(song.saved ? '저장을 취소했어요.' : '마이페이지 내 노래에 저장했어요!');
+    toast(song.saved ? '저장을 취소했어요.' : '내 기록의 내 노래에 저장했어요!');
   }
 
   if (editing !== null) {

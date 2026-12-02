@@ -328,7 +328,7 @@ export function VillageTransition({ direction, leaving = false, onDone }: { dire
         {/* 마을: 지도 화면과 같은 상자. 배경 + 건물 (이름표는 지도 화면의 도착 효과가 띄운다) */}
         <div ref={worldRef} className="absolute isolate origin-top-left">
           <Image src="/village/village-map.webp" alt="" fill loading="eager" sizes="480px" className="-z-10 object-cover" />
-          <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[8%]" style={{ background: `linear-gradient(${SKY}, transparent)` }} />
+          <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[3%]" style={{ background: `linear-gradient(${SKY}, transparent)` }} />
           {/* 지도 화면처럼 아래 여백에 그림 아랫부분을 거울처럼 이어 붙인다 */}
           <span aria-hidden className="absolute inset-x-0 top-full -z-10 overflow-hidden" style={{ height: MAP_BOTTOM }}>
             <span className="absolute top-0 left-0 w-full -scale-y-100" style={{ aspectRatio: MAP_BOX_STYLE.aspectRatio }}>

@@ -40,12 +40,13 @@ export function formatDotDate(iso: string): string {
   return kstFormatter.format(new Date(iso)).replaceAll('-', '.');
 }
 
-/** 글 목록의 '방금 전', '3분 전', '2시간 전', '어제', 그보다 오래면 날짜 */
+/** 글 목록의 '방금 전', '3분 전', '2시간 전', '어제'(한국 날짜로 어제), 그보다 오래면 날짜 */
 export function timeAgo(iso: string, now: Date = new Date()): string {
   const seconds = Math.max(0, (now.getTime() - new Date(iso).getTime()) / 1000);
   if (seconds < 60) return '방금 전';
   if (seconds < 3600) return `${Math.floor(seconds / 60)}분 전`;
   if (seconds < 86_400) return `${Math.floor(seconds / 3600)}시간 전`;
-  if (seconds < 172_800) return '어제';
+  // 한국 시간은 서머타임이 없어서 24시간 전이 곧 어제 날짜다
+  if (todayKey(new Date(iso)) === todayKey(new Date(now.getTime() - 86_400_000))) return '어제';
   return formatDotDate(iso);
 }

@@ -71,10 +71,21 @@ export function hasChanges(c: RecordChanges): boolean {
   return c.profile !== null || c.moods.length + c.tests.length + c.songs.length + c.removedSongIds.length > 0;
 }
 
-/** 계정 기록에 기기에서 바뀐 것을 얹는다 (다시 맞출 때: 기기에서 바꾼 것이 이기고, 기기에서 지운 노래는 뺀다) */
+/** 기기 기록이 통째로 비어 있는지 (닉네임·생일도 없고 기분·테스트·저장한 노래도 없다) */
+export function isEmptyRecords(r: Records): boolean {
+  return r.profile.nickname === null && r.profile.birth === null && r.moods.length + r.tests.length + r.savedSongs.length === 0;
+}
+
+/**
+ * 계정 기록에 기기에서 바뀐 것을 얹는다 (다시 맞출 때: 기기에서 바꾼 것이 이기고, 기기에서 지운 노래는 뺀다).
+ * 같은 날 기분만은 나중에 남긴 쪽: 오프라인 동안 남긴 예전 기분이 다른 기기의 더 새 기분을 덮지 않게
+ */
 export function applyChanges(records: Records, c: RecordChanges): Records {
   const moods = new Map(records.moods.map((m) => [m.day, m]));
-  for (const m of c.moods) moods.set(m.day, m);
+  for (const m of c.moods) {
+    const theirs = moods.get(m.day);
+    if (!theirs || m.at >= theirs.at) moods.set(m.day, m);
+  }
   const tests = new Map(records.tests.map((t) => [testKey(t), t]));
   for (const t of c.tests) tests.set(testKey(t), t);
   const removed = new Set(c.removedSongIds);

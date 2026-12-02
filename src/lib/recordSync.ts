@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppStore } from '@/lib/storage/store';
 import type { Records } from '@/lib/storage/types';
-import { applyChanges, deleteAllRecords, diffRecords, EMPTY_RECORDS, hasChanges, mergeRecords, pullRecords, pushChanges, recordsOf } from './records';
+import { applyChanges, deleteAllRecords, diffRecords, EMPTY_RECORDS, hasChanges, isEmptyRecords, mergeRecords, pullRecords, pushChanges, recordsOf } from './records';
 
 /**
  * 카카오 회원으로 로그인해 있는 동안 기기 기록과 계정 기록을 맞춘다.
@@ -73,11 +73,6 @@ function hasUnsaved(store: AppStore, storage: SyncStorage, userId: string): bool
 
 let active: RecordSync | null = null;
 
-/** 지금 맞추고 있는 동기화 */
-export function activeRecordSync(): RecordSync | null {
-  return active;
-}
-
 /** isCurrent: 받아 온 뒤에도 아직 이 회원으로 로그인해 있는지 (아니면 아무것도 쓰지 않고 SyncCancelled) */
 export async function startRecordSync(
   supabase: SupabaseClient,
@@ -92,7 +87,9 @@ export async function startRecordSync(
   // 받아 오는 사이 다른 탭이 기록을 바꿨을 수 있어, 어떻게 맞출지는 받아 온 뒤에 정한다
   const syncedUser = storage.getItem(SYNCED_USER_KEY);
   const local = recordsOf(store.getState());
-  const base = syncedUser === userId ? readBase(storage, userId) : null;
+  // 기기 기록이 통째로 비었으면(저장된 기록을 못 읽었거나 저장소가 꽉 찬 경우 등) '기기에서 다 지웠다'로 보지 않고 합친다.
+  // 기준과 비교하면 계정의 프로필과 저장한 노래를 모두 지우게 된다
+  const base = syncedUser === userId && !isEmptyRecords(local) ? readBase(storage, userId) : null;
   let records: Records;
   if (base) records = applyChanges(remote, diffRecords(base, local));
   else if (syncedUser === null || syncedUser === userId) records = mergeRecords(local, remote);

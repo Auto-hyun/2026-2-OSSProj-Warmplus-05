@@ -14,7 +14,7 @@ import type { SongSource, TaskStatus } from './types';
 export const SAMPLE_DELAY_MS = 4000;
 
 /** 이 감정 단어들을 (순서 상관없이) 정확히 골랐을 때만 쓰는 전용 곡 */
-const WORD_POOLS: { words: string[]; files: string[] }[] = [
+export const WORD_POOLS: { words: string[]; files: string[] }[] = [
   // 불안 · 스트레스 · 답답함
   { words: ['anxiety', 'stress', 'stuffy'], files: ['unease-1', 'unease-2'] },
 ];
@@ -23,14 +23,14 @@ const SONGS = SAMPLE_SONGS.map((s) => ({ file: s.file, word: getWord(s.word) }))
 const FILES = new Set([...SAMPLE_SONGS.map((s) => s.file), ...WORD_POOLS.flatMap((p) => p.files)]);
 /** 작업 번호: sample-{곡}.{곡}-{시작 시각} (곡 = 파일 이름, 예: sad-3) */
 const TASK_ID = /^sample-([a-z]+-\d{1,3})\.([a-z]+-\d{1,3})-(\d{13})$/;
-const SAMPLE_URL = /^\/samples\/([a-z]+-\d{1,3})\.mp3$/;
+export const SAMPLE_URL = /^\/samples\/([a-z]+-\d{1,3})\.mp3$/;
 
 const sortedKey = (words: string[]) => [...words].sort().join(',');
 const filesOfMood = (mood: MoodId) => SONGS.filter((s) => s.word?.mood === mood).map((s) => s.file);
 const filesOfFamily = (family: MoodFamily) => SONGS.filter((s) => s.word?.family === family).map((s) => s.file);
 
 /** 고른 단어 중 가장 많은 감정. 같으면 먼저 고른 단어의 감정 */
-function dominantMood(moods: MoodId[]): MoodId {
+export function dominantMood(moods: MoodId[]): MoodId {
   const counts = new Map<MoodId, number>();
   for (const mood of moods) counts.set(mood, (counts.get(mood) ?? 0) + 1);
   return moods.reduce((best, mood) => (counts.get(mood)! > counts.get(best)! ? mood : best));

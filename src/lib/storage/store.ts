@@ -8,6 +8,12 @@ import type { AppState, ChatMessage, ChatThread, MoodEntry, OmokNote, PendingSon
 export const NICKNAME_MAX = 12;
 export const SONG_TITLE_MAX = 30;
 
+/** 닉네임 규칙: 앞뒤 공백을 빼고 1~12자 */
+export function isNicknameValid(name: string): boolean {
+  const length = Array.from(name.trim()).length;
+  return length >= 1 && length <= NICKNAME_MAX;
+}
+
 export type AppStore = {
   getState(): AppState;
   subscribe(listener: () => void): () => void;
@@ -103,10 +109,8 @@ export function createStore(adapter: StorageAdapter, clock: () => Date = () => n
     },
 
     setNickname(name) {
-      const trimmed = name.trim();
-      const length = Array.from(trimmed).length;
-      if (length < 1 || length > NICKNAME_MAX) return { ok: false };
-      set({ ...state, profile: { ...state.profile, nickname: trimmed } });
+      if (!isNicknameValid(name)) return { ok: false };
+      set({ ...state, profile: { ...state.profile, nickname: name.trim() } });
       return { ok: true };
     },
 
