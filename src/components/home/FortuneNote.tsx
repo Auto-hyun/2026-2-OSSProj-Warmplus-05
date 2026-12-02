@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useLayoutEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { XIcon } from '@phosphor-icons/react';
 import { ArtIcon } from '@/components/ui/RoundButton';
-import { todayKey } from '@/lib/date';
+import { todayKey, type DayKey } from '@/lib/date';
+import { useToday } from '@/lib/useToday';
 import { FortuneSection } from './FortuneSection';
 
 const SEEN_KEY = 'fortune-note-seen';
@@ -29,14 +30,19 @@ function seenTodayInStorage(): boolean {
  */
 export function FortuneNote({ className, style }: { className?: string; style?: CSSProperties }) {
   const [open, setOpen] = useState(false);
+  // 쪽지를 연 채 다른 화면으로 가도 Next가 홈을 숨긴 채 살려 둔다(cacheComponents): 돌아왔을 때 닫혀 있게
+  useLayoutEffect(() => () => setOpen(false), []);
+  // 자정을 넘기면 다시 읽어 새 날의 알림 점을 띄운다
+  const today = useToday();
   // localStorage는 클라이언트에서만 읽는다 (서버 렌더와 첫 화면은 '본 것'으로 맞춰 어긋나지 않게)
   const seenBefore = useSyncExternalStore(subscribeSeen, seenTodayInStorage, () => true);
-  const [openedNow, setOpenedNow] = useState(false);
-  const seenToday = seenBefore || openedNow;
+  // 저장소를 못 쓰는 브라우저에서도 연 날에는 점이 사라지게 (그날만)
+  const [openedOn, setOpenedOn] = useState<DayKey | null>(null);
+  const seenToday = seenBefore || (today !== null && openedOn === today);
 
   const openNote = () => {
     setOpen(true);
-    setOpenedNow(true);
+    setOpenedOn(todayKey());
     try {
       localStorage.setItem(SEEN_KEY, todayKey());
     } catch {}
