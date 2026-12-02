@@ -9,7 +9,7 @@ import { track } from '@/lib/events';
 import { createFreePost, FREE_CONTENT_MAX, FREE_TITLE_MAX, validateFreePost } from '@/lib/freeBoard';
 import { claimNickname, NICKNAME_TAKEN } from '@/lib/nickname';
 import { pickableSongs } from '@/lib/songs';
-import { NICKNAME_MAX } from '@/lib/storage/store';
+import { cleanName, isNicknameValid, NICKNAME_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { BgmPicker } from './BgmPicker';
@@ -42,8 +42,8 @@ export function FreeWriteScreen() {
   const [content, setContent] = useState('');
 
   const askName = savedName === null || editingName;
-  const nickname = askName ? name.trim() : (savedName ?? '');
-  const valid = validateFreePost({ nickname, title, content }) === null && length(nickname) <= NICKNAME_MAX;
+  const nickname = askName ? cleanName(name) : (savedName ?? '');
+  const valid = validateFreePost({ nickname, title, content }) === null && isNicknameValid(nickname);
 
   async function submit() {
     if (!supabase || !valid || sending) return;

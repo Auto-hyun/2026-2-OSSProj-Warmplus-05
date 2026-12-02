@@ -11,7 +11,7 @@ import { questionForDay } from '@/lib/dailyQuestion';
 import { track } from '@/lib/events';
 import { claimNickname, NICKNAME_TAKEN } from '@/lib/nickname';
 import { pickableSongs } from '@/lib/songs';
-import { NICKNAME_MAX } from '@/lib/storage/store';
+import { cleanName, isNicknameValid, NICKNAME_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { useToday } from '@/lib/useToday';
@@ -40,8 +40,8 @@ export function WriteScreen() {
 
   const topic = today ? questionForDay(today) : null;
   const askName = savedName === null || editingName;
-  const nickname = askName ? name.trim() : (savedName ?? '');
-  const valid = topic !== null && length(nickname) >= 1 && length(nickname) <= NICKNAME_MAX && length(content) >= 1 && length(content) <= CONTENT_MAX;
+  const nickname = askName ? cleanName(name) : (savedName ?? '');
+  const valid = topic !== null && isNicknameValid(nickname) && length(content) >= 1 && length(content) <= CONTENT_MAX;
 
   async function submit() {
     if (!supabase || !valid || sending) return;
