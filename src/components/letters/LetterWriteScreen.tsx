@@ -16,7 +16,7 @@ import { useSupabase } from '@/lib/supabase/useSupabase';
 
 const length = (s: string) => Array.from(s.trim()).length;
 
-const INPUT = 'h-12 w-full rounded-2xl border border-cream-line bg-surface px-4 text-[15px] text-cocoa-900';
+const INPUT = 'h-12 w-full rounded-2xl border border-cream-line bg-surface px-4 text-base text-cocoa-900';
 
 /** 편지 쓰기: 받는 사람, 내용, 보내는 사람, 같이 보낼 노래(내 노래 중 곡 풀 노래). 보내면 그 편지 화면으로 간다. ?to=: 답장 */
 export function LetterWriteScreen() {
@@ -101,7 +101,7 @@ export function LetterWriteScreen() {
               value={content}
               onChange={(e) => setContent(e.target.value)}
               rows={10}
-              className="w-full resize-none rounded-2xl border border-cream-line bg-surface px-4 py-3 text-[15px] leading-relaxed text-cocoa-900"
+              className="w-full resize-none rounded-2xl border border-cream-line bg-surface px-4 py-3 text-base leading-relaxed text-cocoa-900"
             />
           </label>
           <p className={length(content) > LETTER_CONTENT_MAX ? 'text-right text-xs text-danger' : 'text-right text-xs text-taupe-500'}>

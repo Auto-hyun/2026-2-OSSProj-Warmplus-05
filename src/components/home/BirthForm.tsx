@@ -40,7 +40,7 @@ export function BirthForm({ initial, onDone, onCancel, submitLabel = '저장' }:
           max={max}
           value={date}
           onChange={(e) => setDate(e.target.value)}
-          className="block h-[42px] w-full min-w-0 appearance-none rounded-2xl border border-cream-line bg-bg px-4 text-left text-[15px] text-cocoa-900 [&::-webkit-date-and-time-value]:text-left"
+          className="block h-[42px] w-full min-w-0 appearance-none rounded-2xl border border-cream-line bg-bg px-4 text-left text-base text-cocoa-900 [&::-webkit-date-and-time-value]:text-left"
         />
       </label>
       <label className="block">
@@ -51,7 +51,7 @@ export function BirthForm({ initial, onDone, onCancel, submitLabel = '저장' }:
           disabled={unknownTime}
           required={!unknownTime}
           onChange={(e) => setTime(e.target.value)}
-          className="block h-[42px] w-full min-w-0 appearance-none rounded-2xl border border-cream-line bg-bg px-4 text-left text-[15px] text-cocoa-900 [&::-webkit-date-and-time-value]:text-left disabled:bg-cream disabled:text-taupe-500"
+          className="block h-[42px] w-full min-w-0 appearance-none rounded-2xl border border-cream-line bg-bg px-4 text-left text-base text-cocoa-900 [&::-webkit-date-and-time-value]:text-left disabled:bg-cream disabled:text-taupe-500"
         />
       </label>
       <label className="flex items-center gap-2 text-sm text-cocoa-900">

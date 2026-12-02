@@ -108,7 +108,7 @@ export function FreeWriteScreen() {
                 onChange={(e) => setName(e.target.value)}
                 maxLength={NICKNAME_MAX * 2}
                 placeholder={`${NICKNAME_MAX}자까지`}
-                className="h-12 w-full rounded-2xl border border-cream-line bg-surface px-4 text-[15px] text-cocoa-900"
+                className="h-12 w-full rounded-2xl border border-cream-line bg-surface px-4 text-base text-cocoa-900"
               />
             </label>
           ) : (
@@ -147,7 +147,7 @@ export function FreeWriteScreen() {
               onChange={(e) => setContent(e.target.value)}
               rows={10}
               placeholder="자유롭게 이야기를 적어 주세요"
-              className="w-full resize-none rounded-2xl border border-cream-line bg-surface px-4 py-3 text-[15px] leading-relaxed text-cocoa-900"
+              className="w-full resize-none rounded-2xl border border-cream-line bg-surface px-4 py-3 text-base leading-relaxed text-cocoa-900"
             />
           </label>
           <p className={length(content) > FREE_CONTENT_MAX ? 'text-right text-xs text-danger' : 'text-right text-xs text-taupe-500'}>

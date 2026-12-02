@@ -112,7 +112,7 @@ export function WriteScreen() {
                 onChange={(e) => setName(e.target.value)}
                 maxLength={NICKNAME_MAX * 2}
                 placeholder={`${NICKNAME_MAX}자까지`}
-                className="h-12 w-full rounded-2xl border border-line bg-surface px-4 text-[15px]"
+                className="h-12 w-full rounded-2xl border border-line bg-surface px-4 text-base"
               />
             </label>
           ) : (
@@ -138,7 +138,7 @@ export function WriteScreen() {
               onChange={(e) => setContent(e.target.value)}
               rows={7}
               placeholder="오늘 있었던 일을 들려주세요"
-              className="w-full resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] leading-relaxed"
+              className="w-full resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-base leading-relaxed"
             />
           </label>
           <p className={length(content) > CONTENT_MAX ? 'text-right text-xs text-danger' : 'text-right text-xs text-ink-400'}>

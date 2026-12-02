@@ -80,7 +80,7 @@ export function ProfileCard() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={`${NICKNAME_MAX}자까지`}
-              className="h-12 w-full rounded-2xl border border-cream-line bg-surface px-4 text-[15px] text-cocoa-900"
+              className="h-12 w-full rounded-2xl border border-cream-line bg-surface px-4 text-base text-cocoa-900"
             />
           </label>
           <p className="text-xs text-ink-400">이미 올린 글의 이름은 바뀌지 않아요.</p>
