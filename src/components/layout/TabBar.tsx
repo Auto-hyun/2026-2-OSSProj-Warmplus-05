@@ -11,6 +11,11 @@ import { cn } from '@/lib/cn';
 /** 지도 안 장소들: 왼쪽 위 뒤로 가기가 지도로 이어지니 바를 숨긴다 */
 const MAP_PLACES = ['/create', '/community', '/tests', '/top10', '/post-office'];
 
+/** 하단 바를 숨기는 화면: 지도와 지도 속 장소. 재생 구슬도 이걸 보고 자리를 잡는다 */
+export function hidesTabBar(pathname: string): boolean {
+  return pathname === '/map' || MAP_PLACES.includes(pathname);
+}
+
 /** 진행 중인 문 전환: 방향과, 도착 화면이 열려 걷히는 중인지 */
 type Run = { direction: DoorDirection; leaving: boolean } | null;
 
@@ -67,7 +72,7 @@ export function TabBar() {
     setRun({ direction: 'exit', leaving: false });
   }
 
-  const hidden = pathname === '/map' || MAP_PLACES.includes(pathname);
+  const hidden = hidesTabBar(pathname);
   // 문 전환 중에는 바가 아래로 내려가 있다가, 홈에 도착해 걷힐 때 다시 올라온다
   const tucked = run !== null && !run.leaving;
 
