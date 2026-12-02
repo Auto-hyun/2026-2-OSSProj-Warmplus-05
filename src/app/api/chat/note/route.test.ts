@@ -22,8 +22,8 @@ describe('오목이 메모 API (우리 화면이 보낸 요청만)', () => {
 const body = { previous: null, messages: [{ role: 'user', text: '시험 망쳤어' }] };
 
 describe('오목이 메모 API', () => {
-  it('한 사람(IP)이 10분에 10번까지만 메모를 쓴다 (API 비용)', async () => {
-    for (let i = 0; i < 10; i++) expect((await post(body, '10.0.0.2')).status).toBe(200);
+  it('IP 하나가 10분에 100번까지만 메모를 쓴다 (API 비용, 한 와이파이를 여럿이 나눠 쓰니 넉넉히)', async () => {
+    for (let i = 0; i < 100; i++) expect((await post(body, '10.0.0.2')).status).toBe(200);
     expect((await post(body, '10.0.0.2')).status).toBe(429);
     expect((await post(body, '10.0.0.3')).status).toBe(200);
   });

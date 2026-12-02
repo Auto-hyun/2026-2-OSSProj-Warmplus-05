@@ -2,8 +2,8 @@ import { hasClaudeKey, omokNote } from '@/lib/omok/claude';
 import { cut, NOTE_MAX, parseMessages } from '@/lib/omok/context';
 import { createRateLimiter, fromOwnPage } from '@/lib/rate-limit';
 
-/** API 비용 때문에 한 사람(IP)이 10분에 10번까지만 (화면은 대화 20줄마다 한 번 부른다) */
-const allow = createRateLimiter(10, 10 * 60_000);
+/** API 비용 때문에 IP 하나가 10분에 100번까지만 (화면은 대화 20줄마다 한 번 부른다). 대화처럼 IP 하나를 여럿이 나눠 쓰는 시연을 생각해 넉넉히 */
+const allow = createRateLimiter(100, 10 * 60_000);
 
 /** 메모를 새로 쓸 때 읽는 최근 대화 줄 수 */
 const NOTE_MESSAGES = 40;
