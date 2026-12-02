@@ -281,6 +281,24 @@ describe.skipIf(!url || !key)('기기 ↔ 계정 기록 맞추기', () => {
     syncB.stop();
   });
 
+  it('처음 맞추기가 실패한 채 남긴 기록도 그 회원 것으로 알아보고, 다음에 로그인한 다른 회원 계정에 섞지 않는다', { timeout: 20_000 }, async () => {
+    const [alice, bob] = await Promise.all([member(), member()]);
+    const d = device();
+    // 처음 로그인한 기기에서 계정 기록을 받아 오지 못했다 (요청이 거절되는 연결로 흉내)
+    const offline = createClient(url!, 'sb_publishable_invalid', { auth: { persistSession: false, autoRefreshToken: false } });
+    await expect(startRecordSync(offline, d.store, alice.id, d.storage)).rejects.toThrow();
+    d.store.recordMood('joy'); // alice가 남긴, 아직 못 올린 기록
+
+    expect(await saveBeforeSignOut(d.store, d.storage)).toBe(false); // 로그아웃 전에 못 올린 기록이 있다고 알린다
+    forgetSyncedRecords(d.store, d.storage); // 강제 로그아웃: 못 올린 기록이라 남겨 둔다
+
+    const syncB = await startRecordSync(bob.client, d.store, bob.id, d.storage);
+    await syncB.idle();
+    expect((await pullRecords(bob.client)).moods).toEqual([]);
+    expect(d.store.getState().moods).toEqual([]);
+    syncB.stop();
+  });
+
   it('기기에 남긴 기준이 깨져 있어도 맞추기가 멈추지 않는다 (합쳐서 다시 맞춘다)', async () => {
     const alice = await member();
     const d = device();
