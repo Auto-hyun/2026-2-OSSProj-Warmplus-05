@@ -1,7 +1,9 @@
+import { Activity } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { toast } from '@/components/ui/Toast';
 import { setGatePhase, TOUR_KEYS } from '@/lib/onboarding';
 import { MapScreen } from './MapScreen';
+import { markVillageArrival } from './village';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
@@ -55,5 +57,33 @@ describe('마음 마을 지도', () => {
     expect(titles).not.toContain('온기 우체국');
     expect(titles).toContain('Music Top 10');
     expect(titles.at(-1)).toBe('내 기록 · 내 정보');
+  });
+
+  // Next(cacheComponents)는 떠난 지도를 지우지 않고 <Activity mode="hidden">으로 숨겼다가 다시 보여 준다
+  it('문을 지나 도착할 때만 도착 효과가 돈다 (장소에서 돌아올 때 다시 돌지 않고, 나중에 문으로 다시 와도 빠지지 않는다)', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem(TOUR_KEYS.map, '1');
+    const arrived = () => screen.getByRole('region', { name: '마음 마을' }).hasAttribute('data-arrived');
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <MapScreen />
+      </Activity>
+    );
+
+    // 처음엔 문 없이 들어왔다 (다른 화면의 지도 탭 등)
+    const { rerender } = render(page('visible'));
+    expect(arrived()).toBe(false);
+
+    // 홈 → 문 전환 → 지도
+    rerender(page('hidden'));
+    markVillageArrival();
+    rerender(page('visible'));
+    expect(arrived()).toBe(true);
+
+    // 음악 공방에 다녀와 뒤로 돌아왔다
+    rerender(page('hidden'));
+    await act(async () => void vi.advanceTimersByTime(5000));
+    rerender(page('visible'));
+    expect(arrived()).toBe(false);
   });
 });
