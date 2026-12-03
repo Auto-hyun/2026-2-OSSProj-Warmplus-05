@@ -25,7 +25,7 @@ describe.skipIf(!url || !key)('자유게시판 (Supabase 연결)', () => {
       nickname: ' 앨리스 ',
       title: ' 시험 끝났어요 ',
       content: ' 오늘은 푹 쉬려고요 ',
-      bgm: { title: '행복의 노래', url: '/samples/happy-3.mp3' },
+      bgm: { title: '행복의 노래', url: '/samples/happy-3.mp3', songId: null },
     });
     expect(post).toMatchObject({ nickname: '앨리스', title: '시험 끝났어요', content: '오늘은 푹 쉬려고요', bgm: { title: '행복의 노래', url: '/samples/happy-3.mp3' } });
 

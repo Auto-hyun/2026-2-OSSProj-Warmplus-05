@@ -13,14 +13,14 @@ import { Button } from '@/components/ui/Button';
 import { getMood } from '@/data/moods';
 import { cn } from '@/lib/cn';
 import { poolSongAt, type PoolSong } from '@/lib/music/pool';
-import { songRanking, TOP_SIZE, type RankedSong } from '@/lib/songLikes';
-import { savedSongs } from '@/lib/songs';
+import { songRanking, TOP_SIZE, type RankedSong, type SongRef } from '@/lib/songLikes';
+import { originalTitle, savedSongs } from '@/lib/songs';
 import type { Song } from '@/lib/storage/types';
 import { useApp } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { likedSongsNow, useSongLikes } from '@/lib/useSongLikes';
 
-/** base: 순위를 불러온 순간 내가 좋아요한 곡. 그 뒤에 누른 하트만큼 개수를 더하고 뺀다 */
+/** base: 순위를 불러온 순간 내가 좋아요한 노래(id). 그 뒤에 누른 하트만큼 개수를 더하고 뺀다 */
 type Feed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; ranking: RankedSong[]; base: ReadonlySet<string> };
 
 /** 순위 보기 탭. 주소 ?view=rest · ?view=mine. 누르면 서버를 거치지 않고 주소만 바꾼다 (window.history: useSearchParams가 따라온다) */
@@ -33,24 +33,45 @@ type View = (typeof VIEWS)[number]['value'];
 
 const LIST_LABEL: Record<View, string> = { top: '좋아요 순위', rest: '좋아요 순위 11위부터', mine: '내 노래 순위' };
 
-/** 목록 한 줄. rank: 순위 (좋아요를 아직 못 받은 내 노래는 null) */
-type Row = { song: PoolSong; title: string; sub: string; rank: number | null; likes: number };
+/**
+ * 목록 한 줄. id: 올라간 노래 id (아직 안 올린 내 노래는 null), rank: 순위 (좋아요를 아직 못 받은 내 노래는 null),
+ * sub: 아랫줄 (없으면 한 줄), like: 하트를 누를 노래
+ */
+type Row = { id: string | null; song: PoolSong; title: string; sub: string | null; rank: number | null; likes: number; like: SongRef };
 
-/** 순위 행: 여럿이 같이 보는 곡 풀 이름과 감정 */
-const rankRow = ({ song, likes }: RankedSong, rank: number): Row => ({ song, title: song.title, sub: getMood(song.mood).label, rank, likes });
+/** 순위 행: 작곡 때 제목과 작곡가의 지금 닉네임 */
+const rankRow = (r: RankedSong, rank: number): Row => ({
+  id: r.id,
+  song: r.song,
+  title: r.title,
+  sub: r.maker,
+  rank,
+  likes: r.likes,
+  like: { id: r.id, file: r.song.file },
+});
 
 /**
  * 내 노래: 저장한 곡 중 곡 풀 노래(같은 곡은 한 줄)를 내가 붙인 이름으로, 순위가 높은 곡부터.
- * 좋아요를 아직 못 받은 곡은 저장한 순서대로 뒤에. 아랫줄은 순위에서 보이는 이름
+ * 좋아요를 아직 못 받은 곡은 저장한 순서대로 뒤에. 아랫줄은 순위에서 보이는 이름(작곡 때 이름)이고, 내가 붙인 이름과 같으면 뺀다
  */
 function myRows(ranking: RankedSong[], songs: Song[]): Row[] {
-  const ranked = new Map(ranking.map((r, i) => [r.song.file, { rank: i + 1, likes: r.likes }]));
+  // 내가 올린 노래는 곡 파일마다 하나라서, 순위의 내 노래를 곡 파일로 찾는다
+  const ranked = new Map(ranking.flatMap((r, i) => (r.mine ? [[r.song.file, { r, rank: i + 1 }] as const] : [])));
   const rows = new Map<string, Row>();
   for (const saved of songs) {
     const song = poolSongAt(saved.audioUrl);
     if (!song || rows.has(song.file)) continue;
-    const r = ranked.get(song.file);
-    rows.set(song.file, { song, title: saved.title, sub: song.title, rank: r?.rank ?? null, likes: r?.likes ?? 0 });
+    const hit = ranked.get(song.file);
+    const shown = hit?.r.title ?? originalTitle(saved);
+    rows.set(song.file, {
+      id: hit?.r.id ?? null,
+      song,
+      title: saved.title,
+      sub: shown === saved.title ? null : shown,
+      rank: hit?.rank ?? null,
+      likes: hit?.r.likes ?? 0,
+      like: hit ? { id: hit.r.id, file: song.file } : { file: song.file, own: shown },
+    });
   }
   const order = (row: Row) => row.rank ?? Number.MAX_SAFE_INTEGER;
   return [...rows.values()].sort((a, b) => order(a) - order(b));
@@ -85,7 +106,8 @@ const EMPTY: Record<View, ReactNode> = {
 };
 
 /**
- * Music Top 10: 좋아요를 많이 받은 곡 풀 노래. 탭으로 Top 10 · 11위부터 · 내 노래(저장한 노래의 순위)를 본다.
+ * Music Top 10: 좋아요를 많이 받은 노래 (작곡가가 올린 노래, 작곡 때 제목과 작곡가의 지금 닉네임으로 보인다).
+ * 탭으로 Top 10 · 11위부터 · 내 노래(저장한 노래의 순위)를 본다.
  * 세 탭이 한 번 불러온 순위를 나눠 쓰고, 순서는 화면을 열 때 정해 하트를 눌러도 자리는 그대로 둔다
  */
 export function Top10Screen() {
@@ -153,10 +175,10 @@ export function Top10Screen() {
         EMPTY[view]
       ) : (
         <ol aria-label={LIST_LABEL[view]} className="space-y-2">
-          {rows.map(({ song, title, sub, rank, likes: count }) => {
-            const now = count + Number(likes.liked(song.file)) - Number(base.has(song.file));
+          {rows.map(({ id, song, title, sub, rank, likes: count, like }) => {
+            const now = count + Number(likes.liked(like)) - Number(id !== null && base.has(id));
             return (
-              <li key={song.file} className="flex items-center gap-3 rounded-[18px] border border-cream-line bg-surface py-2 pr-1.5 pl-3">
+              <li key={id ?? song.file} className="flex items-center gap-3 rounded-[18px] border border-cream-line bg-surface py-2 pr-1.5 pl-3">
                 <span
                   className={cn(
                     'shrink-0 text-center text-[17px] font-bold whitespace-nowrap tabular-nums',
@@ -174,10 +196,10 @@ export function Top10Screen() {
                 <Image src={getMood(song.mood).marble} alt="" width={160} height={160} sizes="40px" className="size-10 shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-bold text-cocoa-900">{title}</span>
-                  <span className="block truncate text-xs text-taupe-500">{sub}</span>
+                  {sub && <span className="block truncate text-xs text-taupe-500">{sub}</span>}
                 </span>
-                <PlayButton track={{ title, url: song.url }} size="sm" tone="soft" />
-                <LikeButton song={song.file} title={title} count={now} />
+                <PlayButton track={{ title, url: song.url, song: like }} size="sm" tone="soft" />
+                <LikeButton song={like} title={title} count={now} />
               </li>
             );
           })}

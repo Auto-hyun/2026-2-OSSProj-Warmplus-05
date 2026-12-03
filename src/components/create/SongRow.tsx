@@ -7,7 +7,7 @@ import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { formatDotDate } from '@/lib/date';
 import { track } from '@/lib/events';
-import { sourceLabel } from '@/lib/songs';
+import { ownSongRef, sourceLabel } from '@/lib/songs';
 import { SONG_TITLE_MAX } from '@/lib/storage/store';
 import type { Song } from '@/lib/storage/types';
 import { useStore } from '@/lib/storage/useApp';
@@ -65,7 +65,7 @@ export function SongRow({ song }: { song: Song }) {
 
   return (
     <div className="flex items-center gap-3 rounded-[18px] border border-cream-line bg-surface p-2.5">
-      <PlayButton track={{ title: song.title, url: song.audioUrl }} tone="soft" />
+      <PlayButton track={{ title: song.title, url: song.audioUrl, song: ownSongRef(song) }} tone="soft" />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1">
           <span className="truncate text-[15px] font-bold text-cocoa-900">{song.title}</span>

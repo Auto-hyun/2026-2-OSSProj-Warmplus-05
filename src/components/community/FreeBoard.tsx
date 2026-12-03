@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/Toast';
 import { timeAgo } from '@/lib/date';
 import { deleteFreePost, FREE_PAGE_SIZE, listFreePosts, type FreePost } from '@/lib/freeBoard';
 import { isOurSongUrl } from '@/lib/music/pool';
+import { sharedSongRef } from '@/lib/songs';
 import { currentUserId } from '@/lib/supabase/browser';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { NeedsSupabase } from './NeedsSupabase';
@@ -165,7 +166,7 @@ export function FreePostCard({ post, mine, onDelete }: { post: FreePost; mine: b
             <p className="truncate text-sm font-bold text-cocoa-900">{post.bgm.title}</p>
             <p className="text-xs text-taupe-500">같이 듣는 노래</p>
           </div>
-          <PlayButton track={{ title: post.bgm.title, url: post.bgm.url }} size="sm" tone="soft" />
+          <PlayButton track={{ title: post.bgm.title, url: post.bgm.url, song: sharedSongRef(post.bgm.songId, post.bgm.url) }} size="sm" tone="soft" />
         </div>
       )}
     </article>

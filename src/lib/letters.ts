@@ -11,8 +11,8 @@ export const LETTER_CONTENT_MAX = 1000;
 /** 서버가 받는 노래 이름 길이 (내 노래 이름 바꾸기와 같다) */
 const SONG_TITLE_MAX = 30;
 
-/** 같이 보낸 노래: 보낸 사람이 붙인 이름과 곡 주소 */
-export type LetterSong = { title: string; url: string };
+/** 같이 보낸 노래: 보낸 사람이 붙인 이름과 곡 주소. songId: Music Top 10에 올린 노래 (예전 편지면 null) */
+export type LetterSong = { title: string; url: string; songId: string | null };
 
 export type Letter = {
   id: string;
@@ -35,10 +35,11 @@ type LetterRow = {
   content: string;
   song: string | null;
   song_title: string | null;
+  song_id: string | null;
   created_at: string;
 };
 
-const COLUMNS = 'id, to_name, from_name, content, song, song_title, created_at';
+const COLUMNS = 'id, to_name, from_name, content, song, song_title, song_id, created_at';
 const LETTER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const length = (s: string) => Array.from(s.trim()).length;
@@ -65,7 +66,7 @@ function toLetter(row: LetterRow): Letter {
     to: row.to_name,
     from: row.from_name,
     content: row.content,
-    song: song ? { title: row.song_title!, url: song.url } : null,
+    song: song ? { title: row.song_title!, url: song.url, songId: row.song_id ?? null } : null,
     createdAt: row.created_at,
   };
 }
@@ -83,6 +84,7 @@ export async function sendLetter(supabase: SupabaseClient, letter: NewLetter): P
       content: letter.content.trim(),
       song: letter.song ? poolSongAt(letter.song.url)!.file : null,
       song_title: letter.song ? Array.from(letter.song.title.trim()).slice(0, SONG_TITLE_MAX).join('') : null,
+      song_id: letter.song?.songId ?? null,
     })
     .select(COLUMNS)
     .single();

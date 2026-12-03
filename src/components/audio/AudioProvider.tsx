@@ -2,9 +2,13 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from '@/components/ui/Toast';
+import type { SongRef } from '@/lib/songLikes';
 
-/** 곡은 파일 주소(url)로 구분한다: 내 노래 목록과 커뮤니티 글의 같은 노래는 같은 곡 */
-export type PlayableTrack = { title: string; url: string };
+/**
+ * 재생은 파일 주소(url)로 구분한다: 내 노래 목록과 커뮤니티 글의 같은 곡 파일은 이어서 재생된다.
+ * song: 하트를 누를 노래 (없으면 하트를 띄우지 않는다). 같은 곡 파일도 작곡가가 다르면 다른 노래라서 마지막에 누른 곡의 것을 쓴다
+ */
+export type PlayableTrack = { title: string; url: string; song?: SongRef };
 
 type AudioState = {
   current: PlayableTrack | null;
@@ -60,6 +64,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       if (!audio) return;
       // 불러오다 실패한 곡(audio.error)은 play()가 다시 불러오지 않아서, 아래에서 주소를 다시 넣어 처음부터 불러온다
       if (current?.url === track.url && !audio.error) {
+        // 같은 소리의 다른 노래(다른 작곡가)를 눌렀을 수 있어서, 이름과 하트는 마지막에 누른 곡으로 바꾼다
+        setCurrent(track);
         if (audio.paused) play(audio);
         else audio.pause();
         return;

@@ -13,6 +13,7 @@ import { poolSongAt } from '@/lib/music/pool';
 import { pickableSongs } from '@/lib/songs';
 import { useApp } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
+import { shareOwnSong } from '@/lib/useSongLikes';
 
 const length = (s: string) => Array.from(s.trim()).length;
 
@@ -40,14 +41,16 @@ export function LetterWriteScreen() {
 
   const fromName = from ?? savedName ?? '';
   const song = songs?.find((s) => s.id === songId) ?? null;
-  const letter = { to, from: fromName, content, song: song && { title: song.title, url: song.audioUrl } };
+  const letter = { to, from: fromName, content, song: song && { title: song.title, url: song.audioUrl, songId: null } };
   const valid = validateLetter(letter) === null;
 
   async function submit() {
     if (!supabase || !valid || sending) return;
     setSending(true);
     try {
-      const sent = await sendLetter(supabase, letter);
+      // 같이 보내는 내 노래는 Music Top 10에 올려 두어 받는 사람이 그 노래에 하트를 누를 수 있게 한다. 못 올려도 편지는 보낸다
+      const songId = song ? await shareOwnSong(supabase, song).catch(() => null) : null;
+      const sent = await sendLetter(supabase, { ...letter, song: letter.song && { ...letter.song, songId } });
       track('letter_send', { song: Boolean(song) });
       // 떠난 화면은 숨겨졌다가 다시 열린다(cacheComponents). 다음 편지는 빈 칸에서 시작하게 비운다
       setTo('');

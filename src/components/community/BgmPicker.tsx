@@ -2,7 +2,7 @@
 
 import { PlayButton } from '@/components/audio/PlayButton';
 import { cn } from '@/lib/cn';
-import { sourceLabel } from '@/lib/songs';
+import { ownSongRef, sourceLabel } from '@/lib/songs';
 import type { Song } from '@/lib/storage/types';
 
 type Props = {
@@ -37,7 +37,7 @@ export function BgmPicker({ songs, value, onChange, noneLabel = '배경음악 �
               checked ? 'border-leaf-600 bg-leaf-600/10' : 'border-cream-line bg-surface',
             )}
           >
-            {option.song && <PlayButton track={{ title: option.song.title, url: option.song.audioUrl }} size="sm" tone="soft" />}
+            {option.song && <PlayButton track={{ title: option.song.title, url: option.song.audioUrl, song: ownSongRef(option.song) }} size="sm" tone="soft" />}
             <button
               type="button"
               role="radio"

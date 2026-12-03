@@ -9,7 +9,7 @@ import { PlayButton } from '@/components/audio/PlayButton';
 import { Empty } from '@/components/ui/Empty';
 import { toast } from '@/components/ui/Toast';
 import { formatDotDate } from '@/lib/date';
-import { savedSongs, sourceLabel } from '@/lib/songs';
+import { ownSongRef, savedSongs, sourceLabel } from '@/lib/songs';
 import { SONG_TITLE_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
 
@@ -96,7 +96,7 @@ export function MySongs() {
             )}
             {editing?.id !== song.id && (
               <>
-                <PlayButton track={{ title: song.title, url: song.audioUrl }} tone="leaf" />
+                <PlayButton track={{ title: song.title, url: song.audioUrl, song: ownSongRef(song) }} tone="leaf" />
                 <button
                   type="button"
                   aria-label={`${song.title} 더 보기`}

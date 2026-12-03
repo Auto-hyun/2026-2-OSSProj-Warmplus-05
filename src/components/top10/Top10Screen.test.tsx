@@ -2,29 +2,47 @@ import { Activity } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AudioProvider } from '@/components/audio/AudioProvider';
-import { poolSong } from '@/lib/music/pool';
-import { likeSong, songRanking, unlikeSong } from '@/lib/songLikes';
+import { poolSong, type PoolSong } from '@/lib/music/pool';
+import { likeSong, shareSong, songRanking, unlikeSong, type RankedSong } from '@/lib/songLikes';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { Top10Screen } from './Top10Screen';
 
 let search = new URLSearchParams();
 vi.mock('next/navigation', () => ({ useSearchParams: () => search }));
-const supabase = { auth: { onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })) } };
+const supabase = {
+  auth: {
+    getSession: vi.fn(async () => ({ data: { session: null } })),
+    onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+  },
+};
 vi.mock('@/lib/supabase/useSupabase', () => ({ useSupabase: () => supabase }));
 vi.mock('@/lib/songLikes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/songLikes')>()),
   songRanking: vi.fn(),
-  // 이 파일의 시험은 '우울의 노래 1'(sad-3)에 좋아요를 누른 계정으로 시작한다 (좋아요 목록은 한 번만 불러온다)
-  listMyLikes: vi.fn(async () => new Set(['sad-3'])),
+  // 이 파일의 시험은 '우울과 외로움의 노래'(song-sad)에 좋아요를 누른 계정으로 시작한다 (좋아요 목록은 한 번만 불러온다)
+  listMyLikes: vi.fn(async () => new Set(['song-sad'])),
+  listMySharedSongs: vi.fn(async () => new Map()),
   likeSong: vi.fn(async () => {}),
   unlikeSong: vi.fn(async () => {}),
+  shareSong: vi.fn(async () => 'song-new'),
 }));
 
 const SAD = poolSong('sad-3')!;
 const CALM = poolSong('calm-1')!;
 
-/** 12곡 순위. 좋아요 수(100~89)가 순위 숫자와 겹치지 않게 */
-const TWELVE = Array.from({ length: 12 }, (_, i) => ({ song: poolSong(`happy-${i + 1}`)!, likes: 100 - i }));
+/** 순위의 노래 하나: 작곡가가 올린 노래 */
+const ranked = (song: PoolSong, likes: number, over: Partial<RankedSong> = {}): RankedSong => ({
+  id: `song-${song.file}`,
+  song,
+  title: '우울의 노래',
+  maker: '달빛토끼',
+  likes,
+  mine: false,
+  ...over,
+});
+
+/** 12곡 순위. 좋아요 수(100~89)가 순위 숫자와 겹치지 않게, 제목에는 숫자를 넣지 않는다 */
+const TWELVE = Array.from({ length: 12 }, (_, i) => ranked(poolSong(`happy-${i + 1}`)!, 100 - i, { title: `${'가나다라마바사아자차카타'[i]}의 노래` }));
 
 const heart = (title: string) => screen.getByRole('button', { name: `${title} 좋아요` });
 const rowsOf = async (name: string) => within(await screen.findByRole('list', { name })).getAllByRole('listitem');
@@ -33,10 +51,11 @@ const pill = () => screen.getByRole('tablist', { name: '순위 보기' }).queryS
 
 const store = getBrowserStore();
 
-/** 내 노래에 저장한 곡 하나 (saved: false면 만들고 저장하지 않은 곡) */
+/** 내 노래에 저장한 곡 하나 (saved: false면 만들고 저장하지 않은 곡). '우울'로 만든 노래라 작곡 때 이름은 '우울의 노래' */
 function makeSong(id: string, title: string, audioUrl: string, saved = true) {
-  store.addPending({ taskId: id, title, source: { kind: 'words', words: ['gloom'] }, mode: 'sample' });
+  store.addPending({ taskId: id, title: '우울의 노래', source: { kind: 'words', words: ['gloom'] }, mode: 'sample' });
   store.completePending(id, [{ id, audioUrl, duration: null, temporary: false }]);
+  store.renameSong(id, title);
   if (saved) store.setSongSaved(id, true);
 }
 
@@ -64,27 +83,36 @@ describe('Music Top 10', () => {
     expect(await screen.findByText(/아직 좋아요를 받은 노래가 없어요/)).toBeInTheDocument();
   });
 
-  it('좋아요 순으로 보여 주고, 하트를 누르면 개수가 바로 바뀌며 실패하면 되돌린다', async () => {
+  it('작곡 때 제목과 작곡가 닉네임을 좋아요 순으로 보여 주고, 같은 곡 파일도 작곡가가 다르면 따로 센다', async () => {
     vi.mocked(songRanking).mockResolvedValueOnce([
-      { song: SAD, likes: 3 },
-      { song: CALM, likes: 1 },
+      ranked(SAD, 3, { id: 'song-sad', title: '우울과 외로움의 노래' }),
+      ranked(CALM, 1, { id: 'song-calm', title: '평온의 노래 #2', maker: '구름빵' }),
+      ranked(CALM, 1, { id: 'song-calm-2', title: '평온과 안도의 노래', maker: null }),
     ]);
     renderScreen();
 
-    const rows = within(await screen.findByRole('list', { name: '좋아요 순위' })).getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining(SAD.title), expect.stringContaining(CALM.title)]);
-    expect(heart(SAD.title)).toHaveAttribute('aria-pressed', 'true');
-    expect(heart(SAD.title)).toHaveTextContent('3');
+    const rows = await rowsOf('좋아요 순위');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^1우울과 외로움의 노래달빛토끼/),
+      expect.stringMatching(/^2평온의 노래 #2구름빵/),
+      expect.stringMatching(/^3평온과 안도의 노래1$/),
+    ]);
+    // 곡 풀 이름('우울의 노래 1')과 감정 이름은 보이지 않는다
+    expect(screen.queryByText(SAD.title)).not.toBeInTheDocument();
+    expect(screen.queryByText('슬픔')).not.toBeInTheDocument();
+    expect(heart('우울과 외로움의 노래')).toHaveAttribute('aria-pressed', 'true');
+    expect(heart('우울과 외로움의 노래')).toHaveTextContent('3');
 
-    await userEvent.click(heart(CALM.title));
-    expect(heart(CALM.title)).toHaveAttribute('aria-pressed', 'true');
-    expect(heart(CALM.title)).toHaveTextContent('2');
-    expect(likeSong).toHaveBeenCalledWith(supabase, 'calm-1');
+    await userEvent.click(heart('평온의 노래 #2'));
+    expect(heart('평온의 노래 #2')).toHaveAttribute('aria-pressed', 'true');
+    expect(heart('평온의 노래 #2')).toHaveTextContent('2');
+    expect(heart('평온과 안도의 노래')).toHaveAttribute('aria-pressed', 'false');
+    expect(likeSong).toHaveBeenCalledWith(supabase, 'song-calm');
 
     vi.mocked(unlikeSong).mockRejectedValueOnce(new Error('좋아요를 취소하지 못했어요.'));
-    await userEvent.click(heart(SAD.title));
-    await waitFor(() => expect(heart(SAD.title)).toHaveAttribute('aria-pressed', 'true'));
-    expect(heart(SAD.title)).toHaveTextContent('3');
+    await userEvent.click(heart('우울과 외로움의 노래'));
+    await waitFor(() => expect(heart('우울과 외로움의 노래')).toHaveAttribute('aria-pressed', 'true'));
+    expect(heart('우울과 외로움의 노래')).toHaveTextContent('3');
   });
 
   it('Top 10 탭은 10위까지, Top 11~ 탭은 그 뒤를 이어지는 순위로 보여 주고, 탭을 바꿔도 순위를 다시 불러오지 않는다', async () => {
@@ -94,7 +122,7 @@ describe('Music Top 10', () => {
 
     const top = await rowsOf('좋아요 순위');
     expect(top).toHaveLength(10);
-    expect(top[9]).toHaveTextContent(new RegExp(`^10${TWELVE[9].song.title}`));
+    expect(top[9]).toHaveTextContent(new RegExp(`^10${TWELVE[9].title}`));
     expect(screen.getByRole('tab', { name: 'Top 10' })).toHaveAttribute('aria-selected', 'true');
     // 처음 열 때는 초록 박스가 제자리에 있고 미끄러지지 않는다
     expect(pill()).toHaveStyle({ transform: 'translateX(0%)' });
@@ -107,8 +135,8 @@ describe('Music Top 10', () => {
     rerender(tree());
     const rest = await rowsOf('좋아요 순위 11위부터');
     expect(rest).toHaveLength(2);
-    expect(rest[0]).toHaveTextContent(new RegExp(`^11${TWELVE[10].song.title}`));
-    expect(rest[1]).toHaveTextContent(new RegExp(`^12${TWELVE[11].song.title}`));
+    expect(rest[0]).toHaveTextContent(new RegExp(`^11${TWELVE[10].title}`));
+    expect(rest[1]).toHaveTextContent(new RegExp(`^12${TWELVE[11].title}`));
     expect(screen.getByRole('tab', { name: 'Top 11~' })).toHaveAttribute('aria-selected', 'true');
     expect(pill()).toHaveStyle({ transform: 'translateX(100%)' });
     expect(pill()).toHaveClass('transition-transform');
@@ -155,20 +183,25 @@ describe('Music Top 10', () => {
     makeSong('c', '비 오는 날', SAD.url);
     makeSong('d', '다른 곳 노래', 'https://example.com/song.mp3');
     makeSong('e', '저장 안 한 노래', '/samples/happy-3.mp3', false);
+    makeSong('f', '우울의 노래', '/samples/happy-4.mp3');
     search = new URLSearchParams({ view: 'mine' });
     vi.mocked(songRanking).mockResolvedValueOnce([
-      { song: SAD, likes: 3 },
-      { song: poolSong('happy-3')!, likes: 2 },
-      { song: CALM, likes: 1 },
+      ranked(SAD, 3, { mine: true }),
+      ranked(poolSong('happy-3')!, 2, { mine: true }),
+      ranked(CALM, 1, { mine: true }),
+      // 다른 사람이 같은 곡 파일로 만든 노래는 내 '새벽 산책'의 순위가 아니다
+      ranked(poolSong('happy-2')!, 1, { maker: '구름빵' }),
     ]);
     renderScreen();
 
     const rows = await rowsOf('내 노래 순위');
-    expect(rows).toHaveLength(3);
-    // 순위는 전체 순위 그대로 (저장 안 한 2위 곡이 빠져도 퇴근길은 3위), 아랫줄은 순위에서 보이는 이름
-    expect(rows[0]).toHaveTextContent(new RegExp(`^1비 오는 날${SAD.title}`));
-    expect(rows[1]).toHaveTextContent(new RegExp(`^3퇴근길${CALM.title}`));
-    expect(rows[2]).toHaveTextContent(/^–순위 없음새벽 산책/);
+    expect(rows).toHaveLength(4);
+    // 순위는 전체 순위 그대로 (저장 안 한 2위 곡이 빠져도 퇴근길은 3위), 아랫줄은 순위에서 보이는 이름 (내가 붙인 이름과 같으면 뺀다)
+    expect(rows[0]).toHaveTextContent(/^1비 오는 날우울의 노래/);
+    expect(rows[1]).toHaveTextContent(/^3퇴근길우울의 노래/);
+    // 좋아요를 못 받은 노래는 저장한 순서(최근 것이 앞)대로
+    expect(rows[2]).toHaveTextContent(/^–순위 없음우울의 노래0$/);
+    expect(rows[3]).toHaveTextContent(/^–순위 없음새벽 산책우울의 노래0$/);
     expect(heart('비 오는 날')).toHaveTextContent('3');
     expect(heart('새벽 산책')).toHaveTextContent('0');
     expect(screen.getByRole('tab', { name: '내 노래' })).toHaveAttribute('aria-selected', 'true');
@@ -176,9 +209,30 @@ describe('Music Top 10', () => {
 
   it('저장한 노래가 없으면 내 노래 탭에서 노래를 만들러 가게 한다', async () => {
     search = new URLSearchParams({ view: 'mine' });
-    vi.mocked(songRanking).mockResolvedValueOnce([{ song: SAD, likes: 3 }]);
+    vi.mocked(songRanking).mockResolvedValueOnce([ranked(SAD, 3)]);
     renderScreen();
     expect(await screen.findByText(/아직 저장한 노래가 없어요/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '노래 만들러 가기' })).toHaveAttribute('href', '/create');
+  });
+
+  it('아직 올리지 않은 내 노래에 하트를 누르면 작곡 때 이름과 내 닉네임으로 한 번만 올리고 그 노래에 하트를 누른다', async () => {
+    store.setNickname('동글이');
+    makeSong('g', '새벽 산책', '/samples/happy-5.mp3');
+    search = new URLSearchParams({ view: 'mine' });
+    vi.mocked(songRanking).mockResolvedValueOnce([]);
+    renderScreen();
+
+    await screen.findByRole('list', { name: '내 노래 순위' });
+    // 올리는 동안 한 번 더 누른다 (서버 답을 기다리는 사이)
+    let answer!: (id: string) => void;
+    vi.mocked(shareSong).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await userEvent.dblClick(heart('새벽 산책'));
+    answer('song-new');
+    await waitFor(() => expect(heart('새벽 산책')).toHaveAttribute('aria-pressed', 'true'));
+    expect(heart('새벽 산책')).toHaveTextContent('1');
+    expect(shareSong).toHaveBeenCalledTimes(1);
+    expect(shareSong).toHaveBeenCalledWith(supabase, 'happy-5', '우울의 노래', '동글이', expect.any(String));
+    expect(likeSong).toHaveBeenLastCalledWith(supabase, 'song-new');
+    expect(vi.mocked(likeSong).mock.calls.filter(([, id]) => id === 'song-new')).toHaveLength(1);
   });
 });

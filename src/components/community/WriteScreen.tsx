@@ -14,6 +14,7 @@ import { pickableSongs } from '@/lib/songs';
 import { cleanName, isNicknameValid, NICKNAME_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
+import { shareOwnSong } from '@/lib/useSongLikes';
 import { useToday } from '@/lib/useToday';
 import { BgmPicker } from './BgmPicker';
 import { NeedsSupabase } from './NeedsSupabase';
@@ -55,11 +56,13 @@ export function WriteScreen() {
       }
       // 이름이 아직 없을 때만 내 이름으로 저장한다. 바꾸기로 고친 이름은 이 글에만 쓴다
       if (savedName === null) store.setNickname(nickname);
+      // 배경음악으로 붙인 내 노래는 Music Top 10에 올려 두어 읽는 사람이 그 노래에 하트를 누를 수 있게 한다. 못 올려도 글은 올린다
+      const songId = bgm ? await shareOwnSong(supabase, bgm).catch(() => null) : null;
       await createPost(supabase, {
         nickname,
         topic,
         content: content.trim(),
-        bgm: bgm && { title: bgm.title, url: bgm.audioUrl },
+        bgm: bgm && { title: bgm.title, url: bgm.audioUrl, songId },
       });
       track('post_create', { board: 'plaza', bgm: Boolean(bgm) });
       toast('이야기를 올렸어요!');

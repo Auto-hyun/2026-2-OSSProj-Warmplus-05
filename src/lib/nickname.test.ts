@@ -132,4 +132,26 @@ describe('saveNickname: 이름을 맡고 내 이름으로 저장', () => {
     expect(await saveNickname(null, store, '동글이')).toBe('ok');
     expect(store.getState().profile.nickname).toBe('동글이');
   });
+
+  /** 계정(세션)이 있거나 없는 가짜 Supabase */
+  function withSession(session: { user: { id: string } } | null) {
+    const { client, rpc } = answers(true);
+    const signInAnonymously = vi.fn();
+    Object.assign(client, { auth: { getSession: async () => ({ data: { session } }), signInAnonymously } });
+    return { client, rpc, signInAnonymously };
+  }
+
+  it('Music Top 10에 올린 노래의 작곡가 이름도 바꾼 이름으로 바꾼다', async () => {
+    const { client, rpc } = withSession({ user: { id: 'user-1' } });
+    expect(await saveNickname(client, store, ' 동글이 ')).toBe('ok');
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith('rename_song_maker', { p_name: '동글이' }));
+  });
+
+  it('계정이 없으면 올린 노래도 없어서 작곡가 이름은 건드리지 않고, 익명 계정을 만들지 않는다', async () => {
+    const { client, rpc, signInAnonymously } = withSession(null);
+    expect(await saveNickname(client, store, '동글이')).toBe('ok');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(rpc.mock.calls.map(([fn]) => fn)).toEqual(['claim_nickname']);
+    expect(signInAnonymously).not.toHaveBeenCalled();
+  });
 });
