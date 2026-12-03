@@ -398,3 +398,13 @@ body {
     transform: scale(1.3);
   }
 }
+
+/* 새 노래 알림: 보라 친구 그림과 '!' 그림이 0.7초마다 번갈아 보인다 (앞 절반은 보이고 뒤 절반은 숨김) */
+@keyframes icon-blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}

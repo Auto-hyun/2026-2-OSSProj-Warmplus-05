@@ -10,7 +10,7 @@ import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 import { cn } from '@/lib/cn';
 import { track } from '@/lib/events';
 import { resultFor } from '@/lib/tests';
-import { useStore } from '@/lib/storage/useApp';
+import { useApp, useStore } from '@/lib/storage/useApp';
 
 /** 시안의 베이지 (보조 버튼·칩·진행 막대 바탕) */
 const BEIGE = 'bg-[#f3ebdd]';
@@ -66,6 +66,9 @@ function Runner({ test }: { test: PsychTest }) {
   const store = useStore();
   const [started, setStarted] = useState(false);
   const [picks, setPicks] = useState<number[]>([]);
+  // 이 테스트를 전에 했으면 가장 최근 결과 (기록은 최근 것이 앞)
+  const lastRecord = useApp((s) => s.tests.find((r) => r.testId === test.id) ?? null);
+  const last = lastRecord ? getTestResult(test, lastRecord.resultId) : undefined;
   // 지금 문항에서 고른 선택지 (잠깐 표시했다가 자동으로 다음 문항으로)
   const [selected, setSelected] = useState<number | null>(null);
   // 넘어가는 중 연타 방지
@@ -92,14 +95,32 @@ function Runner({ test }: { test: PsychTest }) {
             </button>
           }
         >
-          {/* 아래 여백만큼 묶음 전체가 가운데에서 살짝 위로 */}
+          {/* 아래 여백만큼 묶음 전체가 가운데에서 살짝 위로 (지난 결과가 있으면 그 카드만큼 제목이 더 올라간다) */}
           <div className="flex flex-col items-center pb-10 text-center">
-            <Image src="/village/friends-row.webp" alt="" width={635} height={164} preload className="h-auto w-[340px] max-w-full" />
+            <Image src="/village/friends-row.webp" alt="" width={635} height={164} preload className={cn('h-auto max-w-full', last ? 'w-[280px]' : 'w-[340px]')} />
             <h2 className="mt-0.5 text-[36px] leading-tight font-bold break-keep text-cocoa-900">{test.title}</h2>
             <p className="mt-4 max-w-[260px] text-sm leading-relaxed break-keep text-taupe-500">{test.subtitle}</p>
             <p className={`mt-5 rounded-full ${BEIGE} px-4 py-1.5 text-[13px] font-semibold text-taupe-500`}>
               {test.questions.length}문항 · {test.minutes}분
             </p>
+            {/* 전에 이 테스트를 했으면: 지난 결과와, 그 결과로 노래 만들기 (음악 공방의 '심리테스트로 만들기'는 이 숲으로 온다) */}
+            {last && (
+              <div className="mt-6 w-full max-w-[320px] rounded-2xl border border-cream-line bg-surface p-4 text-left">
+                <p className="text-xs font-semibold text-taupe-500">지난번 결과</p>
+                <Link href={`/tests/${test.id}?result=${last.id}`} className="mt-1.5 flex items-center gap-3 active:opacity-70">
+                  <span className="text-3xl" aria-hidden>
+                    {last.emoji}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-bold text-cocoa-900">{last.name}</span>
+                    <span className="block text-[13px] leading-snug break-keep text-taupe-500">{last.summary}</span>
+                  </span>
+                </Link>
+                <Link href={`/create?method=test&test=${test.id}&result=${last.id}`} className={cn(secondary, 'mt-3 h-10 text-sm')}>
+                  이 결과로 노래 만들기
+                </Link>
+              </div>
+            )}
           </div>
         </Body>
       </>

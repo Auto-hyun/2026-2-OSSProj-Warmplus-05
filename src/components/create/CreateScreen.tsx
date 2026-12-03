@@ -27,6 +27,9 @@ const METHODS: { value: Method; title: string; hint: string; preview: ReactNode 
   { value: 'words', title: '감정 단어로 만들기', hint: '지금 떠오르는 단어부터 골라볼까요.', preview: <WordsPreview /> },
 ];
 
+/** 첫 화면에서 각 방법을 누르면 가는 곳: 심리테스트는 마음 탐색 숲으로 (테스트 시작 화면에서 지난 결과로도 바로 만들 수 있다) */
+const METHOD_HREF: Record<Method, string> = { test: '/tests', words: '/create?method=words' };
+
 /** 탭 2: 심리테스트 유형 또는 감정 단어로 노래 만들기 */
 export function CreateScreen() {
   const params = useSearchParams();
@@ -36,6 +39,9 @@ export function CreateScreen() {
   // 고른 방법은 주소(?method=)에 둬서, 뒤로 가기로 방법 고르기 화면에 돌아온다
   const param = params.get('method');
   const method: Method | null = param === 'test' || param === 'words' ? param : null;
+  // 첫 화면(방법 고르기)은 늘 그대로 보인다. 작곡 중·완성 화면은 방법을 고른 뒤나 ?view=song(마음날씨에서 바로 맡긴 노래)에서.
+  // 방금 만든 노래는 내 기록 · 내 노래 맨 위에도 있다 (보라색 버튼에 빨간 점)
+  const songView = params.get('view') === 'song';
   const [busy, setBusy] = useState(false);
 
   async function compose(source: SongSource) {
@@ -58,8 +64,8 @@ export function CreateScreen() {
 
   let body;
   if (pending === undefined || outcome === undefined) body = <div className="h-80" />;
-  else if (pending) body = <Composing pending={pending} />;
-  else if (outcome) body = <Outcome outcome={outcome} />;
+  else if ((method || songView) && pending) body = <Composing pending={pending} />;
+  else if ((method || songView) && outcome) body = <Outcome outcome={outcome} />;
   else if (method === 'test')
     body = <TestMethod picked={{ testId: params.get('test'), resultId: params.get('result') }} busy={busy} onCompose={compose} />;
   else if (method === 'words') body = <WordMethod busy={busy} onCompose={compose} />;
@@ -67,7 +73,7 @@ export function CreateScreen() {
 
   return (
     <>
-      <AppBar title="노래 만들기" backHref={method && !pending && !outcome ? '/create' : undefined} />
+      <AppBar title="노래 만들기" backHref={(method && !pending && !outcome) || songView ? '/create' : undefined} />
       <div className="space-y-4 px-4">{body}</div>
     </>
   );
@@ -91,7 +97,7 @@ function CreateLanding() {
           {METHODS.map((m) => (
             <Link
               key={m.value}
-              href={`/create?method=${m.value}`}
+              href={METHOD_HREF[m.value]}
               className="block rounded-[18px] border border-cream-line bg-surface p-4 transition-transform active:scale-[0.98]"
             >
               <span className="flex items-center justify-between gap-2">

@@ -111,16 +111,40 @@ export function ChatScreen() {
     } catch {}
   }
 
-  // 말풍선 영역만 스크롤된다: 새 말이 생기면 맨 아래로
+  // 말풍선 영역만 스크롤된다. 내가 말을 보내면 그 말을 영역 맨 위(오른쪽)에 붙여 지난 대화는 위로 올라가 안 보이고,
+  // 오목이 대답은 그 아래로 이어진다 (모자라는 높이는 맨 아래 빈칸으로 채운다). 들어올 때·오목이가 먼저 말 걸 때는 맨 아래로
   const scrollRef = useRef<HTMLDivElement>(null);
+  const spacerRef = useRef<HTMLDivElement>(null);
   const lastTopRef = useRef(0);
+  /** 맨 위에 붙일 내 말 (방금 보낸 것) */
+  const pinRef = useRef<string | null>(null);
+  function placeScroll() {
+    const box = scrollRef.current;
+    const spacer = spacerRef.current;
+    if (!box || !spacer) return;
+    spacer.style.height = '0px';
+    const pinned = pinRef.current ? box.querySelector<HTMLElement>(`[data-message="${CSS.escape(pinRef.current)}"]`) : null;
+    if (pinned) {
+      const top = pinned.offsetTop - 8;
+      // 내용 끝(빈칸 자리 + 아래 여백)까지 재야 한다: scrollHeight는 내용이 화면보다 짧으면 화면 높이로 나와 빈칸이 모자란다
+      const end = spacer.offsetTop + parseFloat(getComputedStyle(box).paddingBottom);
+      spacer.style.height = `${Math.max(0, top + box.clientHeight - end)}px`;
+      box.scrollTop = top;
+    } else {
+      box.scrollTop = box.scrollHeight;
+    }
+    // 자동으로 옮긴 것은 손가락 스크롤로 치지 않는다 (제목이 저절로 숨지 않게)
+    lastTopRef.current = box.scrollTop;
+  }
+  useEffect(placeScroll, [messages?.length, sending, tidying]);
+  // 말풍선 영역 높이가 바뀌면(보낸 뒤 입력칸이 한 줄로 줄 때, 제목 줄이 숨고 날 때) 다시 맞춘다
   useEffect(() => {
     const box = scrollRef.current;
-    if (!box) return;
-    box.scrollTop = box.scrollHeight;
-    // 자동으로 내린 것은 손가락 스크롤로 치지 않는다 (들어오자마자 제목이 숨지 않게)
-    lastTopRef.current = box.scrollTop;
-  }, [messages?.length, sending]);
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => placeScroll());
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
 
   // 손가락을 위로 밀면(아래 대화 쪽으로) 제목 줄이 숨고, 살짝 내리면 다시 나온다
   const [headerHidden, setHeaderHidden] = useState(false);
@@ -157,13 +181,10 @@ export function ChatScreen() {
       frame.style.height = `${vv.height}px`;
       frame.style.top = `${vv.offsetTop}px`;
     };
-    // 높이가 바뀌면(키보드가 오르내리면) 마지막 말풍선이 입력칸 위에 보이게 맨 아래로
+    // 높이가 바뀌면(키보드가 오르내리면) 다시 맞춘다: 방금 보낸 말은 맨 위에, 아니면 마지막 말풍선이 입력칸 위에
     const resize = () => {
       place();
-      const box = scrollRef.current;
-      if (!box) return;
-      box.scrollTop = box.scrollHeight;
-      lastTopRef.current = box.scrollTop;
+      placeScroll();
     };
     place();
     vv.addEventListener('resize', resize);
@@ -190,6 +211,7 @@ export function ChatScreen() {
     // 맥락은 내 말을 넣기 전 기록으로 만든다 (내 말은 text로 따로 보낸다)
     const context = buildChatContext(getBrowserStore().getState());
     store.addChatMessage({ role: 'user', text: trimmed });
+    pinRef.current = getBrowserStore().getState().chat.messages.at(-1)?.id ?? null;
     track('chat_send');
     setText('');
     setSending(true);
@@ -318,7 +340,7 @@ export function ChatScreen() {
           }
         />
       </div>
-      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pt-2 pb-4">
+      <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pt-2 pb-4">
         {messages?.length === 0 && (
           <div className="flex items-center gap-2 pt-2">
             <Omok pose="hello" height={96} className="shrink-0" />
@@ -331,7 +353,7 @@ export function ChatScreen() {
         )}
         <ul className="space-y-2">
           {messages?.map((m) => (
-            <li key={m.id} className={cn('flex flex-col', m.role === 'user' ? 'items-end' : 'items-start')}>
+            <li key={m.id} data-message={m.id} className={cn('flex flex-col', m.role === 'user' ? 'items-end' : 'items-start')}>
               <p
                 className={cn(
                   'max-w-[80%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap',
@@ -354,6 +376,8 @@ export function ChatScreen() {
         </ul>
         {sending && <p className="text-sm text-ink-400">오목이가 생각 중…</p>}
         {tidying && <p className="text-sm text-ink-400">오목이가 지난 대화를 정리하는 중…</p>}
+        {/* 방금 보낸 말을 맨 위에 붙일 만큼만 늘어나는 빈칸 (placeScroll) */}
+        <div ref={spacerRef} aria-hidden className="!mt-0" />
       </div>
       <form onSubmit={send} className="flex shrink-0 items-end gap-2 border-t border-line bg-bg px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
         <label htmlFor="chat-input" className="sr-only">

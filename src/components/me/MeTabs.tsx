@@ -7,6 +7,7 @@ import { AccountCard } from './AccountCard';
 import { MyPosts } from './MyPosts';
 import { MySongs } from './MySongs';
 import { MyTests } from './MyTests';
+import { NEW_DOT, useNewSongs } from './newSongs';
 import { ProfileCard } from './ProfileCard';
 
 export type MeTab = 'records' | 'info';
@@ -29,6 +30,12 @@ const RECORD_TABS: { value: RecordTab; label: string; Icon: Icon }[] = [
  */
 export function MeTabs({ tab, onTab }: { tab: MeTab; onTab: (tab: MeTab) => void }) {
   const [recordTab, setRecordTab] = useState<RecordTab>('songs');
+  // 방금 만든 노래: 아직 안 봤으면 내 노래 칸에 빨간 점. 내 노래를 보다가 다른 칸으로 가거나 시트를 닫으면(MeSheet) 본 것으로
+  const newSongs = useNewSongs();
+  const showingSongs = tab === 'records' && recordTab === 'songs';
+  function leaveSongs() {
+    if (showingSongs) newSongs.markSeen();
+  }
 
   return (
     <div className="space-y-3">
@@ -39,7 +46,10 @@ export function MeTabs({ tab, onTab }: { tab: MeTab; onTab: (tab: MeTab) => void
             type="button"
             role="tab"
             aria-selected={tab === value}
-            onClick={() => onTab(value)}
+            onClick={() => {
+              if (value !== tab) leaveSongs();
+              onTab(value);
+            }}
             className={cn(
               '-mb-px h-11 flex-1 border-b-2 text-[16px] font-bold transition-colors',
               tab === value ? 'border-leaf-600 text-cocoa-900' : 'border-transparent text-taupe-500 active:bg-black/5',
@@ -61,14 +71,18 @@ export function MeTabs({ tab, onTab }: { tab: MeTab; onTab: (tab: MeTab) => void
                 id={`me-tab-${value}`}
                 aria-selected={recordTab === value}
                 aria-controls="me-panel"
-                onClick={() => setRecordTab(value)}
+                onClick={() => {
+                  if (value !== recordTab) leaveSongs();
+                  setRecordTab(value);
+                }}
                 className={cn(
-                  'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px] text-[15px] font-bold transition-colors',
+                  'relative inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px] text-[15px] font-bold transition-colors',
                   recordTab === value ? 'bg-leaf-600 text-white' : 'text-taupe-500 active:bg-black/5',
                 )}
               >
                 <Icon size={18} aria-hidden />
                 {label}
+                {value === 'songs' && newSongs.unseen && <span aria-label="새 노래" className={NEW_DOT} />}
               </button>
             ))}
           </div>
