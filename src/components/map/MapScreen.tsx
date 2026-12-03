@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { MeButton } from '@/components/me/MeButton';
 import { toast } from '@/components/ui/Toast';
@@ -9,7 +10,7 @@ import { cn } from '@/lib/cn';
 import { TOUR_KEYS } from '@/lib/onboarding';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { SpotlightTour, type TourStep } from '@/components/layout/SpotlightTour';
-import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, MAP_WIDTH, PLACES, placeStyle, SKY } from './village';
+import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, MAP_H, MAP_W, MAP_WIDTH, pct, PLACES, placeStyle, SKY } from './village';
 
 /**
  * 이름표 그림(public/village/name-sign.webp, 480×161)을 9분할로 늘린다. 원본 기준 위 44px(고리 포함)·아래 28px·양옆 90px는 그대로 두고
@@ -51,6 +52,36 @@ function WorkshopNotes() {
         </span>
       ))}
     </span>
+  );
+}
+
+/** 숨은 관리자 입구: 왼쪽 위 나무 아래 큰 돌(지도 배경 기준 px). 보이지도 않고 안내하지도 않는다 */
+const STONE = { x: 60, y: 180, w: 105, h: 112 };
+/** 이 간격(ms) 안에 이어서 세 번 눌러야 한다 (천천히 누르면 처음부터 다시 센다) */
+const STONE_TAP_GAP = 600;
+
+function HiddenStone() {
+  const router = useRouter();
+  const taps = useRef({ count: 0, at: 0 });
+
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden
+      data-hidden-stone
+      onClick={() => {
+        const now = Date.now();
+        const t = taps.current;
+        t.count = now - t.at < STONE_TAP_GAP ? t.count + 1 : 1;
+        t.at = now;
+        if (t.count < 3) return;
+        t.count = 0;
+        router.push('/admin');
+      }}
+      className="absolute cursor-default touch-manipulation [-webkit-tap-highlight-color:transparent]"
+      style={{ left: pct(STONE.x, MAP_W), top: pct(STONE.y, MAP_H), width: pct(STONE.w, MAP_W), height: pct(STONE.h, MAP_H) }}
+    />
   );
 }
 
@@ -177,6 +208,7 @@ export function MapScreen() {
             );
           })}
         </ul>
+        <HiddenStone />
       </nav>
 
       {/* 처음 지도에 오면 장소 안내 (한 번) */}

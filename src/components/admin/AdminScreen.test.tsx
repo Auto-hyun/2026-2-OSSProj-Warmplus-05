@@ -1,0 +1,117 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { AdminItem } from '@/lib/admin';
+import { AdminScreen } from './AdminScreen';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  usePathname: () => '/admin',
+}));
+
+const hidden: AdminItem = {
+  board: 'free_posts',
+  id: 'f1',
+  nickname: '나쁜이름',
+  title: '제목',
+  topic: null,
+  content: '가려진 글',
+  createdAt: '2026-12-03T01:00:00.000Z',
+  hiddenAt: '2026-12-03T02:00:00.000Z',
+  reports: [
+    { reason: 'content', memo: '욕설이 있어요', createdAt: '2026-12-03T01:10:00.000Z' },
+    { reason: 'nickname', memo: null, createdAt: '2026-12-03T01:20:00.000Z' },
+    { reason: 'content', memo: null, createdAt: '2026-12-03T01:30:00.000Z' },
+  ],
+};
+const visible: AdminItem = {
+  board: 'posts',
+  id: 'p1',
+  nickname: '보통이름',
+  title: null,
+  topic: '오늘 기분은?',
+  content: '보이는 글',
+  createdAt: '2026-12-03T03:00:00.000Z',
+  hiddenAt: null,
+  reports: [{ reason: 'spam', memo: null, createdAt: '2026-12-03T03:10:00.000Z' }],
+};
+
+/** 관리자 서버 함수만 흉내 낸다: 비밀번호 'pw'만 통과 */
+const fake = vi.hoisted(() => {
+  const server = { locked: false, items: [] as unknown[] };
+  const rpc = vi.fn(async (fn: string, args: { p_password: string }): Promise<{ data: unknown; error: null }> => {
+    if (server.locked) return { data: { status: 'locked' }, error: null };
+    if (args.p_password !== 'pw') return { data: { status: 'wrong' }, error: null };
+    if (fn === 'admin_report_queue') return { data: { status: 'ok', items: server.items }, error: null };
+    return { data: { status: 'ok' }, error: null };
+  });
+  return { rpc, server, client: { rpc } };
+});
+vi.mock('@/lib/supabase/useSupabase', () => ({ useSupabase: () => fake.client }));
+
+beforeEach(() => {
+  fake.rpc.mockClear();
+  fake.server.locked = false;
+  fake.server.items = [hidden, visible];
+});
+
+async function enter(password: string) {
+  await userEvent.type(screen.getByLabelText('관리자 비밀번호'), password);
+  await userEvent.click(screen.getByRole('button', { name: '들어가기' }));
+}
+
+describe('관리자 화면', () => {
+  it('비밀번호가 틀리면 목록을 보여 주지 않는다', async () => {
+    render(<AdminScreen />);
+    await enter('틀림');
+    expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호가 맞지 않아요.');
+    expect(screen.queryByText('가려진 글')).toBeNull();
+    // 적은 비밀번호는 그대로 두어 고쳐서 다시 누를 수 있다
+    expect(screen.getByRole('button', { name: '들어가기' })).toBeEnabled();
+  });
+
+  it('신고된 글을 가려진 것부터 보여 주고, 문제없음이면 목록에서 빠진다', async () => {
+    render(<AdminScreen />);
+    await enter('pw');
+
+    const [first, second] = await screen.findAllByRole('article');
+    expect(screen.getByText(/처리할 신고/)).toHaveTextContent('처리할 신고 2건');
+    expect(first).toHaveTextContent('자동으로 가려짐');
+    expect(first).toHaveTextContent('신고 3건');
+    expect(first).toHaveTextContent('부적절한 글 2 · 부적절한 닉네임 1');
+    expect(first).toHaveTextContent('“욕설이 있어요”');
+    expect(second).toHaveTextContent('보이는 중');
+    expect(second).toHaveTextContent('질문: 오늘 기분은?');
+
+    await userEvent.click(within(first).getByRole('button', { name: '다시 보이기' }));
+    expect(fake.rpc).toHaveBeenLastCalledWith('admin_resolve_report', { p_password: 'pw', p_board: 'free_posts', p_post_id: 'f1', p_action: 'keep' });
+    expect(await screen.findAllByRole('article')).toHaveLength(1);
+    expect(screen.getByText(/처리할 신고/)).toHaveTextContent('처리할 신고 1건');
+  });
+
+  it('글 삭제는 한 번 더 묻고 지운다', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(<AdminScreen />);
+    await enter('pw');
+    const [, second] = await screen.findAllByRole('article');
+
+    await userEvent.click(within(second).getByRole('button', { name: '글 삭제' }));
+    expect(fake.rpc).not.toHaveBeenCalledWith('admin_resolve_report', expect.anything());
+
+    await userEvent.click(within(second).getByRole('button', { name: '글 삭제' }));
+    expect(fake.rpc).toHaveBeenLastCalledWith('admin_resolve_report', { p_password: 'pw', p_board: 'posts', p_post_id: 'p1', p_action: 'delete' });
+    expect(await screen.findAllByRole('article')).toHaveLength(1);
+    confirm.mockRestore();
+  });
+
+  it('쓰는 중에 잠기면 비밀번호 화면으로 돌아간다', async () => {
+    render(<AdminScreen />);
+    await enter('pw');
+    const [first] = await screen.findAllByRole('article');
+
+    fake.server.locked = true;
+    await userEvent.click(within(first).getByRole('button', { name: '다시 보이기' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('여러 번 틀려서 잠겼어요');
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.getByLabelText('관리자 비밀번호')).toBeInTheDocument();
+  });
+});

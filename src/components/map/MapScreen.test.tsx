@@ -5,8 +5,9 @@ import { setGatePhase, TOUR_KEYS } from '@/lib/onboarding';
 import { MapScreen } from './MapScreen';
 import { markVillageArrival } from './village';
 
+const push = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/map',
 }));
 vi.mock('@/components/ui/Toast', async (importOriginal) => ({
@@ -85,5 +86,39 @@ describe('마음 마을 지도', () => {
     await act(async () => void vi.advanceTimersByTime(5000));
     rerender(page('visible'));
     expect(arrived()).toBe(false);
+  });
+});
+
+describe('숨은 관리자 입구 (왼쪽 위 나무 아래 큰 돌)', () => {
+  const stone = () => document.querySelector<HTMLButtonElement>('[data-hidden-stone]')!;
+  beforeEach(() => {
+    localStorage.setItem(TOUR_KEYS.map, '1');
+    push.mockClear();
+  });
+
+  it('보이지도, 화면 읽기 프로그램에 읽히지도 않는다', () => {
+    render(<MapScreen />);
+    expect(stone()).toHaveAttribute('aria-hidden', 'true');
+    expect(stone()).toHaveAttribute('tabindex', '-1');
+    expect(stone()).toBeEmptyDOMElement();
+  });
+
+  it('빠르게 세 번 누르면 관리자 화면으로 간다', () => {
+    render(<MapScreen />);
+    fireEvent.click(stone());
+    fireEvent.click(stone());
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(stone());
+    expect(push).toHaveBeenCalledWith('/admin');
+  });
+
+  it('천천히 누르면 처음부터 다시 센다', () => {
+    vi.useFakeTimers();
+    render(<MapScreen />);
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(stone());
+      act(() => void vi.advanceTimersByTime(1000));
+    }
+    expect(push).not.toHaveBeenCalled();
   });
 });
