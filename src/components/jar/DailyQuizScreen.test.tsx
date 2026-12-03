@@ -47,7 +47,7 @@ describe('오늘의 마음 날씨: 숨겼다가 다시 열 때', () => {
     const { rerender } = render(page('visible'));
     await finishQuiz(user);
     await user.click(screen.getByRole('button', { name: '오늘의 마음으로 노래 만들기' }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/create'));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/create?view=song'));
     expect(startSong).toHaveBeenCalled();
 
     rerender(page('hidden'));
@@ -71,7 +71,7 @@ describe('오늘의 마음 날씨: 노래 맡기기와 자정', () => {
     render(<DailyQuizScreen />);
     await finishQuiz(user);
     await user.click(screen.getByRole('button', { name: '오늘의 마음으로 노래 만들기' }));
-    expect(push).toHaveBeenCalledWith('/create');
+    expect(push).toHaveBeenCalledWith('/create?view=song');
     expect(startSong).not.toHaveBeenCalled();
     expect(store.getState().pending.map((p) => p.taskId)).toEqual(pendingBefore);
   });

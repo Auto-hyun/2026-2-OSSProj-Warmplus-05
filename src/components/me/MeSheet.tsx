@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { XIcon } from '@phosphor-icons/react';
 import { MeTabs, type MeTab } from './MeTabs';
+import { useNewSongs } from './newSongs';
 
 /** 이만큼(px) 넘게 끌어내리면 닫힌다 */
 const CLOSE_DRAG = 90;
@@ -27,7 +28,10 @@ export function MeSheet({ onClose }: { onClose: () => void }) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  const { markSeen } = useNewSongs();
   function close() {
+    // 시트를 닫으면 방금 만든 노래는 본 것으로 (내 노래가 처음 보이는 칸이라 열었으면 봤다)
+    markSeen();
     setShown(false);
     setDrag(0);
     setTimeout(onClose, SLIDE_MS);

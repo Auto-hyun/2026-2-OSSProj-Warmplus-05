@@ -12,6 +12,8 @@ import { formatDotDate } from '@/lib/date';
 import { ownSongRef, savedSongs, sourceLabel } from '@/lib/songs';
 import { SONG_TITLE_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
+import { SongRow } from '@/components/create/SongRow';
+import { useNewSongs } from './newSongs';
 
 function durationLabel(seconds: number | null): string | null {
   if (seconds === null) return null;
@@ -22,14 +24,35 @@ function durationLabel(seconds: number | null): string | null {
 /** 노래 썸네일 (Figma 원안 그림). 노래 순서대로 돌려 쓴다 */
 const COVERS = ['/village/screens/cover-0.webp', '/village/screens/cover-1.webp'];
 
-/** 내가 저장한 노래 (Figma 카드, 최근 것부터). ⋮ 메뉴에서 이름을 바꾸거나 지울 수 있다 */
+/**
+ * 내 노래: 맨 위에 방금 만든 노래(저장 전이어도, 저장 버튼과 함께), 그 아래 저장한 노래 (Figma 카드, 최근 것부터).
+ * 저장한 노래는 ⋮ 메뉴에서 이름을 바꾸거나 지울 수 있다
+ */
 export function MySongs() {
   const songs = useApp(savedSongs);
+  const allSongs = useApp((s) => s.songs);
+  const newIds = useNewSongs().ids;
   const store = useStore();
   const audio = useAudio();
   const [menu, setMenu] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
-  if (!songs) return null;
+  if (!songs || !allSongs) return null;
+  const fresh = newIds.map((id) => allSongs.find((s) => s.id === id)).filter((s) => s !== undefined);
+  // 방금 만든 노래는 위에만 (저장해도 아래에 한 번 더 나오지 않게)
+  const saved = songs.filter((s) => !newIds.includes(s.id));
+  const freshBlock = fresh.length > 0 && (
+    <section aria-label="방금 만든 노래" className="space-y-2.5">
+      <h3 className="px-1 text-sm font-bold text-cocoa-900">방금 만든 노래</h3>
+      <ul className="space-y-2.5">
+        {fresh.map((song) => (
+          <li key={song.id}>
+            <SongRow song={song} />
+          </li>
+        ))}
+      </ul>
+      <p className="px-1 text-xs text-taupe-500">저장하면 아래 내 노래에 남아요. 저장하지 않은 노래는 새 노래를 만들면 사라져요.</p>
+    </section>
+  );
 
   function saveTitle(e: FormEvent) {
     e.preventDefault();
@@ -41,7 +64,8 @@ export function MySongs() {
       });
   }
 
-  if (songs.length === 0) {
+  if (saved.length === 0) {
+    if (freshBlock) return freshBlock;
     return (
       <Empty>
         아직 저장한 노래가 없어요.{' '}
@@ -53,8 +77,11 @@ export function MySongs() {
   }
 
   return (
+    <div className="space-y-4">
+    {freshBlock}
+    {freshBlock && <h3 className="px-1 text-sm font-bold text-cocoa-900">저장한 노래</h3>}
     <ul className="space-y-3">
-      {songs.map((song, i) => {
+      {saved.map((song, i) => {
         return (
           <li key={song.id} className="relative flex items-center gap-4 rounded-[18px] border border-cream-line bg-surface py-2.5 pr-1.5 pl-4">
             <Image src={COVERS[i % COVERS.length]} alt="" width={185} height={173} className="h-[77px] w-[82px] shrink-0 rounded-xl object-cover" />
@@ -140,5 +167,6 @@ export function MySongs() {
         );
       })}
     </ul>
+    </div>
   );
 }

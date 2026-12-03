@@ -11,7 +11,7 @@ export const ROUND = 'grid size-12 shrink-0 place-items-center rounded-[18px] bo
 export const ART_BUTTON = 'grid shrink-0 place-items-center transition-transform active:scale-95';
 
 /** public/icons 그림 아이콘. 그림마다 비율이 달라 상자 안에 맞춰(contain) 보여 준다 */
-export function ArtIcon({ name, className = 'size-full' }: { name: 'guide' | 'my-songs' | 'fortune' | 'map'; className?: string }) {
+export function ArtIcon({ name, className = 'size-full' }: { name: 'guide' | 'my-songs' | 'my-songs-alert' | 'fortune' | 'map'; className?: string }) {
   return (
     <Image
       src={`/icons/${name}.webp`}

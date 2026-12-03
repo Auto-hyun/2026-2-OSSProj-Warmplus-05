@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { CalendarBlankIcon, CaretRightIcon, PencilSimpleIcon } from '@phosphor-icons/react';
+import { useAudio } from '@/components/audio/AudioProvider';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Omok } from '@/components/omok/Omok';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { LoadingCards } from '@/components/ui/Loading';
 import { listPosts, PAGE_SIZE, type Post } from '@/lib/community';
 import { cn } from '@/lib/cn';
 import { groupByDay, questionForDay, questionFriendForDay } from '@/lib/dailyQuestion';
@@ -40,6 +42,8 @@ export function CommunityScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const today = useToday();
+  // 재생 구슬이 오른쪽 아래 구석에 떠 있으면 글쓰기 버튼은 그 위로
+  const { current } = useAudio();
   const [pastOpen, setPastOpen] = useState(false);
 
   useEffect(() => {
@@ -69,13 +73,7 @@ export function CommunityScreen() {
   let body;
   if (supabase === null) body = <NeedsSupabase />;
   else if (supabase === undefined || feed.status === 'loading')
-    body = (
-      <div aria-label="글을 불러오는 중" className="space-y-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-36 animate-pulse rounded-[24px] bg-line/60" />
-        ))}
-      </div>
-    );
+    body = <LoadingCards label="글을 불러오는 중" />;
   else if (feed.status === 'error')
     body = (
       <div className="flex flex-col items-center rounded-[24px] border border-cream-line bg-surface px-5 py-8 text-center">
@@ -152,7 +150,8 @@ export function CommunityScreen() {
   return (
     <>
       <PageHeader title="이야기 광장" align="left" />
-      <div className="space-y-4 px-4 pb-6">
+      {/* 아래 여백: 오늘의 질문은 글쓰기 버튼이 없어 조금만, 자유게시판은 떠 있는 글쓰기 버튼(재생 중이면 구슬 위로 올라감)에 마지막 글이 안 가리게 그만큼만 */}
+      <div className={cn('space-y-4 px-4', board === 'free' ? (current ? 'pb-36' : 'pb-24') : 'pb-6')}>
         {/* 소개 + 광장 그림 */}
         <section className="relative -mx-4 h-[150px] px-5 pt-2">
           <div className="relative z-10 max-w-[58%]">
@@ -221,7 +220,12 @@ export function CommunityScreen() {
 
       {/* 떠 있는 글쓰기 버튼 (재생 구슬은 그 아래 구석에 뜬다). 자유게시판에만: 오늘의 질문은 위 질문 말풍선을 눌러 답한다 */}
       {board === 'free' && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+92px)] z-30 mx-auto flex max-w-[480px] justify-end px-4">
+        <div
+          className={cn(
+            'pointer-events-none fixed inset-x-0 z-30 mx-auto flex max-w-[480px] justify-end px-4',
+            current ? 'bottom-[calc(env(safe-area-inset-bottom)+80px)]' : 'bottom-[calc(env(safe-area-inset-bottom)+20px)]',
+          )}
+        >
           <Link
             href="/community/free/write"
             className="pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full bg-leaf-600 px-5 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(60,85,55,0.3)] transition-transform active:scale-95"

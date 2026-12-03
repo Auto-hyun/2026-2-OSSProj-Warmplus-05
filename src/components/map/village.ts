@@ -1,19 +1,23 @@
 /** 마음 마을 지도 데이터: 지도 화면(MapScreen)과 홈→지도 전환(VillageTransition)이 같은 구도를 쓰도록 한곳에 둔다 */
 
-/** 지도 배경(public/village/village-map.webp, '지도개정버전') 원본 크기. 아래 좌표는 모두 이 그림 기준 px라 화면 폭이 달라도 구도가 유지된다 */
+/** 지도 배경(public/village/village-map-v3.webp, 1179x2556 아이폰 화면 규격 그림)의 가로 941 기준 크기. 아래 좌표는 모두 이 그림 기준 px라 화면 폭이 달라도 구도가 유지된다 */
 export const MAP_W = 941;
-export const MAP_H = 1672;
+export const MAP_H = 2040;
 /** 그림 맨 위 하늘색: 키 큰 휴대폰에서 그림 위로 남는 자리를 이 색으로 이어 칠한다 */
-export const SKY = '#d3d4ea';
+export const SKY = '#a2b4e6';
 
 /** 지도 아래 여백: 맨 아래 우체국 이름표·준비 중이 휴대폰 아래 가장자리(홈 바)에 잘리지 않게 지도를 이만큼 올린다 */
 export const MAP_BOTTOM = 'calc(env(safe-area-inset-bottom) + 20px)';
 
 /**
- * 지도 폭: 화면 폭에 맞추되, 화면이 짧으면 위 하늘을 --sky-crop(globals.css: 휴대폰 12%, PC 0)까지 잘라 낸 뒤 그래도 모자라면 작아진다.
- * PC에선 위에 제목 자리(--village-top)를 비워 둔다. 지도 화면은 이 폭으로 틀을 좁혀 양옆에 하늘색 띠가 생기지 않는다
+ * 지도 폭: 화면을 꽉 채운다. 보이는 높이(아래 여백과 PC의 제목 자리를 뺀 만큼)를 그림이 모자라지 않게 덮을 만큼은 크게(화면이 아이폰보다 길쭉하면 양옆이 조금 잘림),
+ * 화면이 짧으면 위 하늘을 --sky-crop(globals.css: 휴대폰 20%, PC 25%)까지 잘라 낸 뒤 그래도 모자라면 작아진다. 제목은 그림 위에 얹으니 위에 비워 두는 자리(--village-top)는 0이다
  */
-export const MAP_WIDTH = `min(100%, calc((100dvh - ${MAP_BOTTOM} - var(--village-top, 0px)) * ${MAP_W / MAP_H} / (1 - var(--sky-crop, 0.12))))`;
+const MAP_VISIBLE = `(100dvh - ${MAP_BOTTOM} - var(--village-top, 0px))`;
+export const MAP_WIDTH = `min(max(100%, calc(${MAP_VISIBLE} * ${MAP_W / MAP_H})), calc(${MAP_VISIBLE} * ${MAP_W / MAP_H} / (1 - var(--sky-crop, 0.12))))`;
+
+/** 지도 화면의 틀 폭: 지도가 작아지면 틀도 좁혀 양옆에 하늘색 띠가 안 남게, 지도가 화면보다 넓어지면(양옆이 잘리는 경우) 화면 폭까지만 */
+export const MAP_FRAME_WIDTH = `min(100%, ${MAP_WIDTH})`;
 
 /** 지도 상자 크기·자리: 아래 여백(MAP_BOTTOM) 위에 붙인다 */
 export const MAP_BOX_STYLE = {
@@ -34,12 +38,12 @@ export type Place = {
 };
 
 export const PLACES: Place[] = [
-  { name: '오목이네', href: '/', src: 'house', size: [600, 646], at: { x: 290, y: 55, w: 320 } },
-  { name: '마음 탐색 숲', href: '/tests', src: 'test-forest', size: [600, 596], at: { x: 620, y: 345, w: 305 } },
-  { name: '음악 공방', href: '/create', src: 'workshop', size: [600, 534], at: { x: 285, y: 565, w: 380 } },
-  { name: '이야기 광장', href: '/community', src: 'plaza', size: [600, 532], at: { x: 40, y: 885, w: 325 } },
-  { name: 'Music Top 10', href: '/top10', src: 'stage', size: [600, 522], at: { x: 595, y: 950, w: 295 } },
-  { name: '온기 우체국', src: 'post-office', size: [600, 496], at: { x: 55, y: 1275, w: 345 } },
+  { name: '오목이네', href: '/', src: 'house', size: [600, 646], at: { x: 290, y: 425, w: 320 } },
+  { name: '마음 탐색 숲', href: '/tests', src: 'test-forest', size: [600, 596], at: { x: 620, y: 715, w: 305 } },
+  { name: '음악 공방', href: '/create', src: 'workshop', size: [600, 534], at: { x: 285, y: 935, w: 380 } },
+  { name: '이야기 광장', href: '/community', src: 'plaza', size: [600, 532], at: { x: 40, y: 1255, w: 325 } },
+  { name: 'Music Top 10', href: '/top10', src: 'stage', size: [600, 522], at: { x: 595, y: 1320, w: 295 } },
+  { name: '온기 우체국', src: 'post-office', size: [600, 496], at: { x: 55, y: 1645, w: 345 } },
 ];
 
 export const pct = (v: number, of: number) => `${(v / of) * 100}%`;

@@ -53,7 +53,7 @@ export function DailyQuizScreen() {
     if (busy) return;
     // 이미 만들고 있는 노래가 있으면 새로 맡기지 않고 그 노래를 보러 간다 (공방은 한 번에 하나만 보여 줘서, 먼저 맡긴 노래 결과가 사라진다)
     if (store.getState().pending.length > 0) {
-      router.push('/create');
+      router.push('/create?view=song');
       return;
     }
     const source = { kind: 'words' as const, words: [MOOD_WORD[mood]] };
@@ -68,7 +68,7 @@ export function DailyQuizScreen() {
       );
       store.addPending({ taskId, title: request.title, source, mode });
       track('song_create', { kind: source.kind });
-      router.push('/create');
+      router.push('/create?view=song');
     } catch (error) {
       toast(error instanceof Error ? error.message : '작곡을 맡기지 못했어요.', { tone: 'error' });
       setBusy(false);
