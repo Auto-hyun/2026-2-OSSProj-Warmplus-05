@@ -225,7 +225,7 @@ export function CommunityScreen() {
         <div
           className={cn(
             'pointer-events-none fixed inset-x-0 z-30 mx-auto flex max-w-[480px] justify-end px-4',
-            current ? 'bottom-[calc(env(safe-area-inset-bottom)+156px)]' : 'bottom-[calc(env(safe-area-inset-bottom)+92px)]',
+            current ? 'bottom-[calc(env(safe-area-inset-bottom)+84px)]' : 'bottom-[calc(env(safe-area-inset-bottom)+20px)]',
           )}
         >
           <Link
