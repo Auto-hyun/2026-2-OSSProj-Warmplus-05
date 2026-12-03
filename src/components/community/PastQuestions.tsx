@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CaretLeftIcon, CaretRightIcon, XIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/Button';
+import { LoadingCards } from '@/components/ui/Loading';
 import { listPostsInDays, type Post } from '@/lib/community';
 import { addDays, groupByDay, questionForDay, weekOf, type DayGroup } from '@/lib/dailyQuestion';
 import { formatKoreanDate, type DayKey } from '@/lib/date';
@@ -133,13 +134,7 @@ export function PastQuestions({ today, onClose }: { today: DayKey; onClose: () =
             {week.status === 'ready' && <p className="mt-1 text-[13px] font-semibold text-leaf-600">답변 {group?.posts.length ?? 0}</p>}
           </div>
 
-          {week.status === 'loading' && (
-            <div aria-label="답변을 불러오는 중" className="space-y-3">
-              {[0, 1].map((i) => (
-                <div key={i} className="h-28 animate-pulse rounded-[24px] bg-line/60" />
-              ))}
-            </div>
-          )}
+          {week.status === 'loading' && <LoadingCards count={2} label="답변을 불러오는 중" />}
           {week.status === 'error' && (
             <div className="flex flex-col items-center rounded-[24px] border border-cream-line bg-surface px-5 py-6 text-center">
               <p className="font-bold text-cocoa-900">답변을 불러오지 못했어요</p>
