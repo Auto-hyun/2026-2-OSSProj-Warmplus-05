@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AudioProvider } from '@/components/audio/AudioProvider';
@@ -27,6 +28,8 @@ const TWELVE = Array.from({ length: 12 }, (_, i) => ({ song: poolSong(`happy-${i
 
 const heart = (title: string) => screen.getByRole('button', { name: `${title} 좋아요` });
 const rowsOf = async (name: string) => within(await screen.findByRole('list', { name })).getAllByRole('listitem');
+/** 고른 탭 뒤의 초록 박스 */
+const pill = () => screen.getByRole('tablist', { name: '순위 보기' }).querySelector('span[aria-hidden]')!;
 
 const store = getBrowserStore();
 
@@ -85,24 +88,58 @@ describe('Music Top 10', () => {
   });
 
   it('Top 10 탭은 10위까지, 11위부터 탭은 그 뒤를 이어지는 순위로 보여 주고, 탭을 바꿔도 순위를 다시 불러오지 않는다', async () => {
+    const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
     vi.mocked(songRanking).mockResolvedValueOnce(TWELVE);
     const { rerender } = renderScreen();
 
     const top = await rowsOf('좋아요 순위');
     expect(top).toHaveLength(10);
     expect(top[9]).toHaveTextContent(new RegExp(`^10${TWELVE[9].song.title}`));
-    expect(screen.getByRole('link', { name: 'Top 10' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: '11위부터' })).toHaveAttribute('href', '/top10?view=rest');
-    expect(screen.getByRole('link', { name: '내 노래' })).toHaveAttribute('href', '/top10?view=mine');
+    expect(screen.getByRole('tab', { name: 'Top 10' })).toHaveAttribute('aria-selected', 'true');
+    // 처음 열 때는 초록 박스가 제자리에 있고 미끄러지지 않는다
+    expect(pill()).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(pill()).not.toHaveClass('transition-transform');
 
+    // 탭을 누르면 서버를 거치지 않고 주소만 바꾼다 (Next가 useSearchParams를 따라 바꿔 준다)
+    await userEvent.click(screen.getByRole('tab', { name: '11위부터' }));
+    expect(replaceState).toHaveBeenLastCalledWith(null, '', '/top10?view=rest');
     search = new URLSearchParams({ view: 'rest' });
     rerender(tree());
     const rest = await rowsOf('좋아요 순위 11위부터');
     expect(rest).toHaveLength(2);
     expect(rest[0]).toHaveTextContent(new RegExp(`^11${TWELVE[10].song.title}`));
     expect(rest[1]).toHaveTextContent(new RegExp(`^12${TWELVE[11].song.title}`));
-    expect(screen.getByRole('link', { name: '11위부터' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('tab', { name: '11위부터' })).toHaveAttribute('aria-selected', 'true');
+    expect(pill()).toHaveStyle({ transform: 'translateX(100%)' });
+    expect(pill()).toHaveClass('transition-transform');
     expect(songRanking).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('tab', { name: '내 노래' }));
+    expect(replaceState).toHaveBeenLastCalledWith(null, '', '/top10?view=mine');
+    replaceState.mockRestore();
+  });
+
+  it('숨겨 두었던 화면이 다른 탭 주소로 다시 열리면 초록 박스가 미끄러지지 않고 바로 그 탭에 있다', async () => {
+    const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
+    // 다시 열리면 순위를 한 번 더 불러온다
+    vi.mocked(songRanking).mockResolvedValueOnce(TWELVE).mockResolvedValueOnce(TWELVE);
+    const shown = (mode: 'visible' | 'hidden') => <Activity mode={mode}>{tree()}</Activity>;
+    const { rerender } = render(shown('visible'));
+    await rowsOf('좋아요 순위');
+    await userEvent.click(screen.getByRole('tab', { name: '내 노래' }));
+    search = new URLSearchParams({ view: 'mine' });
+    rerender(shown('visible'));
+    expect(pill()).toHaveClass('transition-transform');
+
+    // 지도로 나갔다가(숨김) 지도의 Music Top 10 문으로(/top10) 다시 들어온다
+    rerender(shown('hidden'));
+    search = new URLSearchParams();
+    rerender(shown('visible'));
+    expect(screen.getByRole('tab', { name: 'Top 10' })).toHaveAttribute('aria-selected', 'true');
+    expect(pill()).toHaveStyle({ transform: 'translateX(0%)' });
+    expect(pill()).not.toHaveClass('transition-transform');
+    await waitFor(() => expect(songRanking).toHaveBeenCalledTimes(2));
+    replaceState.mockRestore();
   });
 
   it('11위부터가 비어 있으면 그렇게 알려 준다', async () => {
@@ -134,7 +171,7 @@ describe('Music Top 10', () => {
     expect(rows[2]).toHaveTextContent(/^–순위 없음새벽 산책/);
     expect(heart('비 오는 날')).toHaveTextContent('3');
     expect(heart('새벽 산책')).toHaveTextContent('0');
-    expect(screen.getByRole('link', { name: '내 노래' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('tab', { name: '내 노래' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('저장한 노래가 없으면 내 노래 탭에서 노래를 만들러 가게 한다', async () => {

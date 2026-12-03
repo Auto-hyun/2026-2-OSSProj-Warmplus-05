@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { LikeButton } from '@/components/audio/LikeButton';
 import { PlayButton } from '@/components/audio/PlayButton';
 import { NeedsSupabase } from '@/components/community/NeedsSupabase';
@@ -22,7 +22,7 @@ import { likedSongsNow, useSongLikes } from '@/lib/useSongLikes';
 /** base: 순위를 불러온 순간 내가 좋아요한 곡. 그 뒤에 누른 하트만큼 개수를 더하고 뺀다 */
 type Feed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; ranking: RankedSong[]; base: ReadonlySet<string> };
 
-/** 순위 보기 탭. 주소 ?view=rest · ?view=mine (게시판 탭 ?board=와 같은 방식) */
+/** 순위 보기 탭. 주소 ?view=rest · ?view=mine. 누르면 서버를 거치지 않고 주소만 바꾼다 (window.history: useSearchParams가 따라온다) */
 const VIEWS = [
   { value: 'top', label: 'Top 10', href: '/top10' },
   { value: 'rest', label: '11위부터', href: '/top10?view=rest' },
@@ -95,6 +95,9 @@ export function Top10Screen() {
   const mySongs = useApp(savedSongs);
   const [feed, setFeed] = useState<Feed>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  // 초록 박스는 이번에 탭을 눌렀을 때만 미끄러진다. 숨겨 두었던 화면(cacheComponents)이 다른 탭 주소로 다시 열리면 그 자리에 바로 둔다
+  const [sliding, setSliding] = useState(false);
+  useLayoutEffect(() => () => setSliding(false), []);
 
   // 내 좋아요를 먼저 불러와야 개수 계산의 기준(base)이 맞는다
   useEffect(() => {
@@ -186,23 +189,35 @@ export function Top10Screen() {
       <PageHeader title="Music Top 10" />
       <Image src="/village/stage.webp" alt="" width={600} height={522} preload sizes="176px" className="mx-auto h-auto w-44" />
       <div className="space-y-3 px-4 pt-3 pb-4">
-        <nav aria-label="순위 보기" className="flex rounded-[17px] border border-cream-line bg-bg p-1">
+        <div role="tablist" aria-label="순위 보기" className="relative flex rounded-[17px] border border-cream-line bg-bg p-1">
+          {/* 고른 탭 뒤의 초록 박스 하나. 탭 너비만큼 옆으로 옮긴다 */}
+          <span
+            aria-hidden
+            className={cn(
+              'absolute inset-y-1 left-1 w-[calc((100%_-_0.5rem)/3)] rounded-[14px] bg-leaf-600',
+              sliding && 'transition-transform duration-300 ease-out motion-reduce:transition-none',
+            )}
+            style={{ transform: `translateX(${VIEWS.findIndex((v) => v.value === view) * 100}%)` }}
+          />
           {VIEWS.map((v) => (
-            <Link
+            <button
               key={v.value}
-              href={v.href}
-              replace
-              scroll={false}
-              aria-current={view === v.value ? 'page' : undefined}
+              type="button"
+              role="tab"
+              aria-selected={view === v.value}
+              onClick={() => {
+                setSliding(true);
+                window.history.replaceState(null, '', v.href);
+              }}
               className={cn(
-                'inline-flex h-10 flex-1 items-center justify-center rounded-[14px] text-[15px] font-bold transition-colors',
-                view === v.value ? 'bg-leaf-600 text-white' : 'text-taupe-500 active:bg-black/5',
+                'relative inline-flex h-10 flex-1 items-center justify-center rounded-[14px] text-[15px] font-bold transition-colors duration-300',
+                view === v.value ? 'text-white' : 'text-taupe-500 active:bg-black/5',
               )}
             >
               {v.label}
-            </Link>
+            </button>
           ))}
-        </nav>
+        </div>
         {body}
       </div>
     </>
