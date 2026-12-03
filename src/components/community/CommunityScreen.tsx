@@ -9,6 +9,7 @@ import { useAudio } from '@/components/audio/AudioProvider';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Omok } from '@/components/omok/Omok';
 import { Button, ButtonLink } from '@/components/ui/Button';
+import { LoadingCards } from '@/components/ui/Loading';
 import { listPosts, PAGE_SIZE, type Post } from '@/lib/community';
 import { cn } from '@/lib/cn';
 import { groupByDay, questionForDay, questionFriendForDay } from '@/lib/dailyQuestion';
@@ -70,13 +71,7 @@ export function CommunityScreen() {
   let body;
   if (supabase === null) body = <NeedsSupabase />;
   else if (supabase === undefined || feed.status === 'loading')
-    body = (
-      <div aria-label="글을 불러오는 중" className="space-y-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-36 animate-pulse rounded-[24px] bg-line/60" />
-        ))}
-      </div>
-    );
+    body = <LoadingCards label="글을 불러오는 중" />;
   else if (feed.status === 'error')
     body = (
       <div className="flex flex-col items-center rounded-[24px] border border-cream-line bg-surface px-5 py-8 text-center">
