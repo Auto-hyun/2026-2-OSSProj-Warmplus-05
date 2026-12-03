@@ -11,6 +11,8 @@
 | `events` | 이용 기록 (아래) | 앱은 남기기만, 읽기는 팀이 대시보드에서 |
 | `profiles`, `mood_entries`, `test_results`, `saved_songs` | 카카오 회원의 닉네임·생일, 마음 기록, 테스트 결과, 저장한 노래 | 카카오 회원 본인만 (익명 계정은 못 씀) |
 | `nicknames` | 닉네임 명단: 겹치는 닉네임을 막으려고 이름(소문자·앞뒤 공백 뺀 것)마다 주인을 적어 둠. 주인은 카카오 계정, 게스트는 기기마다 만든 무작위 열쇠(`omok:nickname-key`, 이용 기록의 기기 id와 따로). 이름을 바꿔도 전에 쓴 이름은 내 것으로 남음 | 직접 읽고 쓰지 못함. `claim_nickname(이름, 열쇠)`로 맡고, `taken_nicknames(이름들, 열쇠)`로 남이 쓰는 이름인지만 확인 |
+| `reports` | 이야기 광장 신고: 오늘의 질문(`post_id`) 또는 자유게시판(`free_post_id`) 글, 이유(부적절한 닉네임·부적절한 글·광고·도배·개인정보 노출·기타), 적은 내용(선택), 관리자가 '문제없음'으로 처리한 시각(`resolved_at`). 한 사람이 한 글에 한 번. 처리하지 않은 신고가 3건 모이면 그 글의 `hidden_at`을 채워 글쓴이 말고는 못 보게 가림 | 직접 읽고 쓰지 못함. `report_post(게시판, 글 id, 이유, 내용)`로만 신고. 숨은 관리자 화면(`/admin`, 지도 왼쪽 위 큰 돌을 세 번)은 `admin_report_queue(비밀번호)`로 보고 `admin_resolve_report(비밀번호, 게시판, 글 id, keep/delete)`로 처리. 신고한 사람은 관리자 화면에도 나오지 않음 |
+| `private.admin_settings`, `private.admin_failures` | 관리자 비밀번호 해시(bcrypt)와 틀린 시각. 10분 안에 5번 틀리면 10분 동안 맞는 비밀번호도 막음 | API로 열리지 않는 스키마. 팀이 SQL Editor에서 `select admin_set_password('비밀번호');`로 정하고 바꿈 (잠김도 풀림) |
 
 오목이 대화와 오목이 메모는 서버에 저장하지 않는다 (기기에만). 카카오 회원 기록을 언제 어떻게 맞추는지는 `kakao-login.md`의 '기록 맞추기'. 사용자에게 보여 주는 안내는 `/privacy`(`src/app/privacy/page.tsx`)이고, 저장하는 데이터가 바뀌면 같이 고친다.
 

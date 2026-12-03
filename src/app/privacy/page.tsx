@@ -23,6 +23,11 @@ const STORED: { when: string; what: string; where: string }[] = [
     where: '서버(Supabase)에 저장하고, 누구나 볼 수 있어요.',
   },
   {
+    when: '커뮤니티 글을 신고할 때',
+    what: '신고한 글, 고른 이유와 적은 내용, 신고한 사람을 구분하는 계정 번호',
+    where: '서버(Supabase)에 저장하고 운영진만 봐요. 신고가 여럿 모인 글은 운영진이 확인할 때까지 가려져요. 누가 신고했는지는 글쓴이에게 알리지 않아요.',
+  },
+  {
     when: '편지를 보낼 때',
     what: '받는 사람·보내는 사람 이름, 편지 내용, 같이 보낸 노래, 보낸 사람을 구분하는 계정 번호',
     where: '서버(Supabase)에 저장하고, 편지 링크를 받은 사람만 볼 수 있어요.',
@@ -66,7 +71,7 @@ export default function PrivacyPage() {
       <AppBar title="개인정보 처리방침" backHref="/me" />
       <article className="space-y-7 px-5 pb-16">
         <p className="text-[14px] leading-relaxed text-taupe-500">
-          온사이드 아웃(웜플러스 팀)은 서비스를 운영하면서 아래 정보를 다뤄요. 시행일: 2026년 12월 2일
+          온사이드 아웃(웜플러스 팀)은 서비스를 운영하면서 아래 정보를 다뤄요. 시행일: 2026년 12월 3일
         </p>
 
         <Section title="1. 어떤 정보를 어디에 저장하나요">
@@ -115,6 +120,7 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-1 pl-5">
             <li>계정 기록: &lsquo;내 기록 지우기&rsquo;를 하거나 탈퇴를 요청할 때까지</li>
             <li>커뮤니티 글, 보낸 편지: 직접 지울 때까지</li>
+            <li>신고 기록: 신고한 글이 지워질 때까지</li>
             <li>좋아요: 취소할 때까지</li>
             <li>닉네임 명단: 이미 올린 글의 이름과 겹치지 않게, 이름을 바꿔도 서비스를 운영하는 동안 보관하고 운영이 끝나면 지워요</li>
             <li>이용 통계: 서비스를 운영하는 동안 보관하고, 운영이 끝나면 지워요</li>
