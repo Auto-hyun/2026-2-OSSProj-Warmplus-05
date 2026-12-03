@@ -1,4 +1,21 @@
-import { memoryBlock } from './claude';
+import { memoryBlock, splitAction } from './claude';
+
+describe('대답 끝의 버튼 표시(ACTION) 떼기', () => {
+  it.each([
+    ['그랬구나.\nACTION: do-test', 'do-test'],
+    ['그랬구나.\n**ACTION: do-test**', 'do-test'],
+    ['그랬구나.\nAction: Fortune', 'fortune'],
+    ['그랬구나.\nACTION: test:my-rest 🌱', 'test:my-rest'],
+    ['그랬구나.\n\nACTION: none.', null],
+    ['그랬구나.\nACTION: NONE  \n', null],
+  ])('%j → 말만 남기고 id는 %s', (raw, id) => {
+    expect(splitAction(raw)).toEqual({ text: '그랬구나.', actionId: id });
+  });
+
+  it('버튼 표시가 없으면 말 그대로 둔다', () => {
+    expect(splitAction('오늘 ACTION 영화 봤어?')).toEqual({ text: '오늘 ACTION 영화 봤어?', actionId: null });
+  });
+});
 
 describe('오목이 기억 (모델에 넘기는 사용자 기록)', () => {
   it('닉네임·만든 노래·오늘의 오하아사를 넘긴다', () => {

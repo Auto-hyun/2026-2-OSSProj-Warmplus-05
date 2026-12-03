@@ -3,11 +3,13 @@ import { PlayButton } from '@/components/audio/PlayButton';
 import { FRIEND_TINTS, FriendAvatar, friendFor } from '@/components/ui/FriendAvatar';
 import type { Post } from '@/lib/community';
 import { timeAgo } from '@/lib/date';
+import { isOurSongUrl } from '@/lib/music/pool';
 
 /** 커뮤니티 글 한 개 (Figma 카드): 이름·시간, 오목이가 건넨 주제, 내용, 배경음악 */
 export function PostCard({ post, right }: { post: Post; right?: ReactNode }) {
   const friend = friendFor(post.nickname);
-  const bgmFriend = post.bgm && friendFor(post.bgm.title);
+  // 배경음악은 우리 노래 주소일 때만 보여 준다 (다른 사이트 주소를 넣은 글이면 재생하지 않는다)
+  const bgmFriend = post.bgm && isOurSongUrl(post.bgm.url) && friendFor(post.bgm.title);
 
   return (
     <article className="rounded-[24px] border border-cream-line bg-surface p-4 shadow-[0_6px_18px_rgba(75,46,32,0.05)]">

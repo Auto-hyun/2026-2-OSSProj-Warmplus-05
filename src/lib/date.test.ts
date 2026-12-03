@@ -42,4 +42,10 @@ describe('timeAgo', () => {
   ])('%s → %s', (iso, expected) => {
     expect(timeAgo(iso, now)).toBe(expected);
   });
+
+  it('어제는 24~48시간 전이 아니라 한국 날짜로 어제인 글이다', () => {
+    const wednesday0030 = new Date('2026-12-02T00:30:00+09:00');
+    expect(timeAgo('2026-11-30T23:00:00+09:00', wednesday0030)).toBe('2026.11.30');
+    expect(timeAgo('2026-12-01T00:10:00+09:00', new Date('2026-12-02T23:00:00+09:00'))).toBe('어제');
+  });
 });

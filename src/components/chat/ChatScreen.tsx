@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import { ChatsCircleIcon, ChatTeardropDotsIcon, PhoneCallIcon, PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { Omok } from '@/components/omok/Omok';
@@ -20,6 +20,10 @@ const MAX_LENGTH = 500;
 const INPUT_MAX_HEIGHT = 4 * 24 + 24;
 /** 대화가 이만큼 쌓일 때마다 오목이 메모 갱신 */
 const NOTE_EVERY = 20;
+/** 대답을 이만큼 못 받으면(연결 멈춤 등) 기다림을 끝낸다. 서버는 Claude를 25초씩 두 번까지 기다린다 */
+const REPLY_WAIT_MS = 70_000;
+/** AbortSignal.timeout이 없는 옛 브라우저는 시간 제한 없이 기다린다 */
+const waitLimit = () => (typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(REPLY_WAIT_MS) : undefined);
 
 /** 시간대에 맞는 첫인사 (아침·낮·저녁·밤) */
 function timeGreeting(): string {
@@ -92,6 +96,8 @@ export function ChatScreen() {
   const hasNote = useApp((s) => s.chat.note !== null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  // 지난 대화를 메모로 정리해 목록으로 넘기는 중 (그동안 보낸 말이 지난 대화에 섞이지 않게 보내기를 막는다)
+  const [tidying, setTidying] = useState(false);
   // 처음 들어오면 안내 팝업 한 번, 오목이(위 얼굴)를 누르면 잊게 하기 팝업
   const noticeSeen = useSyncExternalStore(noopSubscribe, noticeSeenInStorage, () => true);
   const [noticeClosed, setNoticeClosed] = useState(false);
@@ -129,6 +135,45 @@ export function ChatScreen() {
     else if (delta < -6) setHeaderHidden(false);
   }
 
+  // 다른 화면으로 가도 Next가 이 화면을 숨긴 채 살려 둔다(cacheComponents): 돌아왔을 때 팝업이 열려 있거나 제목이 숨어 있지 않게
+  useLayoutEffect(
+    () => () => {
+      setListOpen(false);
+      setForgetOpen(false);
+      setHeaderHidden(false);
+    },
+    [],
+  );
+
+  // 키보드가 올라오면 화면을 실제로 보이는 높이·위치(visualViewport)에 맞춘다. h-dvh는 키보드에 줄지 않아서
+  // 브라우저가 입력칸을 보이려고 화면 전체를 위로 밀어 올린다 (처음 대화할 땐 제목·첫인사가 통째로 밀려나 위가 텅 빈다).
+  // 보이는 만큼으로 맞추면 제목은 제자리, 말풍선 부분만 줄고 입력칸은 키보드 바로 위에 붙는다
+  const frameRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const frame = frameRef.current;
+    if (!vv || !frame) return;
+    const place = () => {
+      frame.style.height = `${vv.height}px`;
+      frame.style.top = `${vv.offsetTop}px`;
+    };
+    // 높이가 바뀌면(키보드가 오르내리면) 마지막 말풍선이 입력칸 위에 보이게 맨 아래로
+    const resize = () => {
+      place();
+      const box = scrollRef.current;
+      if (!box) return;
+      box.scrollTop = box.scrollHeight;
+      lastTopRef.current = box.scrollTop;
+    };
+    place();
+    vv.addEventListener('resize', resize);
+    vv.addEventListener('scroll', place);
+    return () => {
+      vv.removeEventListener('resize', resize);
+      vv.removeEventListener('scroll', place);
+    };
+  }, []);
+
   // 입력칸: 쓰다가 끝까지 차면 아래 줄로 내려가며 4줄까지 늘어난다
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -141,7 +186,7 @@ export function ChatScreen() {
   async function send(e?: FormEvent) {
     e?.preventDefault();
     const trimmed = text.trim();
-    if (!trimmed || sending) return;
+    if (!trimmed || sending || tidying) return;
     // 맥락은 내 말을 넣기 전 기록으로 만든다 (내 말은 text로 따로 보낸다)
     const context = buildChatContext(getBrowserStore().getState());
     store.addChatMessage({ role: 'user', text: trimmed });
@@ -153,43 +198,59 @@ export function ChatScreen() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: trimmed, context }),
+        signal: waitLimit(),
       });
       const data = (await res.json()) as { reply?: string; crisis?: boolean; error?: string; action?: { label: string; href: string } | null };
       store.addChatMessage({
         role: 'omok',
-        text: data.reply ?? data.error ?? '잠깐 말을 놓쳤어. 다시 말해 줄래?',
+        text: data.reply || data.error || '잠깐 말을 놓쳤어. 다시 말해 줄래?',
         crisis: data.crisis || undefined,
         action: data.action ?? undefined,
+        error: data.reply ? undefined : true,
       });
     } catch {
-      store.addChatMessage({ role: 'omok', text: '연결이 잠깐 끊겼어. 다시 말해 줄래?' });
+      store.addChatMessage({ role: 'omok', text: '연결이 잠깐 끊겼어. 다시 말해 줄래?', error: true });
     } finally {
       setSending(false);
     }
     void refreshNote();
   }
 
+  // 지금 가는 메모 요청 수: 하나가 가는 중이면 배경 정리는 또 보내지 않는다 (빠르게 두 번 보내면 같은 대화를 두 번 정리한다).
+  // 새 대화·다음 날 정리(force)는 그래도 보낸다 (늦게 온 배경 메모는 대화가 바뀌어 버려진다)
+  const notingRef = useRef(0);
+
   /** 지난 메모 뒤로 대화가 NOTE_EVERY줄 쌓이면 오목이 메모를 새로 쓴다. 메모가 대화를 다 담았으면 true */
   async function refreshNote(force = false): Promise<boolean> {
     const { chat } = getBrowserStore().getState();
     const since = chat.messages.length - (chat.note?.messageCount ?? 0);
     if (since <= 0) return true; // 새로 정리할 대화가 없다
-    if (!force && since < NOTE_EVERY) return false;
+    if (!force && (since < NOTE_EVERY || notingRef.current > 0)) return false;
+    notingRef.current += 1;
     try {
       const res = await fetch('/api/chat/note', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           previous: chat.note?.summary ?? null,
-          messages: chat.messages.slice(-since).map(({ role, text }) => ({ role, text })),
+          // 대답을 못 받아 띄운 안내(error)는 오목이가 한 말이 아니라 빼고 보낸다
+          messages: chat.messages
+            .slice(-since)
+            .filter((m) => !m.error)
+            .map(({ role, text }) => ({ role, text })),
         }),
+        signal: waitLimit(),
       });
       const data = (await res.json()) as { summary?: string };
       if (!data.summary) return false;
+      // 기다리는 사이 대화를 지웠거나(잊게 하기·지우기) 다른 대화로 바꿨으면 이 메모는 버린다
+      if (getBrowserStore().getState().chat.messages[0]?.id !== chat.messages[0]?.id) return false;
       store.setOmokNote({ summary: data.summary, messageCount: chat.messages.length });
       return true;
     } catch {
       return false; // 다음 기회에 다시
+    } finally {
+      notingRef.current -= 1;
     }
   }
 
@@ -199,9 +260,14 @@ export function ChatScreen() {
     const { chat } = getBrowserStore().getState();
     const last = chat.messages[chat.messages.length - 1];
     if (!last || todayKey(new Date(last.at)) === todayKey()) return;
-    void refreshNote(true).then((ok) => {
-      if (ok) store.startNewChat();
-    });
+    const timer = window.setTimeout(() => {
+      setTidying(true);
+      void refreshNote(true).then((ok) => {
+        if (ok) store.startNewChat();
+        setTidying(false);
+      });
+    }, 0);
+    return () => clearTimeout(timer);
     // 들어올 때 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -217,8 +283,10 @@ export function ChatScreen() {
   /** 새 대화: 지금 대화를 메모에 정리해 두고(실패해도 진행) 목록으로 넘긴다 */
   async function newChat() {
     setListOpen(false);
+    setTidying(true);
     await refreshNote(true);
     store.startNewChat();
+    setTidying(false);
   }
 
   // 엔터: 컴퓨터에선 보내기(Shift+엔터는 줄바꿈), 휴대폰에선 줄바꿈 (보내기는 버튼)
@@ -230,8 +298,8 @@ export function ChatScreen() {
   }
 
   return (
-    // 휴대폰 한 화면에 고정: 키보드가 올라와도 제목·입력칸은 제자리, 말풍선 부분만 스크롤된다
-    <div className="fixed inset-y-0 left-1/2 flex h-dvh w-full max-w-[480px] -translate-x-1/2 flex-col bg-bg">
+    // 휴대폰 한 화면에 고정: 키보드가 올라와도 제목·입력칸은 제자리, 말풍선 부분만 스크롤된다 (높이·위치는 frameRef 효과가 보이는 화면에 맞춘다)
+    <div ref={frameRef} className="fixed top-0 left-1/2 flex h-dvh w-full max-w-[480px] -translate-x-1/2 flex-col bg-bg">
       <div className={cn('shrink-0 overflow-hidden transition-[max-height] duration-200', headerHidden ? 'max-h-0' : 'max-h-28')}>
         <AppBar
           title="오목이와 대화"
@@ -241,7 +309,9 @@ export function ChatScreen() {
               type="button"
               aria-label="대화 목록"
               onClick={() => setListOpen(true)}
-              className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5"
+              // 오목이 대답을 기다리는 동안 다른 대화로 바꾸면 대답이 바뀐 대화에 붙는다
+              disabled={sending || tidying}
+              className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5 disabled:opacity-40"
             >
               <ChatsCircleIcon size={26} aria-hidden />
             </button>
@@ -283,6 +353,7 @@ export function ChatScreen() {
           ))}
         </ul>
         {sending && <p className="text-sm text-ink-400">오목이가 생각 중…</p>}
+        {tidying && <p className="text-sm text-ink-400">오목이가 지난 대화를 정리하는 중…</p>}
       </div>
       <form onSubmit={send} className="flex shrink-0 items-end gap-2 border-t border-line bg-bg px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
         <label htmlFor="chat-input" className="sr-only">
@@ -301,7 +372,7 @@ export function ChatScreen() {
           autoComplete="off"
           className="min-h-12 min-w-0 flex-1 resize-none rounded-2xl border border-line bg-surface px-4 py-3 text-base leading-6"
         />
-        <Button type="submit" disabled={!text.trim() || sending}>
+        <Button type="submit" disabled={!text.trim() || sending || tidying}>
           보내기
         </Button>
       </form>

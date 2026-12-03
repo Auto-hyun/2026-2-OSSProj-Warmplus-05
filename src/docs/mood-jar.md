@@ -16,7 +16,7 @@
 ## 뼈대 화면 (디자인 교체 대상)
 | 컴포넌트 | 위치 | 지금 모습 |
 | --- | --- | --- |
-| `components/jar/DailyMoodQuiz.tsx` | 홈 위 | 오늘의 테스트 입구 카드. 했으면 오늘 날씨 + 다시 하기 |
+| `components/home/OmokRoom.tsx` 다음 구슬 자리 | 홈 선반 | 오늘의 테스트 입구. 점선 ? 자리를 누르면 `/today`, 오늘 구슬을 누르면 다시 고르기 |
 | `components/jar/DailyQuizScreen.tsx` | `/today` | 3문항 테스트 → 결과 화면(날씨·구슬 색) → 홈에서 유리병 보기 |
 | `components/jar/MoodJar.tsx` | 홈 맨 아래 선반 오른쪽 | SVG 코르크 유리병(옆으로 넓은 병). 기록한 순서대로 `JAR_SLOTS`(바닥에 흩어 놓이고 그 위에 얹히는 순서)에 쌓이고, 14일차에 흔들린 뒤 새 빈 병으로 바뀐다 |
 | `components/home/OmokRoom.tsx` | 홈 선반 | 기록한 날 구슬이 선반에 톡 떨어져 통통 튀고 이어서 병에도 떨어져 쌓임(`useMarbleMotion`의 drop), 14일차 병 교체(celebration) |

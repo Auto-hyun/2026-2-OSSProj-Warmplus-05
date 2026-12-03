@@ -156,6 +156,49 @@ describe.skipIf(!url || !key)('기기 ↔ 계정 기록 맞추기', () => {
     again.stop();
   });
 
+  it('오프라인 동안 남긴 기분이 다른 기기에서 나중에 남긴 같은 날 기분을 덮어쓰지 않는다', async () => {
+    const alice = await member();
+    const phone = device('2026-11-16T23:00:00Z'); // 한국 11/17 08시
+    const first = await startRecordSync(alice.client, phone.store, alice.id, phone.storage);
+    await first.idle();
+    first.stop();
+    phone.store.recordMood('sad'); // 올리지 못했다 (맞추기가 멈춘 동안)
+
+    const laptop = device('2026-11-17T03:00:00Z'); // 한국 11/17 12시
+    const sync = await startRecordSync(alice.client, laptop.store, alice.id, laptop.storage);
+    laptop.store.recordMood('joy');
+    await sync.idle();
+    sync.stop();
+
+    const again = await startRecordSync(alice.client, phone.store, alice.id, phone.storage);
+    await again.idle();
+    expect(phone.store.getState().moods.map((m) => `${m.day} ${m.mood}`)).toEqual(['2026-11-17 joy']);
+    expect((await pullRecords(alice.client)).moods.map((m) => m.mood)).toEqual(['joy']);
+    again.stop();
+  });
+
+  it('기기 기록을 통째로 못 읽어 비어 있으면, 계정의 닉네임·저장한 노래를 지우지 않고 다시 가져온다', async () => {
+    const alice = await member();
+    const d = device();
+    d.store.setNickname('앨리스');
+    makeAndSave(d.store, 'task-a');
+    const first = await startRecordSync(alice.client, d.store, alice.id, d.storage);
+    await first.idle();
+    first.stop();
+
+    // 저장된 기록(omok:v1)이 깨져 빈 기본 상태로 시작했다. 동기화 기준(omok:sync-base)은 그대로 남아 있다
+    const reset = createStore(createMemoryAdapter(), () => new Date('2026-11-17T10:00:00Z'));
+    const again = await startRecordSync(alice.client, reset, alice.id, d.storage);
+    await again.idle();
+
+    const remote = await pullRecords(alice.client);
+    expect(remote.profile.nickname).toBe('앨리스');
+    expect(remote.savedSongs.map((s) => s.id)).toEqual(['task-a-1']);
+    expect(reset.getState().profile.nickname).toBe('앨리스');
+    expect(savedIds(reset)).toEqual(['task-a-1']);
+    again.stop();
+  });
+
   it('맞추기가 멈춘 동안 바꾼 닉네임·노래 이름·저장 취소도 다음에 맞출 때 반영된다 (되돌아가거나 되살아나지 않는다)', async () => {
     const alice = await member();
     const d = device();
@@ -229,6 +272,24 @@ describe.skipIf(!url || !key)('기기 ↔ 계정 기록 맞추기', () => {
     await syncA.idle();
     syncA.stop();
     d.store.recordMood('joy'); // alice가 남긴, 아직 못 올린 기록
+    forgetSyncedRecords(d.store, d.storage); // 강제 로그아웃: 못 올린 기록이라 남겨 둔다
+
+    const syncB = await startRecordSync(bob.client, d.store, bob.id, d.storage);
+    await syncB.idle();
+    expect((await pullRecords(bob.client)).moods).toEqual([]);
+    expect(d.store.getState().moods).toEqual([]);
+    syncB.stop();
+  });
+
+  it('처음 맞추기가 실패한 채 남긴 기록도 그 회원 것으로 알아보고, 다음에 로그인한 다른 회원 계정에 섞지 않는다', { timeout: 20_000 }, async () => {
+    const [alice, bob] = await Promise.all([member(), member()]);
+    const d = device();
+    // 처음 로그인한 기기에서 계정 기록을 받아 오지 못했다 (요청이 거절되는 연결로 흉내)
+    const offline = createClient(url!, 'sb_publishable_invalid', { auth: { persistSession: false, autoRefreshToken: false } });
+    await expect(startRecordSync(offline, d.store, alice.id, d.storage)).rejects.toThrow();
+    d.store.recordMood('joy'); // alice가 남긴, 아직 못 올린 기록
+
+    expect(await saveBeforeSignOut(d.store, d.storage)).toBe(false); // 로그아웃 전에 못 올린 기록이 있다고 알린다
     forgetSyncedRecords(d.store, d.storage); // 강제 로그아웃: 못 올린 기록이라 남겨 둔다
 
     const syncB = await startRecordSync(bob.client, d.store, bob.id, d.storage);

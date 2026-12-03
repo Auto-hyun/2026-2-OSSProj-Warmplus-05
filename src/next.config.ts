@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
   experimental: {
     // 아이콘 패키지는 기본 최적화 목록에 없어서, 쓰는 아이콘만 불러오도록 지정
     optimizePackageImports: ["@phosphor-icons/react"],
+    agentUpgrade: "security",
   },
 };
 

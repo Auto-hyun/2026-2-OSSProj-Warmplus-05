@@ -33,6 +33,8 @@ export function PastQuestions({ today, onClose }: { today: DayKey; onClose: () =
   const monday = days[0];
   const week = weeks[monday] ?? { status: 'loading' };
   const isCurrentWeek = days.includes(today);
+  // 다음 주에 고를 수 있는 날(어제까지)이 있을 때만 넘어간다. 월요일엔 이번 주가 오늘뿐이라 지난 주에서 멈춘다
+  const hasNextWeek = addDays(monday, 7) < today;
 
   // 한 주 글을 한 번에 불러와 날짜별로 묶어 둔다 (이미 불러온 주는 다시 부르지 않음)
   useEffect(() => {
@@ -87,7 +89,7 @@ export function PastQuestions({ today, onClose }: { today: DayKey; onClose: () =
               type="button"
               aria-label="다음 주"
               onClick={() => moveWeek(1)}
-              disabled={isCurrentWeek}
+              disabled={!hasNextWeek}
               className="grid size-9 place-items-center rounded-full text-cocoa-900 active:bg-black/5 disabled:text-taupe-500/40"
             >
               <CaretRightIcon size={18} aria-hidden />

@@ -7,8 +7,9 @@ import { ENTER_HOME_EVENT, markVillageArrival } from '@/components/map/village';
 import { VillageTransition, type DoorDirection } from '@/components/map/VillageTransition';
 import { ArtIcon } from '@/components/ui/RoundButton';
 import { cn } from '@/lib/cn';
-// 지도 안 장소들: 왼쪽 위 뒤로 가기가 지도로 이어지니 바를 숨긴다
-import { MAP_PLACES } from './routes';
+// 하단 바를 숨기는 화면(지도와 지도 속 장소): 경로 목록은 routes.ts 한곳에 있다. 재생 구슬(MiniPlayer)도 이걸 보고 자리를 잡는다
+import { hidesTabBar } from './routes';
+export { hidesTabBar };
 
 /** 진행 중인 문 전환: 방향과, 도착 화면이 열려 걷히는 중인지 */
 type Run = { direction: DoorDirection; leaving: boolean } | null;
@@ -58,6 +59,11 @@ export function TabBar() {
   }, [run]);
 
   function goToMap(e: MouseEvent) {
+    // 지도로 가는 문 전환이 도는 중에 한 번 더 누르면 링크로 바로 가 버려 전환이 중간에 끊긴다: 전환이 지도로 데려간다
+    if (run?.direction === 'exit') {
+      e.preventDefault();
+      return;
+    }
     if (pathname !== '/' || run) return;
     // '동작 줄이기'를 켠 사람은 바로 이동
     if (reducedMotion()) return;
@@ -66,7 +72,7 @@ export function TabBar() {
     setRun({ direction: 'exit', leaving: false });
   }
 
-  const hidden = pathname === '/map' || MAP_PLACES.includes(pathname);
+  const hidden = hidesTabBar(pathname);
   // 문 전환 중에는 바가 아래로 내려가 있다가, 홈에 도착해 걷힐 때 다시 올라온다
   const tucked = run !== null && !run.leaving;
 

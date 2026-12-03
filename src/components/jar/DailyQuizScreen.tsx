@@ -1,13 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { getMood, type MoodId } from '@/data/moods';
 import { AppBar } from '@/components/layout/AppBar';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import { dailyResult, quizForDay } from '@/lib/daily';
-import { todayKey } from '@/lib/date';
+import { todayKey, type DayKey } from '@/lib/date';
 import { track } from '@/lib/events';
 import { startSong } from '@/lib/music/client';
 import { songRequestFor } from '@/lib/music/prompt';
@@ -30,15 +30,32 @@ export function DailyQuizScreen() {
   const router = useRouter();
   const day = useApp(() => todayKey());
   const [picks, setPicks] = useState<MoodId[]>([]);
+  // 첫 답을 고른 날: 자정을 넘겨 답해도 시작한 날의 문항 세트로 끝까지 간다 (중간에 다음 날 세트로 바뀌지 않게)
+  const [quizDay, setQuizDay] = useState<DayKey | null>(null);
   const [result, setResult] = useState<MoodId | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // 떠난 화면은 지워지지 않고 숨겨졌다가 다시 열린다(cacheComponents). 다시 들어오면(다시 고르기, 다음 날 ?) 첫 문항부터 시작한다
+  useLayoutEffect(() => {
+    return () => {
+      setPicks([]);
+      setQuizDay(null);
+      setResult(null);
+      setBusy(false);
+    };
+  }, []);
+
   if (!day) return null;
-  const quiz = quizForDay(day);
+  const quiz = quizForDay(quizDay ?? day);
 
   /** 오늘의 감정에 맞는 단어로 바로 작곡을 맡기고 공방(작곡 중 화면)으로 */
   async function composeToday(mood: MoodId) {
     if (busy) return;
+    // 이미 만들고 있는 노래가 있으면 새로 맡기지 않고 그 노래를 보러 간다 (공방은 한 번에 하나만 보여 줘서, 먼저 맡긴 노래 결과가 사라진다)
+    if (store.getState().pending.length > 0) {
+      router.push('/create');
+      return;
+    }
     const source = { kind: 'words' as const, words: [MOOD_WORD[mood]] };
     const request = songRequestFor(source);
     if (!request) return;
@@ -82,6 +99,7 @@ export function DailyQuizScreen() {
             className="mt-2 w-full"
             onClick={() => {
               setPicks([]);
+              setQuizDay(null);
               setResult(null);
             }}
           >
@@ -96,6 +114,7 @@ export function DailyQuizScreen() {
   const question = quiz.questions[index];
 
   function pick(mood: MoodId) {
+    if (picks.length === 0) setQuizDay(day ?? null);
     const next = [...picks, mood];
     if (next.length < quiz.questions.length) {
       setPicks(next);

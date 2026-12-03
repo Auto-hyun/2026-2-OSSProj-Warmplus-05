@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from '@/components/ui/Toast';
+import { forgetOnboarded } from '@/lib/onboarding';
 import { deleteMyRecords, forgetSyncedRecords, saveBeforeSignOut } from '@/lib/recordSync';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { accountOf, finishKakaoLogin, signOutHere, startKakaoLogin, type Account, type KakaoReturn } from '@/lib/supabase/kakao';
@@ -12,6 +13,9 @@ const NOTICES: Partial<Record<KakaoReturn, { message: string; tone: 'info' | 'er
   canceled: { message: '카카오 로그인을 취소했어요.', tone: 'info' },
   failed: { message: '카카오 로그인을 하지 못했어요. 잠시 뒤에 다시 해 주세요.', tone: 'error' },
 };
+
+/** 카카오에서 돌아오면 /me가 내 정보 탭으로 열리게 로그인 직전에 남겨 두는 표시 (MeScreen) */
+export const KAKAO_TAB_KEY = 'me-tab';
 
 /** 카카오에서 돌아올 곳 (Supabase Redirect URLs에 이 주소가 들어 있어야 한다) */
 function backHere() {
@@ -43,14 +47,27 @@ export function AccountCard() {
     };
   }, [supabase]);
 
+  // 카카오 화면에서 뒤로 돌아오면 브라우저가 떠나기 전 화면을 그대로 되살린다(bfcache): 눌러 둔 로그인 버튼이 막혀 있지 않게
+  useEffect(() => {
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) setBusy(false);
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
+
   if (supabase === null) return null;
   if (supabase === undefined || account === null) return <div className="h-[92px] rounded-[18px] bg-surface/60" />;
 
   async function login() {
     if (!supabase) return;
     setBusy(true);
+    // 돌아오면 /me가 내 정보 탭으로 열리게 표시해 둔다 (MeScreen)
     try {
-      await startKakaoLogin(supabase, backHere()); // 성공하면 카카오 화면으로 넘어간다
+      sessionStorage.setItem(KAKAO_TAB_KEY, 'info');
+    } catch {}
+    try {
+      await startKakaoLogin(supabase, backHere(), getBrowserStore().getState().profile.nickname); // 성공하면 카카오 화면으로 넘어간다
     } catch (error) {
       console.error('[kakao] 로그인을 시작하지 못함', error);
       toast('지금은 카카오 로그인을 할 수 없어요. 잠시 뒤에 다시 해 주세요.', { tone: 'error' });
@@ -73,6 +90,8 @@ export function AccountCard() {
         setBusy(false);
         return;
       }
+      // 다시 열면 첫 화면부터 (로그아웃이 실패해도 다음에 열 때 계정을 다시 확인할 뿐이다)
+      forgetOnboarded();
       await signOutHere(supabase);
       forgetSyncedRecords(store, window.localStorage, { force: true });
       window.location.reload(); // 내가 쓴 글처럼 계정에 딸린 목록을 새로 불러온다
@@ -163,7 +182,7 @@ export function AccountCard() {
   );
 }
 
-function KakaoSymbol() {
+export function KakaoSymbol() {
   return (
     <svg viewBox="0 0 24 24" width={18} height={18} aria-hidden>
       <path

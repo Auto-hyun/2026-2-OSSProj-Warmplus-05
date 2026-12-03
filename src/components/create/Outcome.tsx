@@ -44,7 +44,7 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
         <Image src={studioArt(friend, 'done')} alt="노래를 만든 감정 친구" width={400} height={400} preload className="mt-3 size-[168px]" />
       </div>
       <p className="text-center text-[13px] leading-relaxed text-taupe-500">
-        마음에 드는 노래를 <b className="text-leaf-600">저장</b>하면 마이페이지 내 노래에 남아요.
+        마음에 드는 노래를 <b className="text-leaf-600">저장</b>하면 내 기록의 내 노래에 남아요.
         <br />
         저장하지 않은 노래는 새 노래를 만들면 사라져요.
       </p>
@@ -55,7 +55,8 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
           </li>
         ))}
       </ul>
-      {sample && (
+      {/* 개발할 때만 보이는 안내: 배포에서는 늘 샘플(곡 풀) 모드라 사용자에게는 보이지 않는다 */}
+      {sample && process.env.NODE_ENV !== 'production' && (
         <p className="rounded-2xl bg-cream px-4 py-3 text-[13px] leading-relaxed text-cocoa-900">
           샘플 곡이에요. Suno를 연결하면 새로 작곡해요.
         </p>

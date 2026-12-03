@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppStore } from '@/lib/storage/store';
 import type { Records } from '@/lib/storage/types';
-import { applyChanges, deleteAllRecords, diffRecords, EMPTY_RECORDS, hasChanges, mergeRecords, pullRecords, pushChanges, recordsOf } from './records';
+import { applyChanges, deleteAllRecords, diffRecords, EMPTY_RECORDS, hasChanges, isEmptyRecords, mergeRecords, pullRecords, pushChanges, recordsOf } from './records';
 
 /**
  * 카카오 회원으로 로그인해 있는 동안 기기 기록과 계정 기록을 맞춘다.
@@ -73,11 +73,6 @@ function hasUnsaved(store: AppStore, storage: SyncStorage, userId: string): bool
 
 let active: RecordSync | null = null;
 
-/** 지금 맞추고 있는 동기화 */
-export function activeRecordSync(): RecordSync | null {
-  return active;
-}
-
 /** isCurrent: 받아 온 뒤에도 아직 이 회원으로 로그인해 있는지 (아니면 아무것도 쓰지 않고 SyncCancelled) */
 export async function startRecordSync(
   supabase: SupabaseClient,
@@ -86,13 +81,28 @@ export async function startRecordSync(
   storage: SyncStorage,
   isCurrent: () => boolean = () => true,
 ): Promise<RecordSync> {
+  // 이 기기에서 이 계정 기록을 처음 맞추는지 (아래에서 이 회원 기기로 표시하므로 그 전에 본다)
+  const firstHere = storage.getItem(SYNCED_USER_KEY) !== userId || readBase(storage, userId) === null;
+  // 아무 회원 것도 아닌 기기면 받아 오기 전에 이 회원 기기로 표시해 둔다. 받아 오기가 실패한 채 기록을 남기고 로그아웃해도
+  // '못 올린 기록'으로 알아보고(경고·지우기), 다음에 로그인하는 다른 회원 계정에 섞지 않는다
+  const tagged = storage.getItem(SYNCED_USER_KEY) === null;
+  if (tagged) {
+    storage.removeItem(SYNC_BASE_KEY);
+    storage.setItem(SYNCED_USER_KEY, userId);
+  }
   const remote = await retry(() => pullRecords(supabase));
-  if (!isCurrent()) throw new SyncCancelled();
+  if (!isCurrent()) {
+    // 로그아웃·계정 전환으로 그만두면 표시도 되돌린다 (기기에는 아무것도 남기지 않는다)
+    if (tagged && storage.getItem(SYNCED_USER_KEY) === userId) storage.removeItem(SYNCED_USER_KEY);
+    throw new SyncCancelled();
+  }
 
   // 받아 오는 사이 다른 탭이 기록을 바꿨을 수 있어, 어떻게 맞출지는 받아 온 뒤에 정한다
   const syncedUser = storage.getItem(SYNCED_USER_KEY);
   const local = recordsOf(store.getState());
-  const base = syncedUser === userId ? readBase(storage, userId) : null;
+  // 기기 기록이 통째로 비었으면(저장된 기록을 못 읽었거나 저장소가 꽉 찬 경우 등) '기기에서 다 지웠다'로 보지 않고 합친다.
+  // 기준과 비교하면 계정의 프로필과 저장한 노래를 모두 지우게 된다
+  const base = syncedUser === userId && !isEmptyRecords(local) ? readBase(storage, userId) : null;
   let records: Records;
   if (base) records = applyChanges(remote, diffRecords(base, local));
   else if (syncedUser === null || syncedUser === userId) records = mergeRecords(local, remote);
@@ -125,7 +135,7 @@ export async function startRecordSync(
   await flush();
 
   const sync: RecordSync = {
-    firstHere: syncedUser !== userId,
+    firstHere,
     idle: flush,
     stop() {
       stopped = true;

@@ -23,7 +23,8 @@ export type MoodEntry = {
 /** 오목이와 나눈 대화 한 줄 */
 /** 오목이 말풍선에 붙는 바로가기 버튼 (서버가 목록에서 검증해 내려준 것) */
 export type ChatAction = { label: string; href: string };
-export type ChatMessage = { id: string; role: 'user' | 'omok'; text: string; at: string; crisis?: boolean; action?: ChatAction };
+/** error = 대답을 못 받아 화면이 대신 띄운 안내 (오목이가 한 말이 아니라 모델·메모에 넘기지 않는다) */
+export type ChatMessage = { id: string; role: 'user' | 'omok'; text: string; at: string; crisis?: boolean; action?: ChatAction; error?: boolean };
 
 /** 대화가 쌓이면 오목이가 정리해 두는 나에 대한 메모. messageCount = 지금 대화 중 메모에 담은 줄 수 */
 export type OmokNote = { summary: string; updatedAt: string; messageCount: number };

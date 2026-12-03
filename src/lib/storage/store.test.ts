@@ -19,6 +19,17 @@ describe('store', () => {
     expect(store.getState().profile.nickname).toBe('오목팬');
   });
 
+  it('닉네임은 보이지 않는 글자를 지우고 한글 조합을 맞춰 저장하고, 빈칸처럼 보이는 이름은 받지 않는다', () => {
+    const { store } = setup();
+    expect(store.setNickname(`${'오목이'.normalize('NFD')}​`).ok).toBe(true);
+    expect(store.getState().profile.nickname).toBe('오목이');
+    expect(store.setNickname('ㅤ').ok).toBe(false);
+    expect(store.setNickname('​​').ok).toBe(false);
+    // 이모지를 잇는 글자(ZWJ)는 남겨 👩‍💻 같은 이모지가 갈라지지 않는다
+    expect(store.setNickname('코더👩‍💻').ok).toBe(true);
+    expect(store.getState().profile.nickname).toBe('코더👩‍💻');
+  });
+
   it('심리테스트 결과는 최근 것이 앞에 쌓인다', () => {
     const { store } = setup();
     store.saveTestResult('example', 'a');

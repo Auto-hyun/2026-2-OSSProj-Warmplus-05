@@ -17,6 +17,27 @@ export function hasClaudeKey(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
+/**
+ * 대답이 25초 넘게 안 오면 끊고 한 번만 다시 묻는다 (SDK 기본값은 10분·2번이라, 연결이 멈추면 화면이 몇 분씩 '생각 중'에 갇힌다).
+ * 두 번 다 멈춰도 재시도 대기까지 route의 maxDuration(60초) 안에 끝나, 오류 처리와 기록이 돈다
+ */
+const claude = () => new Anthropic({ timeout: 25_000, maxRetries: 1 });
+
+/** Sonnet 5.5는 대답 전에 스스로 생각하고(adaptive thinking), 그 생각도 max_tokens에 든다. 짧은 대답이 잘리지 않게 넉넉히 */
+const MAX_TOKENS = 2048;
+
+/**
+ * 대답 마지막 줄의 버튼 표시 "ACTION: <id>". 모델이 굵게(**)·대문자·끝 문장부호·이모지를 붙여도 알아보고 떼어 낸다.
+ * id는 서버(route)가 목록과 대조한다
+ */
+const ACTION_LINE = /(?:^|\n)[^\S\n]*[*_`]*ACTION\s*[:：]\s*[*_`]*([\w:-]+)[^\n]*\s*$/i;
+
+/** 모델 대답에서 버튼 표시 줄을 떼어 낸다: 말 + 버튼 id (없거나 none이면 null) */
+export function splitAction(raw: string): { text: string; actionId: string | null } {
+  const id = raw.match(ACTION_LINE)?.[1].toLowerCase();
+  return { text: raw.replace(ACTION_LINE, '').trim(), actionId: id && id !== 'none' ? id : null };
+}
+
 const PERSONA = `너는 "오목이"야. 사용자의 마음을 지켜 주는 다정한 친구 캐릭터야. 네 생김새·종(새·눈뭉치 등)을 스스로 묘사하지 마.
 - 반말로, 따뜻하고 짧게. 두세 문장이면 충분해. 길게 설명할수록 마음이 덜 전해져. 이모지는 가끔 하나 정도.
 - 줄표(—)나 'ㅡ' 같은 기호로 문장을 잇지 마. 두세 문장 답은 빈 줄 없이 한 문단으로 이어 말해. 빈 줄로 문단을 나누는 건 여러 이야기를 길게 할 때만.
@@ -63,9 +84,9 @@ export async function omokReply(context: ChatContext, text: string): Promise<{ t
   // 첫 메시지는 user여야 한다
   while (history.length > 0 && history[0].role !== 'user') history.shift();
 
-  const response = await new Anthropic().beta.messages.create({
+  const response = await claude().beta.messages.create({
     model: OMOK_MODEL,
-    max_tokens: 1024,
+    max_tokens: MAX_TOKENS,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     output_config: { effort: 'low' },
@@ -80,18 +101,15 @@ export async function omokReply(context: ChatContext, text: string): Promise<{ t
   if (response.stop_reason === 'refusal') return null;
   const raw = textOf(response);
   if (!raw) return null;
-  // 마지막 줄의 "ACTION: <id>"는 떼어 내고, id는 서버(route)가 목록과 대조한다
-  const match = raw.match(/\n?\s*ACTION:\s*([a-z0-9:-]+)\s*$/);
-  const reply = raw.replace(/\n?\s*ACTION:\s*[a-z0-9:-]+\s*$/, '').trim();
-  return { text: reply, actionId: match && match[1] !== 'none' ? match[1] : null };
+  return splitAction(raw);
 }
 
 /** 쌓인 대화로 오목이 메모(나에 대한 요약)를 새로 쓴다 */
 export async function omokNote(previous: string | null, messages: ChatContext['messages']): Promise<string | null> {
   const transcript = messages.map((m) => `${m.role === 'user' ? '사용자' : '오목이'}: ${m.text}`).join('\n');
-  const response = await new Anthropic().beta.messages.create({
+  const response = await claude().beta.messages.create({
     model: OMOK_MODEL,
-    max_tokens: 1024,
+    max_tokens: MAX_TOKENS,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
     output_config: { effort: 'low' },

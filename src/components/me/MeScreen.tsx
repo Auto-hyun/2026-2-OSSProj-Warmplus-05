@@ -1,54 +1,49 @@
 'use client';
 
-import { useState } from 'react';
-import { ClipboardTextIcon, MusicNotesSimpleIcon, PencilSimpleIcon, type Icon } from '@phosphor-icons/react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { cn } from '@/lib/cn';
-import { MyPosts } from './MyPosts';
-import { MySongs } from './MySongs';
-import { MyTests } from './MyTests';
+import { KAKAO_TAB_KEY } from './AccountCard';
+import { MeTabs, type MeTab } from './MeTabs';
 
-type Tab = 'songs' | 'tests' | 'posts';
+const noopSubscribe = () => () => {};
 
-const TABS: { value: Tab; label: string; Icon: Icon }[] = [
-  { value: 'songs', label: '내 노래', Icon: MusicNotesSimpleIcon },
-  { value: 'tests', label: '테스트', Icon: ClipboardTextIcon },
-  { value: 'posts', label: '내가 쓴 글', Icon: PencilSimpleIcon },
-];
+// 카카오에서 막 돌아왔는지: 처음 한 번만 읽고 표시를 지운다 (다시 그려도 같은 값을 돌려주려고 모듈에 담아 둔다)
+let fromKakao: boolean | undefined;
+function readFromKakao() {
+  if (fromKakao === undefined) {
+    try {
+      fromKakao = sessionStorage.getItem(KAKAO_TAB_KEY) === 'info';
+      sessionStorage.removeItem(KAKAO_TAB_KEY);
+    } catch {
+      fromKakao = false;
+    }
+  }
+  return fromKakao;
+}
 
-/** 내 기록 (홈 오른쪽 위 음표 버튼): 내 노래 · 테스트 · 내가 쓴 글. 프로필·계정은 지도 오른쪽 위, 마음 병은 홈 유리병으로 옮겼다 */
+/**
+ * /me 화면: 홈·지도에선 아래 시트(MeSheet)로 열지만, 카카오 로그인에서 돌아오는 곳·오목이 대화의 '내 노래 들으러 가기'·처리방침 뒤로 가기는 이 화면으로 온다.
+ * 카카오에서 돌아오면 내 정보 탭으로 연다
+ */
 export function MeScreen() {
-  const [tab, setTab] = useState<Tab>('songs');
+  const kakao = useSyncExternalStore(noopSubscribe, readFromKakao, () => false);
+  const [chosen, setChosen] = useState<MeTab | null>(null);
+  const tab = chosen ?? (kakao ? 'info' : 'records');
+
+  // 화면을 떠나면 표시와 고른 탭을 잊는다 (나중에 다시 오면 내 기록부터. 떠난 화면은 숨겨졌다가 다시 열린다, cacheComponents)
+  useEffect(
+    () => () => {
+      fromKakao = undefined;
+      setChosen(null);
+    },
+    [],
+  );
 
   return (
     <>
-      <PageHeader title="내 기록" back="/" />
-      <div className="space-y-3 px-3.5">
-        <div role="tablist" aria-label="내 기록" className="flex rounded-[17px] border border-cream-line bg-bg p-1">
-          {TABS.map(({ value, label, Icon }) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              id={`me-tab-${value}`}
-              aria-selected={tab === value}
-              aria-controls="me-panel"
-              onClick={() => setTab(value)}
-              className={cn(
-                'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[14px] text-[15px] font-bold transition-colors',
-                tab === value ? 'bg-leaf-600 text-white' : 'text-taupe-500 active:bg-black/5',
-              )}
-            >
-              <Icon size={18} aria-hidden />
-              {label}
-            </button>
-          ))}
-        </div>
-        <div role="tabpanel" id="me-panel" aria-labelledby={`me-tab-${tab}`}>
-          {tab === 'songs' && <MySongs />}
-          {tab === 'tests' && <MyTests />}
-          {tab === 'posts' && <MyPosts />}
-        </div>
+      <PageHeader title={tab === 'info' ? '내 정보' : '내 기록'} back="/" />
+      <div className="px-3.5">
+        <MeTabs tab={tab} onTab={setChosen} />
       </div>
     </>
   );

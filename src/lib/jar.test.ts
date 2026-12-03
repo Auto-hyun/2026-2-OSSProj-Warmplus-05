@@ -1,6 +1,6 @@
 import type { MoodId } from '@/data/moods';
 import type { MoodEntry } from '@/lib/storage/types';
-import { currentJar, fullJars, JAR_SIZE, jarFilledOn, shelfMoods, splitJars, streakSteps, summarize } from './jar';
+import { currentJar, flowSummary, fullJars, JAR_SIZE, jarFilledOn, shelfMoods, splitJars, streakSteps, summarize } from './jar';
 
 /** 2026-10-01부터 하루씩, 최근 것이 앞 (저장 순서와 같게) */
 function days(moods: MoodId[]): MoodEntry[] {
@@ -67,5 +67,24 @@ describe('유리병', () => {
       ],
       top: 'joy',
     });
+  });
+});
+
+describe('2주 흐름 요약', () => {
+  const jarOf = (moods: MoodId[]) => fullJars(days(moods))[0];
+
+  it('첫 주와 둘째 주 날씨가 다르고 맑아졌으면 흐름까지 말한다', () => {
+    const jar = jarOf([...Array(7).fill('sad'), ...Array(7).fill('joy')]);
+    expect(flowSummary(jar)).toBe('첫 주엔 비가, 둘째 주엔 맑음이 많았어요. 마음날씨가 조금씩 맑아졌어요.');
+  });
+
+  it('흐려졌으면 그렇게 말한다', () => {
+    const jar = jarOf([...Array(7).fill('calm'), ...Array(7).fill('tired')]);
+    expect(flowSummary(jar)).toBe('첫 주엔 잔잔한 구름이, 둘째 주엔 안개가 많았어요. 둘째 주엔 조금 흐려졌어요.');
+  });
+
+  it('두 주가 같으면 한 문장, 변화가 작으면 흐름은 말하지 않는다', () => {
+    const jar = jarOf([...Array(6).fill('joy'), 'flutter', ...Array(7).fill('joy')]);
+    expect(flowSummary(jar)).toBe('두 주 내내 맑음이 가장 많았어요.');
   });
 });
