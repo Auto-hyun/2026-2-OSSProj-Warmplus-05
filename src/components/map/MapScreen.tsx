@@ -30,6 +30,14 @@ const MAP_STEPS: TourStep[] = [
   { target: 'button[aria-label="내 정보 보기"]', title: '내 정보', desc: '이름을 바꾸고 카카오로 로그인할 수 있어요.' },
 ];
 
+/** 지도 위로 남는 하늘: 하늘색 위에 그림 속 구름처럼 흰빛·살구빛을 옅게 (맨 위 상태 표시줄 자리는 하늘색 그대로라 iOS 상태 표시줄 색과 이어진다) */
+const SKY_FILL = [
+  'radial-gradient(55% 22% at 22% 9%, rgba(255,255,255,0.6), rgba(255,255,255,0) 70%)',
+  'radial-gradient(48% 18% at 80% 6%, rgba(255,236,226,0.55), rgba(255,236,226,0) 70%)',
+  'radial-gradient(40% 14% at 55% 15%, rgba(255,255,255,0.4), rgba(255,255,255,0) 70%)',
+  SKY,
+].join(', ');
+
 /** 마음 마을: 마을 그림 위 장소를 누르면 각 기능으로 들어간다. 그림은 public/village에서 교체 가능 */
 export function MapScreen() {
   // 오른쪽 위 내 정보 토글: 이름(프로필)과 카카오 계정을 여기서 본다
@@ -41,7 +49,8 @@ export function MapScreen() {
   return (
     // 휴대폰 한 화면에 고정: 스크롤되지 않는다. 지도는 아래 여백(MAP_BOTTOM) 위에 붙고, 남는 위쪽은 하늘색으로 이어진다.
     // 틀 폭을 지도 폭(MAP_WIDTH)에 맞춰, PC처럼 짧은 창에서 지도가 작아져도 양옆에 하늘색 띠가 남지 않는다
-    <section aria-label="마음 마을" className="relative mx-auto -mb-44 h-dvh overflow-hidden" style={{ background: SKY, width: MAP_WIDTH }}>
+    // 지도 위로 남는 하늘(키 큰 휴대폰)은 단색이면 비어 보여서, 그림 속 하늘처럼 옅은 구름빛을 깐다 (지도 그림이 그 아래를 덮는다)
+    <section aria-label="마음 마을" className="relative mx-auto -mb-44 h-dvh overflow-hidden" style={{ background: SKY_FILL, width: MAP_WIDTH }}>
       {/* 휴대폰 맨 위(상태 표시줄 자리)를 하늘색으로 채운다. iOS Safari 26은 위 가장자리에 고정된 요소의 색을 상태 표시줄 자리까지 늘려 칠하고,
           그런 요소가 없으면 페이지 바탕색(크림)으로 흐리게 덮어 하늘 위쪽이 뿌옇게 보인다. 경계에서 색을 읽어도 잡히게 제목 위 여백(12px)까지 덮고,
           상태 표시줄 여백이 없는 화면(안드로이드·PC)에서는 높이 0이라 아무것도 덮지 않는다 */}
