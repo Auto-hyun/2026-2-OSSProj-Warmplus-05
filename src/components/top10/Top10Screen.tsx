@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { TrophyIcon } from '@phosphor-icons/react';
 import { LikeButton } from '@/components/audio/LikeButton';
 import { PlayButton } from '@/components/audio/PlayButton';
 import { NeedsSupabase } from '@/components/community/NeedsSupabase';
@@ -25,7 +26,7 @@ type Feed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; ran
 /** 순위 보기 탭. 주소 ?view=rest · ?view=mine. 누르면 서버를 거치지 않고 주소만 바꾼다 (window.history: useSearchParams가 따라온다) */
 const VIEWS = [
   { value: 'top', label: 'Top 10', href: '/top10' },
-  { value: 'rest', label: '11위부터', href: '/top10?view=rest' },
+  { value: 'rest', label: 'Top 11~', href: '/top10?view=rest' },
   { value: 'mine', label: '내 노래', href: '/top10?view=mine' },
 ] as const;
 type View = (typeof VIEWS)[number]['value'];
@@ -210,10 +211,11 @@ export function Top10Screen() {
                 window.history.replaceState(null, '', v.href);
               }}
               className={cn(
-                'relative inline-flex h-10 flex-1 items-center justify-center rounded-[14px] text-[15px] font-bold transition-colors duration-300',
+                'relative inline-flex h-10 flex-1 items-center justify-center gap-1 rounded-[14px] text-[15px] font-bold transition-colors duration-300',
                 view === v.value ? 'text-white' : 'text-taupe-500 active:bg-black/5',
               )}
             >
+              {v.value === 'top' && <TrophyIcon size={17} weight="fill" aria-hidden className="text-[#f2bf3f]" />}
               {v.label}
             </button>
           ))}

@@ -87,7 +87,7 @@ describe('Music Top 10', () => {
     expect(heart(SAD.title)).toHaveTextContent('3');
   });
 
-  it('Top 10 탭은 10위까지, 11위부터 탭은 그 뒤를 이어지는 순위로 보여 주고, 탭을 바꿔도 순위를 다시 불러오지 않는다', async () => {
+  it('Top 10 탭은 10위까지, Top 11~ 탭은 그 뒤를 이어지는 순위로 보여 주고, 탭을 바꿔도 순위를 다시 불러오지 않는다', async () => {
     const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
     vi.mocked(songRanking).mockResolvedValueOnce(TWELVE);
     const { rerender } = renderScreen();
@@ -101,7 +101,7 @@ describe('Music Top 10', () => {
     expect(pill()).not.toHaveClass('transition-transform');
 
     // 탭을 누르면 서버를 거치지 않고 주소만 바꾼다 (Next가 useSearchParams를 따라 바꿔 준다)
-    await userEvent.click(screen.getByRole('tab', { name: '11위부터' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Top 11~' }));
     expect(replaceState).toHaveBeenLastCalledWith(null, '', '/top10?view=rest');
     search = new URLSearchParams({ view: 'rest' });
     rerender(tree());
@@ -109,7 +109,7 @@ describe('Music Top 10', () => {
     expect(rest).toHaveLength(2);
     expect(rest[0]).toHaveTextContent(new RegExp(`^11${TWELVE[10].song.title}`));
     expect(rest[1]).toHaveTextContent(new RegExp(`^12${TWELVE[11].song.title}`));
-    expect(screen.getByRole('tab', { name: '11위부터' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Top 11~' })).toHaveAttribute('aria-selected', 'true');
     expect(pill()).toHaveStyle({ transform: 'translateX(100%)' });
     expect(pill()).toHaveClass('transition-transform');
     expect(songRanking).toHaveBeenCalledTimes(1);
@@ -142,7 +142,7 @@ describe('Music Top 10', () => {
     replaceState.mockRestore();
   });
 
-  it('11위부터가 비어 있으면 그렇게 알려 준다', async () => {
+  it('Top 11~ 탭이 비어 있으면 그렇게 알려 준다', async () => {
     search = new URLSearchParams({ view: 'rest' });
     vi.mocked(songRanking).mockResolvedValueOnce(TWELVE.slice(0, 10));
     renderScreen();
