@@ -14,7 +14,7 @@ import { PlayButton } from './PlayButton';
 
 /**
  * 재생 중인 곡이 있으면 화면 오른쪽 아래에 떠 있는 구슬. above="tabs"(탭 레이아웃)에서 하단 바가 보이면 걸리지 않게 그 위에,
- * 바가 없는 화면(지도·장소)에서는 맨 아래 구석에. 구슬을 누르면 왼쪽으로 길어져 일시정지·좋아요(곡 풀 노래)·끄기가 나온다.
+ * 바가 없는 화면(지도·장소)에서는 맨 아래 구석에. 구슬을 누르면 왼쪽으로 길어져 일시정지·좋아요(하트를 누를 노래가 있는 곡)·끄기가 나온다.
  * 구슬은 끌어서 옮길 수 있고(놓으면 가까운 왼쪽·오른쪽 가장자리로 붙는다), 끄는 동안 아래 가운데에 나오는 쓰레기통에 놓으면 재생이 꺼진다
  */
 export function MiniPlayer({ above }: { above: 'tabs' | 'bottom' }) {
@@ -187,7 +187,7 @@ function MarblePlayer({ track, overTabs }: { track: PlayableTrack; overTabs: boo
             <div className={cn('flex items-center gap-1', left ? 'pr-2 pl-1' : 'pr-1 pl-2')}>
               <PlayButton track={track} size="sm" />
               <p className="min-w-0 truncate px-1 text-sm font-semibold text-cocoa-900">{track.title}</p>
-              {pool && <LikeButton song={pool.file} title={track.title} />}
+              {track.song && <LikeButton song={track.song} title={track.title} />}
               <button
                 type="button"
                 onClick={stop}

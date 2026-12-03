@@ -4,13 +4,16 @@ import { currentUserId, ensureUserId } from '@/lib/supabase/browser';
 export const CONTENT_MAX = 500;
 export const PAGE_SIZE = 20;
 
+/** 글의 배경음악. songId: Music Top 10에 올린 노래 (듣는 사람이 그 노래에 하트를 누른다). 예전 글이나 곡 풀 밖의 노래면 null */
+export type Bgm = { title: string; url: string; songId: string | null };
+
 export type Post = {
   id: string;
   userId: string;
   nickname: string;
   topic: string | null;
   content: string;
-  bgm: { title: string; url: string } | null;
+  bgm: Bgm | null;
   createdAt: string;
 };
 
@@ -22,10 +25,11 @@ type PostRow = {
   content: string;
   bgm_title: string | null;
   bgm_url: string | null;
+  song_id: string | null;
   created_at: string;
 };
 
-const COLUMNS = 'id, user_id, nickname, topic, content, bgm_title, bgm_url, created_at';
+const COLUMNS = 'id, user_id, nickname, topic, content, bgm_title, bgm_url, song_id, created_at';
 
 function toPost(row: PostRow): Post {
   return {
@@ -34,7 +38,7 @@ function toPost(row: PostRow): Post {
     nickname: row.nickname,
     topic: row.topic,
     content: row.content,
-    bgm: row.bgm_title && row.bgm_url ? { title: row.bgm_title, url: row.bgm_url } : null,
+    bgm: row.bgm_title && row.bgm_url ? { title: row.bgm_title, url: row.bgm_url, songId: row.song_id } : null,
     createdAt: row.created_at,
   };
 }
@@ -76,7 +80,7 @@ export type NewPost = {
   nickname: string;
   topic: string | null;
   content: string;
-  bgm: { title: string; url: string } | null;
+  bgm: Bgm | null;
 };
 
 export async function createPost(supabase: SupabaseClient, post: NewPost): Promise<Post> {
@@ -89,6 +93,7 @@ export async function createPost(supabase: SupabaseClient, post: NewPost): Promi
       content: post.content,
       bgm_title: post.bgm?.title ?? null,
       bgm_url: post.bgm?.url ?? null,
+      song_id: post.bgm?.songId ?? null,
     })
     .select(COLUMNS)
     .single();

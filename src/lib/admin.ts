@@ -1,0 +1,63 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { reasonLabel, type ReportBoard } from '@/lib/reports';
+
+/**
+ * 숨은 관리자 화면(/admin)이 쓰는 서버 함수들 (20261203120000_reports.sql).
+ * 비밀번호는 서버(DB)가 매번 확인하고, 이 기기에는 화면을 연 동안 메모리에만 둔다
+ */
+export type AdminDenied = 'wrong' | 'locked' | 'unset';
+
+export const ADMIN_DENIED_MESSAGE: Record<AdminDenied, string> = {
+  wrong: '비밀번호가 맞지 않아요.',
+  locked: '비밀번호를 여러 번 틀려서 잠겼어요. 10분 뒤에 다시 해 주세요.',
+  unset: '관리자 비밀번호가 아직 정해지지 않았어요.',
+};
+
+export type AdminReport = { reason: string; memo: string | null; createdAt: string };
+
+/** 처리하지 않은 신고가 있는 글 하나 */
+export type AdminItem = {
+  board: ReportBoard;
+  id: string;
+  nickname: string;
+  /** 자유게시판 글 제목 */
+  title: string | null;
+  /** 오늘의 질문 글의 질문 */
+  topic: string | null;
+  content: string;
+  createdAt: string;
+  /** 신고가 3건 모여 자동으로 가려진 시각 */
+  hiddenAt: string | null;
+  reports: AdminReport[];
+};
+
+export async function loadReportQueue(
+  supabase: SupabaseClient,
+  password: string,
+): Promise<{ status: 'ok'; items: AdminItem[] } | { status: AdminDenied }> {
+  const { data, error } = await supabase.rpc('admin_report_queue', { p_password: password });
+  if (error) throw new Error('신고 목록을 불러오지 못했어요.');
+  return data;
+}
+
+/** keep: 문제없음 (가렸던 글이면 다시 보인다) / delete: 글을 지운다 */
+export async function resolveReport(
+  supabase: SupabaseClient,
+  password: string,
+  item: Pick<AdminItem, 'board' | 'id'>,
+  action: 'keep' | 'delete',
+): Promise<'ok' | AdminDenied> {
+  const { data, error } = await supabase.rpc('admin_resolve_report', { p_password: password, p_board: item.board, p_post_id: item.id, p_action: action });
+  if (error) throw new Error('처리하지 못했어요. 잠시 뒤 다시 해 주세요.');
+  return data.status;
+}
+
+/** '부적절한 글 2 · 부적절한 닉네임 1': 많이 나온 이유부터 */
+export function summarizeReasons(reports: AdminReport[]): string {
+  const counts = new Map<string, number>();
+  for (const r of reports) counts.set(reasonLabel(r.reason), (counts.get(reasonLabel(r.reason)) ?? 0) + 1);
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .map(([label, n]) => `${label} ${n}`)
+    .join(' · ');
+}

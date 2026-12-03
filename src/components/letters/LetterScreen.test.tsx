@@ -21,7 +21,7 @@ const LETTER: OpenedLetter = {
   to: '민지',
   from: '동현',
   content: '요즘 이 노래를 들어',
-  song: { title: '비 오는 밤', url: '/samples/sad-3.mp3' },
+  song: { title: '비 오는 밤', url: '/samples/sad-3.mp3', songId: null },
   createdAt: '2026-12-02T01:00:00Z',
   mine: false,
 };

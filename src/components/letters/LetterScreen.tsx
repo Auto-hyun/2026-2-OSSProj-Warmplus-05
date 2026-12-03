@@ -9,6 +9,7 @@ import { AppBar } from '@/components/layout/AppBar';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { formatDotDate } from '@/lib/date';
 import { readLetter, type OpenedLetter } from '@/lib/letters';
+import { sharedSongRef } from '@/lib/songs';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { shareLetter } from './shareLetter';
 
@@ -70,7 +71,7 @@ export function LetterScreen() {
 
         {letter.song && (
           <div className="mt-3 flex items-center gap-3 rounded-[18px] border border-cream-line bg-surface p-3">
-            <PlayButton track={{ title: letter.song.title, url: letter.song.url }} />
+            <PlayButton track={{ title: letter.song.title, url: letter.song.url, song: sharedSongRef(letter.song.songId, letter.song.url) }} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold text-cocoa-900">{letter.song.title}</span>
               <span className="block text-xs text-taupe-500">같이 보낸 노래</span>

@@ -25,7 +25,7 @@ describe.skipIf(!url || !key)('커뮤니티 (Supabase 연결)', () => {
       nickname: '앨리스',
       topic: '오늘 가장 웃겼던 순간은?',
       content: '고양이가 키보드를 밟았어요',
-      bgm: { title: '행복의 노래', url: '/samples/happy-1.mp3' },
+      bgm: { title: '행복의 노래', url: '/samples/happy-1.mp3', songId: null },
     });
     expect(post).toMatchObject({ nickname: '앨리스', bgm: { title: '행복의 노래', url: '/samples/happy-1.mp3' } });
 

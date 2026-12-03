@@ -3,17 +3,18 @@
 import { HeartIcon } from '@phosphor-icons/react';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
+import type { SongRef } from '@/lib/songLikes';
 import { useSongLikes } from '@/lib/useSongLikes';
 
 type Props = {
-  /** 곡 풀 파일 이름 (예: sad-3) */
-  song: string;
+  /** 하트를 누를 노래: 올라간 노래, 또는 처음 누를 때 올릴 내 노래 */
+  song: SongRef;
   title: string;
   /** 순위 화면처럼 좋아요 수를 같이 보여 줄 때 */
   count?: number;
 };
 
-/** 곡 풀 노래의 좋아요. 좋아요 수로 Music Top 10 순위가 정해진다 */
+/** 노래의 좋아요. 좋아요 수로 Music Top 10 순위가 정해진다 */
 export function LikeButton({ song, title, count }: Props) {
   const likes = useSongLikes();
   if (!likes.available) return null;

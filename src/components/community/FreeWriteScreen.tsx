@@ -12,6 +12,7 @@ import { pickableSongs } from '@/lib/songs';
 import { cleanName, isNicknameValid, NICKNAME_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
+import { shareOwnSong } from '@/lib/useSongLikes';
 import { BgmPicker } from './BgmPicker';
 import { NeedsSupabase } from './NeedsSupabase';
 
@@ -57,7 +58,9 @@ export function FreeWriteScreen() {
       }
       // 이름이 아직 없을 때만 내 이름으로 저장한다. 바꾸기로 고친 이름은 이 글에만 쓴다
       if (savedName === null) store.setNickname(nickname);
-      await createFreePost(supabase, { nickname, title, content, bgm: bgm && { title: bgm.title, url: bgm.audioUrl } });
+      // 배경음악으로 붙인 내 노래는 Music Top 10에 올려 두어 읽는 사람이 그 노래에 하트를 누를 수 있게 한다. 못 올려도 글은 올린다
+      const songId = bgm ? await shareOwnSong(supabase, bgm).catch(() => null) : null;
+      await createFreePost(supabase, { nickname, title, content, bgm: bgm && { title: bgm.title, url: bgm.audioUrl, songId } });
       track('post_create', { board: 'free', bgm: Boolean(bgm) });
       toast('글을 올렸어요!');
       // 떠난 화면은 지워지지 않고 숨겨졌다가 다시 열린다(cacheComponents). 다음 글은 빈 칸에서 시작하게 비운다

@@ -1,0 +1,190 @@
+'use client';
+
+import { useState } from 'react';
+import { ArrowClockwiseIcon, LockSimpleIcon } from '@phosphor-icons/react';
+import { AppBar } from '@/components/layout/AppBar';
+import { Button } from '@/components/ui/Button';
+import { toast } from '@/components/ui/Toast';
+import { ADMIN_DENIED_MESSAGE, loadReportQueue, resolveReport, summarizeReasons, type AdminItem } from '@/lib/admin';
+import { timeAgo } from '@/lib/date';
+import { reasonLabel } from '@/lib/reports';
+import { useSupabase } from '@/lib/supabase/useSupabase';
+
+/**
+ * 숨은 관리자 화면: 마음 마을 왼쪽 위 나무 아래 큰 돌을 세 번 누르면 온다.
+ * 비밀번호를 넣으면 신고가 들어온 글을 보고 '문제없음'(가렸던 글은 다시 보임) 또는 '글 삭제'로 처리한다.
+ * 비밀번호는 서버가 매번 확인하고, 화면에서는 메모리에만 둔다 (새로고침하거나 잠그면 다시 넣는다)
+ */
+export function AdminScreen() {
+  const supabase = useSupabase();
+  const [input, setInput] = useState('');
+  const [password, setPassword] = useState<string | null>(null);
+  const [items, setItems] = useState<AdminItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  function lock(message: string | null = null) {
+    setPassword(null);
+    setItems([]);
+    setError(message);
+  }
+
+  async function load(pass: string) {
+    if (!supabase || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await loadReportQueue(supabase, pass);
+      if (result.status === 'ok') {
+        setPassword(pass);
+        setItems(result.items);
+        setInput('');
+      } else lock(ADMIN_DENIED_MESSAGE[result.status]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '신고 목록을 불러오지 못했어요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resolve(item: AdminItem, action: 'keep' | 'delete') {
+    if (!supabase || !password) return;
+    if (action === 'delete' && !window.confirm('이 글을 지울까요? 되돌릴 수 없어요.')) return;
+    try {
+      const status = await resolveReport(supabase, password, item, action);
+      if (status !== 'ok') return lock(ADMIN_DENIED_MESSAGE[status]);
+      setItems((list) => list.filter((i) => i.id !== item.id));
+      toast(action === 'delete' ? '글을 지웠어요.' : item.hiddenAt ? '글을 다시 보이게 했어요.' : '문제없음으로 처리했어요.');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : '처리하지 못했어요.', { tone: 'error' });
+    }
+  }
+
+  return (
+    <>
+      <AppBar
+        title="관리자"
+        backHref="/map"
+        right={
+          password !== null && (
+            <>
+              <button type="button" aria-label="새로고침" onClick={() => load(password)} disabled={busy} className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5">
+                <ArrowClockwiseIcon size={22} aria-hidden />
+              </button>
+              <button type="button" aria-label="잠그기" onClick={() => lock()} className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5">
+                <LockSimpleIcon size={22} aria-hidden />
+              </button>
+            </>
+          )
+        }
+      />
+      <div className="px-4 pb-16">
+        {supabase === null ? (
+          <p className="pt-10 text-center text-sm text-taupe-500">Supabase 설정이 없어서 열 수 없어요.</p>
+        ) : password === null ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (input) void load(input);
+            }}
+            className="flex flex-col items-center pt-10 text-center"
+          >
+            <p className="font-bold text-cocoa-900">운영진만 들어올 수 있어요</p>
+            <label className="mt-5 w-full">
+              <span className="sr-only">관리자 비밀번호</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="관리자 비밀번호"
+                className="h-12 w-full rounded-2xl border border-cream-line bg-surface px-4 text-base text-cocoa-900"
+              />
+            </label>
+            {error && (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <Button type="submit" disabled={!input || busy || !supabase} className="mt-4 w-full">
+              {busy ? '확인하는 중…' : '들어가기'}
+            </Button>
+          </form>
+        ) : (
+          <>
+            <p className="pt-2 text-[15px] font-bold text-cocoa-900">
+              처리할 신고 <span className="text-leaf-600">{items.length}</span>건
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-taupe-500">신고가 3건 모인 글은 자동으로 가려지고 맨 위에 올라와요.</p>
+            {error && (
+              <p role="alert" className="mt-2 text-sm text-danger">
+                {error}
+              </p>
+            )}
+            {items.length === 0 ? (
+              <p className="py-12 text-center text-sm text-taupe-500">처리할 신고가 없어요.</p>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {items.map((item) => (
+                  <li key={item.id}>
+                    <ReportedPost item={item} onResolve={(action) => resolve(item, action)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** 신고된 글 하나: 어디 글인지, 가려졌는지, 글 내용, 신고 이유와 적힌 내용, 처리 버튼 */
+function ReportedPost({ item, onResolve }: { item: AdminItem; onResolve: (action: 'keep' | 'delete') => void }) {
+  const memos = item.reports.filter((r) => r.memo);
+
+  return (
+    <article className="rounded-[24px] border border-cream-line bg-surface p-4">
+      <p className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="rounded-md bg-cream px-1.5 py-0.5 font-semibold text-taupe-500">{item.board === 'posts' ? '오늘의 질문' : '자유게시판'}</span>
+        {item.hiddenAt ? (
+          <span className="rounded-md bg-peach-200 px-1.5 py-0.5 font-semibold text-cocoa-900">자동으로 가려짐</span>
+        ) : (
+          <span className="rounded-md bg-leaf-600/15 px-1.5 py-0.5 font-semibold text-leaf-600">보이는 중</span>
+        )}
+        <span className="font-bold text-danger">신고 {item.reports.length}건</span>
+      </p>
+      <p className="mt-3 flex items-baseline gap-2">
+        <span className="truncate text-sm font-bold text-cocoa-900">{item.nickname}</span>
+        <time dateTime={item.createdAt} className="shrink-0 text-xs text-taupe-500">
+          {timeAgo(item.createdAt)}
+        </time>
+      </p>
+      {item.title && <h3 className="mt-2 text-[15px] font-bold break-words text-cocoa-900">{item.title}</h3>}
+      {item.topic && <p className="mt-2 text-[13px] text-taupe-500">질문: {item.topic}</p>}
+      <p className="mt-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-cocoa-900">{item.content}</p>
+
+      <div className="mt-3 rounded-2xl bg-cream px-3 py-2.5 text-[13px] text-cocoa-900">
+        <p className="font-semibold">{summarizeReasons(item.reports)}</p>
+        {memos.length > 0 && (
+          <ul className="mt-1.5 space-y-1 text-taupe-500">
+            {memos.map((r) => (
+              <li key={r.createdAt + r.memo} className="break-words">
+                “{r.memo}” <span className="text-xs">· {reasonLabel(r.reason)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="mt-3 flex gap-2">
+        <Button variant="secondary" onClick={() => onResolve('keep')} className="h-11 flex-1 text-sm">
+          {item.hiddenAt ? '다시 보이기' : '문제없음'}
+        </Button>
+        <Button variant="secondary" onClick={() => onResolve('delete')} className="h-11 flex-1 text-sm text-danger!">
+          글 삭제
+        </Button>
+      </div>
+    </article>
+  );
+}

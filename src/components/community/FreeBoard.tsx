@@ -11,9 +11,11 @@ import { toast } from '@/components/ui/Toast';
 import { timeAgo } from '@/lib/date';
 import { deleteFreePost, FREE_PAGE_SIZE, listFreePosts, type FreePost } from '@/lib/freeBoard';
 import { isOurSongUrl } from '@/lib/music/pool';
+import { sharedSongRef } from '@/lib/songs';
 import { currentUserId } from '@/lib/supabase/browser';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { NeedsSupabase } from './NeedsSupabase';
+import { ReportButton } from './ReportButton';
 
 type Feed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; posts: FreePost[]; more: boolean };
 
@@ -140,6 +142,7 @@ export function FreePostCard({ post, mine, onDelete }: { post: FreePost; mine: b
             <TrashIcon size={18} aria-hidden />
           </button>
         )}
+        {!mine && <ReportButton board="free_posts" postId={post.id} ownerId={post.userId} />}
       </header>
       <h3 className="mt-3 text-[16px] leading-snug font-bold break-words text-cocoa-900">{post.title}</h3>
       <p className={`mt-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-cocoa-900 ${long && !open ? 'line-clamp-4' : ''}`}>{post.content}</p>
@@ -158,7 +161,7 @@ export function FreePostCard({ post, mine, onDelete }: { post: FreePost; mine: b
             <p className="truncate text-sm font-bold text-cocoa-900">{post.bgm.title}</p>
             <p className="text-xs text-taupe-500">같이 듣는 노래</p>
           </div>
-          <PlayButton track={{ title: post.bgm.title, url: post.bgm.url }} size="sm" tone="soft" />
+          <PlayButton track={{ title: post.bgm.title, url: post.bgm.url, song: sharedSongRef(post.bgm.songId, post.bgm.url) }} size="sm" tone="soft" />
         </div>
       )}
     </article>

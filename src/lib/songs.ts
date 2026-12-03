@@ -1,5 +1,8 @@
 import { getTest, getTestResult } from '@/data/tests';
 import { getWord } from '@/data/words';
+import { poolSongAt } from '@/lib/music/pool';
+import { songRequestFor } from '@/lib/music/prompt';
+import type { SongRef } from '@/lib/songLikes';
 import type { AppState, Song } from '@/lib/storage/types';
 
 /** 마이페이지 '내 노래'에 보이는 곡: 저장한 곡만 */
@@ -21,4 +24,28 @@ export function sourceLabel(song: Song): string {
   const { testId, resultId } = song.source;
   const test = getTest(testId);
   return `유형: ${(test && getTestResult(test, resultId)?.name) ?? resultId}`;
+}
+
+/**
+ * 작곡할 때 붙은 이름: 고른 감정 단어(또는 테스트 유형)로 지은 이름이고, 한 번에 나온 두 번째 곡부터 ' #2'.
+ * 내 노래에서 이름을 바꿔도 이 이름은 그대로다 (Music Top 10에는 이 이름으로 오른다)
+ */
+export function originalTitle(song: Song): string {
+  const base = songRequestFor(song.source)?.title;
+  if (!base) return song.title;
+  // 샘플 곡 id는 '작업 id-곡 번호' (lib/music/sample.ts)
+  const n = song.mode === 'sample' ? Number(/-(\d+)$/.exec(song.id)?.[1] ?? 1) : 1;
+  return n > 1 ? `${base} #${n}` : base;
+}
+
+/** 내 노래의 하트: 곡 풀 노래만. 처음 누르면 작곡 때 이름으로 Music Top 10에 올린다 */
+export function ownSongRef(song: Song): SongRef | undefined {
+  const pool = poolSongAt(song.audioUrl);
+  return pool && { file: pool.file, own: originalTitle(song) };
+}
+
+/** 글·편지에 붙은 노래의 하트: 올린 노래 id가 있고 곡 풀 노래일 때만 */
+export function sharedSongRef(id: string | null | undefined, url: string): SongRef | undefined {
+  const pool = poolSongAt(url);
+  return id && pool ? { id, file: pool.file } : undefined;
 }

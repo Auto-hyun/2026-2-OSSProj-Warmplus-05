@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NICKNAME_ADJECTIVES, NICKNAME_NOUNS } from '@/data/nicknames';
 import { seededShuffle } from '@/lib/random';
+import { renameSongMaker } from '@/lib/songLikes';
 import { type AppStore, cleanName, isNicknameValid } from '@/lib/storage/store';
 
 /**
@@ -16,7 +17,8 @@ export const NICKNAME_KEY = 'omok:nickname-key';
 /** 저장소를 못 쓰는 브라우저에서 이번 방문 동안 쓸 열쇠 */
 let visitKey: string | undefined;
 
-function deviceKey(): string {
+/** 이 기기의 열쇠. 게스트가 맡은 이름과 게스트로 올린 노래(Music Top 10)의 주인 표시로, 이 기기에서 카카오 로그인하면 회원 계정으로 넘어간다 */
+export function deviceKey(): string {
   try {
     const saved = localStorage.getItem(NICKNAME_KEY);
     if (saved) return saved;
@@ -78,5 +80,7 @@ export async function saveNickname(supabase: SupabaseClient | null, store: Pick<
   if (!isNicknameValid(name)) return 'invalid';
   if (supabase && (await claimNickname(supabase, name)) === 'taken') return 'taken';
   store.setNickname(name);
+  // Music Top 10에 올린 노래의 작곡가 이름도 바꾼다. 못 바꿔도 이름 저장은 그대로 둔다 (다음에 노래를 올릴 때 다시 맞춘다)
+  if (supabase) renameSongMaker(supabase, cleanName(name)).catch(() => {});
   return 'ok';
 }

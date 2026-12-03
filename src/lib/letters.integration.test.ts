@@ -25,7 +25,7 @@ describe.skipIf(!url || !key)('온기 우체국 편지 (Supabase 연결)', () =>
       to: ' 민지 ',
       from: ' 동현 ',
       content: ' 요즘 이 노래를 자주 들어\n같이 듣자 ',
-      song: { title: '비 오는 밤', url: '/samples/sad-3.mp3' },
+      song: { title: '비 오는 밤', url: '/samples/sad-3.mp3', songId: null },
     });
     expect(sent).toMatchObject({ to: '민지', from: '동현', content: '요즘 이 노래를 자주 들어\n같이 듣자', song: { title: '비 오는 밤', url: '/samples/sad-3.mp3' } });
 

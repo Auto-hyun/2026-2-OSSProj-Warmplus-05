@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { AudioProvider } from '@/components/audio/AudioProvider';
 import { sendLetter } from '@/lib/letters';
 import { getBrowserStore } from '@/lib/storage/useApp';
+import { shareOwnSong } from '@/lib/useSongLikes';
 import { LetterWriteScreen } from './LetterWriteScreen';
 
 const replace = vi.fn();
@@ -16,6 +17,10 @@ vi.mock('@/lib/supabase/useSupabase', () => ({ useSupabase: () => ({}) }));
 vi.mock('@/lib/letters', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/letters')>()),
   sendLetter: vi.fn(async () => ({ id: '3f2a6c1e-8b4d-4e2a-9c7f-1a2b3c4d5e6f' })),
+}));
+vi.mock('@/lib/useSongLikes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/useSongLikes')>()),
+  shareOwnSong: vi.fn(async () => 'song-1'),
 }));
 
 const store = getBrowserStore();
@@ -58,9 +63,11 @@ describe('편지 쓰기', () => {
         to: '민지',
         from: '동현',
         content: '요즘 이 노래를 들어',
-        song: { title: '우울의 노래', url: '/samples/sad-3.mp3' },
+        // 같이 보내는 노래는 Music Top 10에 올린 노래 id를 담는다 (받는 사람이 그 노래에 하트를 누른다)
+        song: { title: '우울의 노래', url: '/samples/sad-3.mp3', songId: 'song-1' },
       }),
     );
+    expect(shareOwnSong).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 's1' }));
     expect(replace).toHaveBeenCalledWith('/letter?id=3f2a6c1e-8b4d-4e2a-9c7f-1a2b3c4d5e6f');
     // 숨겨 두었다 다시 열릴 화면은 빈 칸으로
     expect(screen.getByLabelText('내용')).toHaveValue('');

@@ -1,9 +1,11 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AudioProvider } from '@/components/audio/AudioProvider';
 import { Toaster } from '@/components/ui/Toast';
 import { createPost } from '@/lib/community';
 import { NICKNAME_TAKEN } from '@/lib/nickname';
 import { getBrowserStore } from '@/lib/storage/useApp';
+import { shareOwnSong } from '@/lib/useSongLikes';
 import { WriteScreen } from './WriteScreen';
 
 vi.mock('next/navigation', () => ({
@@ -18,6 +20,10 @@ vi.mock('@/lib/supabase/useSupabase', () => ({ useSupabase: () => ({ rpc }) }));
 vi.mock('@/lib/community', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/community')>()),
   createPost: vi.fn(async () => ({})),
+}));
+vi.mock('@/lib/useSongLikes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/useSongLikes')>()),
+  shareOwnSong: vi.fn(async () => 'song-1'),
 }));
 
 const store = getBrowserStore();
@@ -115,5 +121,51 @@ describe('오늘의 질문 글쓰기: 올린 뒤', () => {
 
     await post('두 번째 이야기');
     await waitFor(() => expect(createPost).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ content: '두 번째 이야기' })));
+  });
+});
+
+describe('오늘의 질문 글쓰기: 배경음악', () => {
+  beforeEach(() => {
+    store.clearRecords();
+    store.setNickname('동현');
+    vi.mocked(createPost).mockClear();
+    vi.mocked(shareOwnSong).mockClear();
+    // 내 노래 하나: '우울'로 만들고 '새벽 산책'으로 이름을 바꿔 저장했다
+    store.addPending({ taskId: 't1', title: '우울의 노래', source: { kind: 'words', words: ['gloom'] }, mode: 'sample' });
+    store.completePending('t1', [{ id: 't1-1', audioUrl: '/samples/sad-3.mp3', duration: null, temporary: false }]);
+    store.renameSong('t1-1', '새벽 산책');
+    store.setSongSaved('t1-1', true);
+  });
+
+  async function postWithSong() {
+    render(
+      <AudioProvider>
+        <WriteScreen />
+      </AudioProvider>,
+    );
+    await userEvent.click(screen.getByRole('radio', { name: /새벽 산책/ }));
+    await post('같이 들어요');
+  }
+
+  it('배경음악으로 붙인 내 노래를 Music Top 10에 올리고, 글에 그 노래 id를 담는다', async () => {
+    await postWithSong();
+    await waitFor(() =>
+      expect(createPost).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ bgm: { title: '새벽 산책', url: '/samples/sad-3.mp3', songId: 'song-1' } }),
+      ),
+    );
+    expect(shareOwnSong).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: 't1-1' }));
+  });
+
+  it('노래를 올리지 못해도 글은 배경음악과 함께 올린다 (그 노래에만 하트가 없다)', async () => {
+    vi.mocked(shareOwnSong).mockRejectedValueOnce(new Error('노래를 올리지 못했어요.'));
+    await postWithSong();
+    await waitFor(() =>
+      expect(createPost).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ bgm: { title: '새벽 산책', url: '/samples/sad-3.mp3', songId: null } }),
+      ),
+    );
   });
 });

@@ -9,7 +9,8 @@ export const FREE_TITLE_MAX = 40;
 export const FREE_CONTENT_MAX = 1000;
 export const FREE_PAGE_SIZE = 20;
 
-export type FreeBgm = { title: string; url: string };
+/** songId: Music Top 10에 올린 노래 (듣는 사람이 그 노래에 하트를 누른다). 예전 글이나 곡 풀 밖의 노래면 null */
+export type FreeBgm = { title: string; url: string; songId: string | null };
 
 export type FreePost = {
   id: string;
@@ -32,10 +33,11 @@ type FreePostRow = {
   content: string;
   bgm_title: string | null;
   bgm_url: string | null;
+  song_id: string | null;
   created_at: string;
 };
 
-const COLUMNS = 'id, user_id, nickname, title, content, bgm_title, bgm_url, created_at';
+const COLUMNS = 'id, user_id, nickname, title, content, bgm_title, bgm_url, song_id, created_at';
 
 const length = (s: string) => Array.from(s.trim()).length;
 
@@ -56,7 +58,7 @@ function toFreePost(row: FreePostRow): FreePost {
     nickname: row.nickname,
     title: row.title,
     content: row.content,
-    bgm: row.bgm_title && row.bgm_url ? { title: row.bgm_title, url: row.bgm_url } : null,
+    bgm: row.bgm_title && row.bgm_url ? { title: row.bgm_title, url: row.bgm_url, songId: row.song_id } : null,
     createdAt: row.created_at,
   };
 }
@@ -92,6 +94,7 @@ export async function createFreePost(supabase: SupabaseClient, post: NewFreePost
       content: post.content.trim(),
       bgm_title: post.bgm?.title ?? null,
       bgm_url: post.bgm?.url ?? null,
+      song_id: post.bgm?.songId ?? null,
     })
     .select(COLUMNS)
     .single();
