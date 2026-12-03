@@ -7,6 +7,7 @@ import { FreePostCard } from '@/components/community/FreeBoard';
 import { PostCard } from '@/components/community/PostCard';
 import { toast } from '@/components/ui/Toast';
 import { Empty } from '@/components/ui/Empty';
+import { LoadingCards } from '@/components/ui/Loading';
 import { deletePost, listMyPosts, type Post } from '@/lib/community';
 import { deleteFreePost, listMyFreePosts, type FreePost } from '@/lib/freeBoard';
 import { useSupabase } from '@/lib/supabase/useSupabase';
@@ -35,7 +36,7 @@ export function MyPosts() {
   }, [supabase]);
 
   if (supabase === null) return <Empty>커뮤니티가 아직 연결되지 않았어요.</Empty>;
-  if (supabase === undefined || posts === null) return <div className="h-24 animate-pulse rounded-3xl bg-line/60" />;
+  if (supabase === undefined || posts === null) return <LoadingCards count={1} label="내가 쓴 글을 불러오는 중" />;
   if (posts === 'error') return <Empty>내가 쓴 글을 불러오지 못했어요.</Empty>;
   if (posts.length === 0) {
     return (

@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
 import { TOUR_KEYS } from '@/lib/onboarding';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { SpotlightTour, type TourStep } from '@/components/layout/SpotlightTour';
-import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, MAP_WIDTH, PLACES, placeStyle, SKY } from './village';
+import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, MAP_FRAME_WIDTH, PLACES, placeStyle, SKY } from './village';
 
 /**
  * 이름표 그림(public/village/name-sign.webp, 480×161)을 9분할로 늘린다. 원본 기준 위 44px(고리 포함)·아래 28px·양옆 90px는 그대로 두고
@@ -69,8 +69,9 @@ export function MapScreen() {
 
   return (
     // 휴대폰 한 화면에 고정: 스크롤되지 않는다. 지도는 아래 여백(MAP_BOTTOM) 위에 붙고, 남는 위쪽은 하늘색으로 이어진다.
-    // 틀 폭을 지도 폭(MAP_WIDTH)에 맞춰, PC처럼 짧은 창에서 지도가 작아져도 양옆에 하늘색 띠가 남지 않는다
-    <section ref={sectionRef} aria-label="마음 마을" className="group relative mx-auto -mb-44 h-dvh overflow-hidden" style={{ background: SKY, width: MAP_WIDTH }}>
+    // 틀 폭을 지도 폭(MAP_FRAME_WIDTH)에 맞춰, PC처럼 짧은 창에서 지도가 작아져도 양옆에 하늘색 띠가 남지 않는다
+    // 지도 위로 남는 자리(아주 키 큰 휴대폰)는 지도 그림 맨 위와 같은 하늘색(SKY)이라 띠로 보이지 않고, iOS 상태 표시줄 색과도 이어진다
+    <section ref={sectionRef} aria-label="마음 마을" className="group relative mx-auto -mb-44 h-dvh overflow-hidden" style={{ background: SKY, width: MAP_FRAME_WIDTH }}>
       {/* 휴대폰 맨 위(상태 표시줄 자리)를 하늘색으로 칠하게 한다. iOS Safari 26은 화면 위 가장자리 가운데에 있는 고정(fixed) 요소의 바탕색으로
           상태 표시줄 자리와 그 아래 흐린 띠를 칠하고, 그런 요소가 없으면 페이지 바탕색(크림)으로 칠해 하늘 위쪽이 뿌옇게 보인다.
           Safari 세로 화면은 상태 표시줄 여백이 0이고 10px 이하로 얇은 요소는 읽지 않으므로, 여백과 상관없이 제목 위 12px까지 덮는다.
@@ -79,19 +80,31 @@ export function MapScreen() {
       <span
         aria-hidden
         className="pointer-events-none fixed inset-x-0 top-0 z-10 mx-auto max-w-[480px]"
-        style={{ background: SKY, width: MAP_WIDTH, height: 'calc(env(safe-area-inset-top) + 12px)' }}
+        style={{ background: SKY, width: MAP_FRAME_WIDTH, height: 'calc(env(safe-area-inset-top) + 12px)' }}
       />
       {/* 제목은 누르는 곳이 아니라 터치가 아래 지도로 지나간다 (짧은 화면에서 제목 밑에 깔린 오목이네도 눌리게). 내 기록 · 내 정보 버튼만 받는다 */}
       <header
         className={cn(
-          'pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-20 grid grid-cols-[48px_1fr_48px] items-start px-3',
+          'pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-20 grid grid-cols-[48px_minmax(0,1fr)_48px] items-start px-3',
           'group-data-[arrived]:motion-safe:animate-[village-arrive_0.5s_ease-out_both]',
         )}
       >
         <span aria-hidden />
-        <div className="text-center [text-shadow:0_1px_6px_rgba(255,249,239,0.9)]">
-          <h1 className="text-[28px] leading-tight font-bold text-cocoa-900">마음 마을</h1>
-          <p className="mt-0.5 text-[14px] whitespace-nowrap text-cocoa-900">마음이 가는 곳으로, 천천히 걸어봐요</p>
+        {/* 그림 위 글씨가 잘 보이게: 글씨를 두루마리(public/village/title-scroll.webp) 위에 얹는다.
+            두루마리가 가운데 칸보다 넓어 양옆 칸으로 넘치니 폭을 고정하고 가운데에 둔다 (오른쪽 끝은 내 정보 버튼 아래로 조금 겹친다) */}
+        <div className="relative isolate flex h-[80px] w-[304px] flex-col items-center justify-center justify-self-center text-center">
+          <Image
+            src="/village/title-scroll.webp"
+            alt=""
+            width={720}
+            height={190}
+            loading="eager"
+            sizes="304px"
+            draggable={false}
+            className="no-save absolute inset-0 -z-10 size-full [filter:drop-shadow(0_6px_8px_rgba(80,55,20,0.28))]"
+          />
+          <h1 className="text-[23px] leading-[1.1] font-bold text-cocoa-900">마음 마을</h1>
+          <p className="mt-0.5 text-[12px] leading-tight whitespace-nowrap text-cocoa-900/90">마음이 가는 곳으로, 천천히 걸어봐요</p>
         </div>
         {/* 홈과 같은 보라색 버튼: 누르면 내 기록 · 내 정보 아래 시트가 올라온다 (시트는 body에 떠서 헤더 움직임과 상관없다) */}
         <MeButton className="pointer-events-auto -mt-2 justify-self-end" />
@@ -99,14 +112,12 @@ export function MapScreen() {
 
       {/* 지도: 아래 여백 위에 붙여 폭에 맞추되, 화면이 짧으면 위 하늘을 잘라 내고 그래도 모자라면 작아진다 (MAP_BOX_STYLE) */}
       <nav aria-label="마음 마을 장소" className="absolute left-1/2 isolate -translate-x-1/2" style={MAP_BOX_STYLE}>
-        <Image src="/village/village-map.webp" alt="" fill preload sizes="480px" className="-z-10 object-cover" />
-        {/* 그림 위 끝을 하늘색으로 부드럽게 이어 붙인다. 위 끝에 나뭇가지가 걸쳐 있어 짧게 둔다 (길면 잎까지 하늘색으로 바래 흐릿해 보인다) */}
-        <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[3%]" style={{ background: `linear-gradient(${SKY}, transparent)` }} />
+        <Image src="/village/village-map-v3.webp" alt="" fill preload sizes="480px" draggable={false} className="no-save -z-10 object-cover" />
         {/* 지도 아래 여백: 그림 아랫부분을 거울처럼 뒤집어 이어 붙여 바닥(개울·풀)이 끊기지 않게 한다 (전환 화면에도 같은 것이 있다) */}
         <span aria-hidden className="absolute inset-x-0 top-full -z-10 overflow-hidden" style={{ height: MAP_BOTTOM }}>
           <span className="absolute top-0 left-0 w-full -scale-y-100" style={{ aspectRatio: MAP_BOX_STYLE.aspectRatio }}>
             {/* 첫 화면에 보이고 위 지도 그림과 같은 주소라 lazy면 Next가 지도 그림을 LCP 경고로 잘못 본다 */}
-            <Image src="/village/village-map.webp" alt="" fill loading="eager" sizes="480px" className="object-cover" />
+            <Image src="/village/village-map-v3.webp" alt="" fill loading="eager" sizes="480px" draggable={false} className="no-save object-cover" />
           </span>
         </span>
 
@@ -122,7 +133,7 @@ export function MapScreen() {
                   sizes="200px"
                   draggable={false}
                   className={cn(
-                    'h-auto w-full origin-[50%_90%] select-none [filter:drop-shadow(0_8px_10px_rgba(80,55,20,0.22))]',
+                    'no-save h-auto w-full origin-[50%_90%] [filter:drop-shadow(0_8px_10px_rgba(80,55,20,0.22))]',
                     'group-data-[arrived]:motion-safe:animate-[place-bob_0.55s_cubic-bezier(.3,.6,.4,1)_both]',
                   )}
                   style={{ animationDelay: `${0.05 + i * 0.08}s` }}

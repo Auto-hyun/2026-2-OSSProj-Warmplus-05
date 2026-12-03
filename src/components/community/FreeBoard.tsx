@@ -5,6 +5,7 @@ import { MusicNotesSimpleIcon, TrashIcon } from '@phosphor-icons/react';
 import { PlayButton } from '@/components/audio/PlayButton';
 import { Omok } from '@/components/omok/Omok';
 import { Button } from '@/components/ui/Button';
+import { LoadingCards } from '@/components/ui/Loading';
 import { FRIEND_TINTS, FriendAvatar, friendFor } from '@/components/ui/FriendAvatar';
 import { toast } from '@/components/ui/Toast';
 import { timeAgo } from '@/lib/date';
@@ -66,13 +67,7 @@ export function FreeBoard() {
   let body;
   if (supabase === null) body = <NeedsSupabase />;
   else if (supabase === undefined || feed.status === 'loading')
-    body = (
-      <div aria-label="글을 불러오는 중" className="space-y-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-28 animate-pulse rounded-[24px] bg-line/60" />
-        ))}
-      </div>
-    );
+    body = <LoadingCards label="글을 불러오는 중" />;
   else if (feed.status === 'error')
     body = (
       <div className="flex flex-col items-center rounded-[24px] border border-cream-line bg-surface px-5 py-8 text-center">
