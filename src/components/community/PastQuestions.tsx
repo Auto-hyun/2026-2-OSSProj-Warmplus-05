@@ -9,6 +9,7 @@ import { formatKoreanDate, type DayKey } from '@/lib/date';
 import { cn } from '@/lib/cn';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { PostCard } from './PostCard';
+import { ReportButton } from './ReportButton';
 
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -162,7 +163,7 @@ export function PastQuestions({ today, onClose }: { today: DayKey; onClose: () =
               <ul className="space-y-3">
                 {group.posts.map((post) => (
                   <li key={post.id}>
-                    <PostCard post={post} />
+                    <PostCard post={post} right={<ReportButton board="posts" postId={post.id} ownerId={post.userId} />} />
                   </li>
                 ))}
               </ul>

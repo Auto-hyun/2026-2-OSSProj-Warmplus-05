@@ -13,6 +13,7 @@ import { isOurSongUrl } from '@/lib/music/pool';
 import { currentUserId } from '@/lib/supabase/browser';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { NeedsSupabase } from './NeedsSupabase';
+import { ReportButton } from './ReportButton';
 
 type Feed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; posts: FreePost[]; more: boolean };
 
@@ -145,6 +146,7 @@ export function FreePostCard({ post, mine, onDelete }: { post: FreePost; mine: b
             <TrashIcon size={18} aria-hidden />
           </button>
         )}
+        {!mine && <ReportButton board="free_posts" postId={post.id} ownerId={post.userId} />}
       </header>
       <h3 className="mt-3 text-[16px] leading-snug font-bold break-words text-cocoa-900">{post.title}</h3>
       <p className={`mt-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-cocoa-900 ${long && !open ? 'line-clamp-4' : ''}`}>{post.content}</p>

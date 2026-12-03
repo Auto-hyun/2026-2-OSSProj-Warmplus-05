@@ -17,6 +17,7 @@ import { FreeBoard } from './FreeBoard';
 import { NeedsSupabase } from './NeedsSupabase';
 import { PastQuestions } from './PastQuestions';
 import { PostCard } from './PostCard';
+import { ReportButton } from './ReportButton';
 
 type Feed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; posts: Post[]; more: boolean };
 
@@ -127,7 +128,7 @@ export function CommunityScreen() {
             <ul className="space-y-3">
               {todayGroup.posts.map((post) => (
                 <li key={post.id}>
-                  <PostCard post={post} />
+                  <PostCard post={post} right={<ReportButton board="posts" postId={post.id} ownerId={post.userId} />} />
                 </li>
               ))}
             </ul>
