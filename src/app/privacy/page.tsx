@@ -38,6 +38,11 @@ const STORED: { when: string; what: string; where: string }[] = [
     where: '서버(Supabase)에 저장해요. Music Top 10에는 노래별 좋아요 수만 보여요.',
   },
   {
+    when: '내 노래에 좋아요를 누르거나 글·편지에 붙일 때',
+    what: '그 노래(곡과 작곡할 때 붙은 제목), 닉네임, 올린 사람을 구분하는 계정 번호와 기기마다 만든 무작위 번호(게스트)',
+    where: '서버(Supabase)에 저장해요. 좋아요를 받으면 Music Top 10에 제목과 지금 닉네임이 작곡가로 보여요.',
+  },
+  {
     when: '카카오로 로그인할 때',
     what: '카카오 회원 번호, 닉네임, 프로필 사진·이메일(동의한 경우)과 내 마음 기록, 심리테스트 결과, 저장한 노래, 닉네임·생일',
     where: '서버(Supabase)의 내 계정에 저장하고, 나만 볼 수 있어요.',
@@ -50,7 +55,7 @@ const STORED: { when: string; what: string; where: string }[] = [
 ];
 
 const PROCESSORS: { name: string; job: string; place: string }[] = [
-  { name: 'Supabase', job: '커뮤니티 글, 편지, 좋아요, 닉네임 명단, 계정 기록, 이용 통계 저장', place: '일본(도쿄)' },
+  { name: 'Supabase', job: '커뮤니티 글, 편지, 좋아요와 올린 노래, 닉네임 명단, 계정 기록, 이용 통계 저장', place: '일본(도쿄)' },
   { name: 'Vercel', job: '웹 서비스 운영', place: '미국 등' },
   { name: 'Anthropic', job: '오목이 대화의 답 만들기 (Claude API)', place: '미국' },
   { name: '카카오', job: '카카오 로그인', place: '대한민국' },
@@ -122,6 +127,7 @@ export default function PrivacyPage() {
             <li>커뮤니티 글, 보낸 편지: 직접 지울 때까지</li>
             <li>신고 기록: 신고한 글이 지워질 때까지</li>
             <li>좋아요: 취소할 때까지</li>
+            <li>올린 노래와 작곡가 이름: 서비스를 운영하는 동안 보관하고, 운영이 끝나면 지워요</li>
             <li>닉네임 명단: 이미 올린 글의 이름과 겹치지 않게, 이름을 바꿔도 서비스를 운영하는 동안 보관하고 운영이 끝나면 지워요</li>
             <li>이용 통계: 서비스를 운영하는 동안 보관하고, 운영이 끝나면 지워요</li>
             <li>브라우저에 저장된 기록: 브라우저 데이터를 지우면 사라져요</li>
