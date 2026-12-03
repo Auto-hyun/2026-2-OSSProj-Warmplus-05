@@ -82,6 +82,12 @@ export function MapScreen() {
         className="pointer-events-none fixed inset-x-0 top-0 z-10 mx-auto max-w-[480px]"
         style={{ background: SKY, width: MAP_FRAME_WIDTH, height: 'calc(env(safe-area-inset-top) + 12px)' }}
       />
+      {/* 위 띠가 지도 그림(구름·나뭇잎)을 가로로 뚝 자른 것처럼 보이지 않게, 띠 아래에서 하늘색이 그림 속으로 서서히 흐려진다 */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-10 h-12"
+        style={{ background: `linear-gradient(${SKY}, ${SKY}00)` }}
+      />
       {/* 제목은 누르는 곳이 아니라 터치가 아래 지도로 지나간다 (짧은 화면에서 제목 밑에 깔린 오목이네도 눌리게). 내 기록 · 내 정보 버튼만 받는다 */}
       <header
         className={cn(
@@ -101,7 +107,7 @@ export function MapScreen() {
             loading="eager"
             sizes="304px"
             draggable={false}
-            className="no-save absolute inset-0 -z-10 size-full [filter:drop-shadow(0_6px_8px_rgba(80,55,20,0.28))]"
+            className="no-save absolute inset-0 -z-10 size-full"
           />
           <h1 className="text-[23px] leading-[1.1] font-bold text-cocoa-900">마음 마을</h1>
           <p className="mt-0.5 text-[12px] leading-tight whitespace-nowrap text-cocoa-900/90">마음이 가는 곳으로, 천천히 걸어봐요</p>
