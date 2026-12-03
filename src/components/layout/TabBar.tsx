@@ -7,9 +7,8 @@ import { ENTER_HOME_EVENT, markVillageArrival } from '@/components/map/village';
 import { VillageTransition, type DoorDirection } from '@/components/map/VillageTransition';
 import { ArtIcon } from '@/components/ui/RoundButton';
 import { cn } from '@/lib/cn';
-
-/** 지도 안 장소들: 왼쪽 위 뒤로 가기가 지도로 이어지니 바를 숨긴다 */
-const MAP_PLACES = ['/create', '/community', '/tests'];
+// 지도 안 장소들: 왼쪽 위 뒤로 가기가 지도로 이어지니 바를 숨긴다
+import { MAP_PLACES } from './routes';
 
 /** 진행 중인 문 전환: 방향과, 도착 화면이 열려 걷히는 중인지 */
 type Run = { direction: DoorDirection; leaving: boolean } | null;
