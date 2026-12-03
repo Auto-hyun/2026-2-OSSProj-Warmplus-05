@@ -11,7 +11,7 @@ export const MAP_BOTTOM = 'calc(env(safe-area-inset-bottom) + 20px)';
 
 /**
  * 지도 폭: 화면을 꽉 채운다. 보이는 높이(아래 여백과 PC의 제목 자리를 뺀 만큼)를 그림이 모자라지 않게 덮을 만큼은 크게(화면이 아이폰보다 길쭉하면 양옆이 조금 잘림),
- * 화면이 짧으면 위 하늘을 --sky-crop(globals.css: 휴대폰 12%, PC 25%)까지 잘라 낸 뒤 그래도 모자라면 작아진다. 제목은 그림 위에 얹으니 위에 비워 두는 자리(--village-top)는 0이다
+ * 화면이 짧으면 위 하늘을 --sky-crop(globals.css: 휴대폰 20%, PC 25%)까지 잘라 낸 뒤 그래도 모자라면 작아진다. 제목은 그림 위에 얹으니 위에 비워 두는 자리(--village-top)는 0이다
  */
 const MAP_VISIBLE = `(100dvh - ${MAP_BOTTOM} - var(--village-top, 0px))`;
 export const MAP_WIDTH = `min(max(100%, calc(${MAP_VISIBLE} * ${MAP_W / MAP_H})), calc(${MAP_VISIBLE} * ${MAP_W / MAP_H} / (1 - var(--sky-crop, 0.12))))`;
