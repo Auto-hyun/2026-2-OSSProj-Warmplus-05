@@ -70,7 +70,8 @@ function myRows(ranking: RankedSong[], songs: Song[]): Row[] {
       sub: shown === saved.title ? null : shown,
       rank: hit?.rank ?? null,
       likes: hit?.r.likes ?? 0,
-      like: hit ? { id: hit.r.id, file: song.file } : { file: song.file, own: shown },
+      // 하트는 내 노래로 누른다: 이번에 처음 누를 때 한 번 다시 올려 순위의 제목도 작곡 때 이름으로 맞춘다
+      like: { file: song.file, own: originalTitle(saved) },
     });
   }
   const order = (row: Row) => row.rank ?? Number.MAX_SAFE_INTEGER;

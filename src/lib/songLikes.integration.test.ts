@@ -124,6 +124,10 @@ describe.skipIf(!url || !key)('올린 노래와 Music Top 10 (Supabase 연결)',
     expect((await listMySharedSongs(guest)).get('sad-6')).toBe(left);
     expect(await rowOf(moved)).toMatchObject({ likes: 1, maker: '회원' });
     expect((await songRanking(m.client)).find((row) => row.id === moved)?.mine).toBe(true);
+    // 게스트 때 누른 하트도 회원의 하트가 되어, 다시 눌러도 같은 사람의 하트는 하나다
+    expect(await listMyLikes(m.client)).toContain(moved);
+    await likeSong(m.client, moved);
+    expect((await rowOf(moved))?.likes).toBe(1);
     // 다시 불러도 더 옮길 것이 없다
     expect(await adoptGuestSongs(m.client, device)).toBe(0);
   });
@@ -145,6 +149,29 @@ describe.skipIf(!url || !key)('올린 노래와 Music Top 10 (Supabase 연결)',
 
     await deletePost(writer, post.id);
     await deleteFreePost(writer, free.id);
+    await deleteLetter(writer, letter.id);
+  });
+
+  it('글·편지에는 글쓴이가 올린, 그 곡 파일의 노래 id만 남는다 (다른 노래로 하트를 돌리지 못한다)', async () => {
+    const writer = newClient();
+    const other = newClient();
+    const mine = await shareSong(writer, 'calm-8', '평온의 노래', '글쓴이', crypto.randomUUID());
+    const mySad = await shareSong(writer, 'sad-8', '우울의 노래', '글쓴이', crypto.randomUUID());
+    const theirs = await shareSong(other, 'calm-8', '평온과 안도의 노래', '다른 사람', crypto.randomUUID());
+    const url = '/samples/calm-8.mp3';
+
+    const kept = await createPost(writer, { nickname: '글쓴이', topic: null, content: '내 노래', bgm: { title: '평온', url, songId: mine } });
+    const someoneElses = await createPost(writer, { nickname: '글쓴이', topic: null, content: '남의 노래', bgm: { title: '평온', url, songId: theirs } });
+    const otherFile = await createFreePost(writer, { nickname: '글쓴이', title: '다른 곡', content: '곡 파일이 다른 노래', bgm: { title: '평온', url, songId: mySad } });
+    const letter = await sendLetter(writer, { to: '친구', from: '글쓴이', content: '들어 봐', song: { title: '평온', url, songId: theirs } });
+    expect(kept.bgm?.songId).toBe(mine);
+    expect(someoneElses.bgm?.songId).toBeNull();
+    expect(otherFile.bgm?.songId).toBeNull();
+    expect(letter.song?.songId).toBeNull();
+
+    await deletePost(writer, kept.id);
+    await deletePost(writer, someoneElses.id);
+    await deleteFreePost(writer, otherFile.id);
     await deleteLetter(writer, letter.id);
   });
 });
