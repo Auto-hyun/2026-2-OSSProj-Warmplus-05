@@ -10,17 +10,15 @@ export const TOP_SIZE = 10;
 
 export type RankedSong = { song: PoolSong; likes: number };
 
-/** 순위 행 중 곡 풀에 있는 곡만, TOP_SIZE곡까지 */
+/** 순위 행 중 곡 풀에 있는 곡만, 서버가 준 순서대로 (몇 곡을 보여 줄지는 화면이 정한다: Top 10 탭, 11위부터 탭) */
 export function toRanking(rows: { song: string; likes: number }[]): RankedSong[] {
-  return rows
-    .flatMap((row) => {
-      const song = poolSong(row.song);
-      return song ? [{ song, likes: row.likes }] : [];
-    })
-    .slice(0, TOP_SIZE);
+  return rows.flatMap((row) => {
+    const song = poolSong(row.song);
+    return song ? [{ song, likes: row.likes }] : [];
+  });
 }
 
-/** 순위에서 받아 오는 줄 수: 서버가 주는 최대(50). 곡 풀에 없는 이름(빠진 곡, 누가 일부러 넣은 가짜 이름)이 위를 차지해도 10곡을 채우도록 넉넉히 */
+/** 순위에서 받아 오는 줄 수: 서버가 주는 최대(50). 곡 풀에 없는 이름(빠진 곡, 누가 일부러 넣은 가짜 이름)은 빼고 보여 준다 */
 const RANKING_ROWS = 50;
 
 export async function songRanking(supabase: SupabaseClient): Promise<RankedSong[]> {

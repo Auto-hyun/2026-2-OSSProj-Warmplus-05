@@ -2,7 +2,8 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
 import { LikeButton } from '@/components/audio/LikeButton';
 import { PlayButton } from '@/components/audio/PlayButton';
 import { NeedsSupabase } from '@/components/community/NeedsSupabase';
@@ -10,17 +11,88 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { getMood } from '@/data/moods';
 import { cn } from '@/lib/cn';
-import { songRanking, type RankedSong } from '@/lib/songLikes';
+import { poolSongAt, type PoolSong } from '@/lib/music/pool';
+import { songRanking, TOP_SIZE, type RankedSong } from '@/lib/songLikes';
+import { savedSongs } from '@/lib/songs';
+import type { Song } from '@/lib/storage/types';
+import { useApp } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { likedSongsNow, useSongLikes } from '@/lib/useSongLikes';
 
 /** base: 순위를 불러온 순간 내가 좋아요한 곡. 그 뒤에 누른 하트만큼 개수를 더하고 뺀다 */
 type Feed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; ranking: RankedSong[]; base: ReadonlySet<string> };
 
-/** Music Top 10: 좋아요를 많이 받은 곡 풀 노래. 순서는 화면을 열 때 정하고, 하트를 눌러도 자리는 그대로 둔다 */
+/** 순위 보기 탭. 주소 ?view=rest · ?view=mine (게시판 탭 ?board=와 같은 방식) */
+const VIEWS = [
+  { value: 'top', label: 'Top 10', href: '/top10' },
+  { value: 'rest', label: '11위부터', href: '/top10?view=rest' },
+  { value: 'mine', label: '내 노래', href: '/top10?view=mine' },
+] as const;
+type View = (typeof VIEWS)[number]['value'];
+
+const LIST_LABEL: Record<View, string> = { top: '좋아요 순위', rest: '좋아요 순위 11위부터', mine: '내 노래 순위' };
+
+/** 목록 한 줄. rank: 순위 (좋아요를 아직 못 받은 내 노래는 null) */
+type Row = { song: PoolSong; title: string; sub: string; rank: number | null; likes: number };
+
+/** 순위 행: 여럿이 같이 보는 곡 풀 이름과 감정 */
+const rankRow = ({ song, likes }: RankedSong, rank: number): Row => ({ song, title: song.title, sub: getMood(song.mood).label, rank, likes });
+
+/**
+ * 내 노래: 저장한 곡 중 곡 풀 노래(같은 곡은 한 줄)를 내가 붙인 이름으로, 순위가 높은 곡부터.
+ * 좋아요를 아직 못 받은 곡은 저장한 순서대로 뒤에. 아랫줄은 순위에서 보이는 이름
+ */
+function myRows(ranking: RankedSong[], songs: Song[]): Row[] {
+  const ranked = new Map(ranking.map((r, i) => [r.song.file, { rank: i + 1, likes: r.likes }]));
+  const rows = new Map<string, Row>();
+  for (const saved of songs) {
+    const song = poolSongAt(saved.audioUrl);
+    if (!song || rows.has(song.file)) continue;
+    const r = ranked.get(song.file);
+    rows.set(song.file, { song, title: saved.title, sub: song.title, rank: r?.rank ?? null, likes: r?.likes ?? 0 });
+  }
+  const order = (row: Row) => row.rank ?? Number.MAX_SAFE_INTEGER;
+  return [...rows.values()].sort((a, b) => order(a) - order(b));
+}
+
+const NOTE = 'rounded-[24px] border border-dashed border-cream-line px-4 py-8 text-center text-sm leading-relaxed text-taupe-500';
+
+const CREATE_LINK = (
+  <Link href="/create" className="mt-3 inline-block font-semibold text-leaf-600 underline underline-offset-2">
+    노래 만들러 가기
+  </Link>
+);
+
+const EMPTY: Record<View, ReactNode> = {
+  top: (
+    <p className={NOTE}>
+      아직 좋아요를 받은 노래가 없어요.
+      <br />
+      노래를 들으며 재생 구슬을 눌러 하트를 누르면 순위에 올라요.
+      <br />
+      {CREATE_LINK}
+    </p>
+  ),
+  rest: <p className={NOTE}>아직 11위부터는 노래가 없어요.</p>,
+  mine: (
+    <p className={NOTE}>
+      아직 저장한 노래가 없어요.
+      <br />
+      {CREATE_LINK}
+    </p>
+  ),
+};
+
+/**
+ * Music Top 10: 좋아요를 많이 받은 곡 풀 노래. 탭으로 Top 10 · 11위부터 · 내 노래(저장한 노래의 순위)를 본다.
+ * 세 탭이 한 번 불러온 순위를 나눠 쓰고, 순서는 화면을 열 때 정해 하트를 눌러도 자리는 그대로 둔다
+ */
 export function Top10Screen() {
+  const param = useSearchParams().get('view');
+  const view: View = param === 'rest' || param === 'mine' ? param : 'top';
   const supabase = useSupabase();
   const likes = useSongLikes();
+  const mySongs = useApp(savedSongs);
   const [feed, setFeed] = useState<Feed>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -38,7 +110,7 @@ export function Top10Screen() {
 
   let body;
   if (supabase === null) body = <NeedsSupabase />;
-  else if (supabase === undefined || feed.status === 'loading')
+  else if (supabase === undefined || feed.status === 'loading' || !mySongs)
     body = (
       <div aria-label="순위를 불러오는 중" className="space-y-2">
         {[0, 1, 2, 3, 4].map((i) => (
@@ -62,45 +134,77 @@ export function Top10Screen() {
         </Button>
       </div>
     );
-  else if (feed.ranking.length === 0)
-    body = (
-      <p className="rounded-[24px] border border-dashed border-cream-line px-4 py-8 text-center text-sm leading-relaxed text-taupe-500">
-        아직 좋아요를 받은 노래가 없어요.
-        <br />
-        노래를 들으며 재생 구슬을 눌러 하트를 누르면 순위에 올라요.
-        <br />
-        <Link href="/create" className="mt-3 inline-block font-semibold text-leaf-600 underline underline-offset-2">
-          노래 만들러 가기
-        </Link>
-      </p>
-    );
-  else
-    body = (
-      <ol aria-label="좋아요 순위" className="space-y-2">
-        {feed.ranking.map(({ song, likes: count }, i) => {
-          const mood = getMood(song.mood);
-          const now = count + Number(likes.liked(song.file)) - Number(feed.base.has(song.file));
-          return (
-            <li key={song.file} className="flex items-center gap-3 rounded-[18px] border border-cream-line bg-surface py-2 pr-1.5 pl-3">
-              <span className={cn('w-6 shrink-0 text-center text-[17px] font-bold whitespace-nowrap tabular-nums', i < 3 ? 'text-leaf-600' : 'text-taupe-500')}>{i + 1}</span>
-              <Image src={mood.marble} alt="" width={160} height={160} sizes="40px" className="size-10 shrink-0" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-bold text-cocoa-900">{song.title}</span>
-                <span className="block text-xs text-taupe-500">{mood.label}</span>
-              </span>
-              <PlayButton track={{ title: song.title, url: song.url }} size="sm" tone="soft" />
-              <LikeButton song={song.file} title={song.title} count={now} />
-            </li>
-          );
-        })}
-      </ol>
-    );
+  else {
+    const { ranking, base } = feed;
+    const rows =
+      view === 'mine'
+        ? myRows(ranking, mySongs)
+        : view === 'rest'
+          ? ranking.slice(TOP_SIZE).map((r, i) => rankRow(r, TOP_SIZE + i + 1))
+          : ranking.slice(0, TOP_SIZE).map((r, i) => rankRow(r, i + 1));
+    // 순위 칸은 두 자리가 들어가는 너비, 세 자리(100위~)가 있으면 더 넓게. 앱 전체가 overflow-wrap:anywhere라 숫자 줄바꿈도 막는다
+    const wide = rows.some((row) => (row.rank ?? 0) >= 100);
+    body =
+      rows.length === 0 ? (
+        EMPTY[view]
+      ) : (
+        <ol aria-label={LIST_LABEL[view]} className="space-y-2">
+          {rows.map(({ song, title, sub, rank, likes: count }) => {
+            const now = count + Number(likes.liked(song.file)) - Number(base.has(song.file));
+            return (
+              <li key={song.file} className="flex items-center gap-3 rounded-[18px] border border-cream-line bg-surface py-2 pr-1.5 pl-3">
+                <span
+                  className={cn(
+                    'shrink-0 text-center text-[17px] font-bold whitespace-nowrap tabular-nums',
+                    wide ? 'w-9' : 'w-6',
+                    rank !== null && rank <= 3 ? 'text-leaf-600' : 'text-taupe-500',
+                  )}
+                >
+                  {rank ?? (
+                    <>
+                      <span aria-hidden>–</span>
+                      <span className="sr-only">순위 없음</span>
+                    </>
+                  )}
+                </span>
+                <Image src={getMood(song.mood).marble} alt="" width={160} height={160} sizes="40px" className="size-10 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-bold text-cocoa-900">{title}</span>
+                  <span className="block truncate text-xs text-taupe-500">{sub}</span>
+                </span>
+                <PlayButton track={{ title, url: song.url }} size="sm" tone="soft" />
+                <LikeButton song={song.file} title={title} count={now} />
+              </li>
+            );
+          })}
+        </ol>
+      );
+  }
 
   return (
     <>
       <PageHeader title="Music Top 10" />
       <Image src="/village/stage.webp" alt="" width={600} height={522} preload sizes="176px" className="mx-auto h-auto w-44" />
-      <div className="px-4 pt-3 pb-4">{body}</div>
+      <div className="space-y-3 px-4 pt-3 pb-4">
+        <nav aria-label="순위 보기" className="flex rounded-[17px] border border-cream-line bg-bg p-1">
+          {VIEWS.map((v) => (
+            <Link
+              key={v.value}
+              href={v.href}
+              replace
+              scroll={false}
+              aria-current={view === v.value ? 'page' : undefined}
+              className={cn(
+                'inline-flex h-10 flex-1 items-center justify-center rounded-[14px] text-[15px] font-bold transition-colors',
+                view === v.value ? 'bg-leaf-600 text-white' : 'text-taupe-500 active:bg-black/5',
+              )}
+            >
+              {v.label}
+            </Link>
+          ))}
+        </nav>
+        {body}
+      </div>
     </>
   );
 }
