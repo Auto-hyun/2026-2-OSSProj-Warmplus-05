@@ -67,7 +67,12 @@ export function MapScreen() {
         )}
       >
         <span aria-hidden />
-        <div className="text-center [text-shadow:0_1px_6px_rgba(255,249,239,0.9)]">
+        {/* 그림 위 글씨가 잘 보이게: 글씨 뒤에 반투명 크림빛을 둥글게 깔고, 글씨 테두리에 옅은 빛 */}
+        <div className="relative isolate text-center [text-shadow:0_1px_2px_rgba(255,249,239,0.95),0_0_10px_rgba(255,249,239,0.9)]">
+          <span
+            aria-hidden
+            className="absolute -inset-x-5 -inset-y-2 -z-10 rounded-[999px] bg-[radial-gradient(closest-side,rgba(255,249,239,0.85),rgba(255,249,239,0.55)_60%,rgba(255,249,239,0))]"
+          />
           <h1 className="text-[28px] leading-tight font-bold text-cocoa-900">마음 마을</h1>
           <p className="mt-0.5 text-[14px] whitespace-nowrap text-cocoa-900">마음이 가는 곳으로, 천천히 걸어봐요</p>
         </div>
