@@ -82,7 +82,7 @@ export function Top10Screen() {
           const now = count + Number(likes.liked(song.file)) - Number(feed.base.has(song.file));
           return (
             <li key={song.file} className="flex items-center gap-3 rounded-[18px] border border-cream-line bg-surface py-2 pr-1.5 pl-3">
-              <span className={cn('w-5 shrink-0 text-center text-[17px] font-bold tabular-nums', i < 3 ? 'text-leaf-600' : 'text-taupe-500')}>{i + 1}</span>
+              <span className={cn('w-6 shrink-0 text-center text-[17px] font-bold whitespace-nowrap tabular-nums', i < 3 ? 'text-leaf-600' : 'text-taupe-500')}>{i + 1}</span>
               <Image src={mood.marble} alt="" width={160} height={160} sizes="40px" className="size-10 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-bold text-cocoa-900">{song.title}</span>
