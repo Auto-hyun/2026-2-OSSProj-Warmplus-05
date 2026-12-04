@@ -86,7 +86,7 @@ function Runner({ test }: { test: PsychTest }) {
   if (!started) {
     return (
       <>
-        <TestHeader title="마음 탐색 숲" back="/tests" />
+        <TestHeader title={test.title} back="/tests" />
         <Body
           footer={
             <button type="button" onClick={() => setStarted(true)} className={primary}>
@@ -189,7 +189,7 @@ function Runner({ test }: { test: PsychTest }) {
 
   return (
     <>
-      <TestHeader title="마음 탐색 숲" back={back} />
+      <TestHeader title={test.title} back={back} />
       <Body
         align="top"
         footer={

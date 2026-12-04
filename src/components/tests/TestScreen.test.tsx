@@ -131,6 +131,13 @@ describe('심리테스트: 이전·다음 문항 버튼과 진행 바', () => {
     expect(saved.answers?.[test.questions.length - 2]).toEqual({ q: q.text, a: q.choices[1].label });
   });
 
+  it('맨 위 제목은 숲 이름이 아니라 테스트 이름', () => {
+    render(<TestScreen testId={test.id} />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(test.title);
+    answerUntil(0);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(test.title);
+  });
+
   it('진행 바에 문항마다 멈추는 동그라미가 있다', () => {
     render(<TestScreen testId={test.id} />);
     answerUntil(0);
