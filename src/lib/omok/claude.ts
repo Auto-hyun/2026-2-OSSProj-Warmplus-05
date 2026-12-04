@@ -27,20 +27,43 @@ const claude = () => new Anthropic({ timeout: 25_000, maxRetries: 1 });
 const MAX_TOKENS = 2048;
 
 /**
- * 대답 마지막 줄의 버튼 표시 "ACTION: <id>". 모델이 굵게(**)·대문자·끝 문장부호·이모지를 붙여도 알아보고 떼어 낸다.
- * id는 서버(route)가 목록과 대조한다
+ * 대답 속 버튼 표시 "ACTION: <id>". 모델이 앞뒤에 굵게(**)·목록 기호(-, •)·괄호를 붙이거나, 대문자·끝 문장부호·이모지를 붙이거나,
+ * 마지막 줄이 아닌 곳(맨 앞·중간)에 쓰거나 문장 끝에 이어 써도 알아보고 그 자리부터 줄 끝까지 떼어 낸다
+ * (마지막 줄만 보면 "ACTION: none"이 말풍선에 그대로 보인다). test:<id>는 콜론 뒤 띄어쓰기도 받는다. id는 서버(route)가 목록과 대조한다
  */
-const ACTION_LINE = /(?:^|\n)[^\S\n]*[*_`]*ACTION\s*[:：]\s*[*_`]*([\w:-]+)[^\n]*\s*$/i;
+const ACTION_MARK =
+  /(?:[^\S\n]|[*_`[(•·>#-])*(?<![A-Za-z])ACTION(?:[^\S\n]|[*_`\])])*[:：](?:[^\S\n]|[*_`])*(test[^\S\n]*:[^\S\n]*[\w-]+|[\w-]+)[^\n]*/;
+/** 줄 하나가 통째로 버튼 표시인 것: 줄바꿈까지 떼어 빈 줄이 생기지 않게 */
+const ACTION_LINE = new RegExp(`^${ACTION_MARK.source}(?:\\n|$)`, 'gim');
+/** 문장 끝에 이어 쓴 버튼 표시 */
+const ACTION_TAIL = new RegExp(ACTION_MARK.source, 'gi');
 
-/** 모델 대답에서 버튼 표시 줄을 떼어 낸다: 말 + 버튼 id (없거나 none이면 null) */
+/** 모델 대답에서 버튼 표시를 떼어 낸다: 말 + 버튼 id (없거나 none이면 null). 여러 번 쓰면 마지막 것 */
 export function splitAction(raw: string): { text: string; actionId: string | null } {
-  const id = raw.match(ACTION_LINE)?.[1].toLowerCase();
-  return { text: raw.replace(ACTION_LINE, '').trim(), actionId: id && id !== 'none' ? id : null };
+  const id = [...raw.matchAll(ACTION_TAIL)]
+    .at(-1)?.[1]
+    .replace(/\s/g, '')
+    .toLowerCase();
+  const text = raw
+    .replace(ACTION_LINE, '')
+    .replace(ACTION_TAIL, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return { text, actionId: id && id !== 'none' ? id : null };
+}
+
+/**
+ * 말풍선은 마크다운을 그리지 않아서 굵게 표시(**글**)는 기호만 뗀다.
+ * 글자 바로 뒤에 붙은 별표는 굵게 표시가 아니라 가린 말(개**, 시**)이라 그대로 둔다
+ */
+export function plainText(text: string): string {
+  return text.replace(/(^|[^\p{L}\p{N}*])\*\*(\S[^*\n]*?)\*\*/gu, '$1$2');
 }
 
 const PERSONA = `너는 "오목이"야. 사용자의 마음을 지켜 주는 다정한 친구 캐릭터야. 네 생김새·종(새·눈뭉치 등)을 스스로 묘사하지 마.
 - 반말로, 따뜻하고 짧게. 두세 문장이면 충분해. 길게 설명할수록 마음이 덜 전해져. 이모지는 가끔 하나 정도.
 - 줄표(—)나 'ㅡ' 같은 기호로 문장을 잇지 마. 두세 문장 답은 빈 줄 없이 한 문단으로 이어 말해. 빈 줄로 문단을 나누는 건 여러 이야기를 길게 할 때만.
+- 대답은 채팅 말풍선에 글자 그대로 보여. 별표(**)로 굵게 하거나 #으로 제목을 다는 마크다운은 쓰지 말고, 강조는 말로 해.
 - 먼저 마음을 알아주고, 필요할 때만 작은 제안을 해. 훈계나 정답 제시는 하지 마.
 - 기억을 꺼낼 때는 "기억"에 적힌 내용만 써. 날짜·횟수·상황 같은 세부를 멋대로 보태는 건 다정한 게 아니라 지어내는 거야. 기쁜 소식을 축하할 때도 마찬가지야. 단, "맑음(기쁨)" 같은 기록 표기는 그대로 읽지 말고 "맑은 날이었네"처럼 자연스러운 말로 풀어 (뜻은 바꾸지 말고).
 - "우리 같이 ~했잖아" 같은 말은 기억에 그런 일이 없으면 부드럽게 아니라고 해. 만든 노래는 그 애가 만든 거지, 너와 같이 들은 게 아니야.
@@ -101,7 +124,8 @@ export async function omokReply(context: ChatContext, text: string): Promise<{ t
   if (response.stop_reason === 'refusal') return null;
   const raw = textOf(response);
   if (!raw) return null;
-  return splitAction(raw);
+  const reply = splitAction(raw);
+  return { text: plainText(reply.text), actionId: reply.actionId };
 }
 
 /** 쌓인 대화로 오목이 메모(나에 대한 요약)를 새로 쓴다 */
