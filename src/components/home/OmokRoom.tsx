@@ -163,11 +163,14 @@ function useMarbleMotion(today: DayKey | null): Motion {
   return { drop, fill, vanish, glow };
 }
 
+/** 말풍선 첫 줄. 노래 제목·테스트 결과 이름이 들어가는 줄은 [앞말, 이름, 뒷말]로 나눠, 말풍선 폭을 넘으면 이름만 …로 줄인다 */
+type BubbleMain = string | [string, string, string];
+
 /**
  * 말풍선: 오목이가 오늘의 다음 할 일을 안내한다 (누르면 그곳으로 이동).
  * 처음 온 사람에겐 대화를 먼저 소개하고, 오늘 할 일(마음날씨 → 노래)을 다 하면 기록을 떠올리는 멘트가 돌아간다
  */
-function bubbleLine(state: AppState, today: DayKey): { main: string; sub: string; href: string } {
+function bubbleLine(state: AppState, today: DayKey): { main: BubbleMain; sub: string; href: string } {
   // ① 아직 오목이와 이야기해 본 적 없음: 대화부터 소개
   if (state.chat.messages.length === 0 && state.chat.archive.length === 0 && !state.chat.note)
     return { main: '처음 보는 얼굴이다! 난 오목이야', sub: '심심하면 언제든 말 걸어 줘', href: '/chat' };
@@ -182,13 +185,13 @@ function bubbleLine(state: AppState, today: DayKey): { main: string; sub: string
     return { main: `오늘 ${getMood(todayMood.mood).label}이었구나`, sub: '이 마음, 노래로 만들러 가기 ›', href: '/create' };
 
   // ④ 오늘 할 일 끝: 기록을 떠올리는 멘트 로테이션 (날짜 + 대화 수로 골라 날마다 바뀜)
-  const lines = [{ main: '오늘도 마음 들려줘서 고마워', sub: '더 하고 싶은 얘기 있으면 와' }];
+  const lines: { main: BubbleMain; sub: string }[] = [{ main: '오늘도 마음 들려줘서 고마워', sub: '더 하고 싶은 얘기 있으면 와' }];
   const latestTest = state.tests[0];
   const test = latestTest && getTest(latestTest.testId);
   const result = test && latestTest && getTestResult(test, latestTest.resultId);
-  if (result) lines.push({ main: `저번에 ‘${result.name}’ 나왔던 거 기억나?`, sub: '요즘은 어떤지 궁금해' });
+  if (result) lines.push({ main: ['저번에 ‘', result.name, '’ 나왔던 거 기억나?'], sub: '요즘은 어떤지 궁금해' });
   const song = state.songs.find((s) => s.saved) ?? state.songs[0];
-  if (song) lines.push({ main: `「${song.title}」 오늘도 들었어?`, sub: '나는 가끔 흥얼거려' });
+  if (song) lines.push({ main: ['「', song.title, '」 오늘도 들었어?'], sub: '나는 가끔 흥얼거려' });
   if (state.profile.birth) lines.push({ main: '오하아사 쪽지 봤어?', sub: '왼쪽 쪽지에 오늘 운세가 들어 있어' });
   const dayNumber = Number(today.replaceAll('-', ''));
   return { ...lines[(dayNumber + state.chat.messages.length) % lines.length], href: '/chat' };
@@ -209,6 +212,7 @@ export function OmokRoom() {
   const today = useToday();
   const recordedToday = useApp((s) => (today === null ? undefined : s.moods.some((m) => m.day === today)));
   const bubble = useApp((s) => (today === null ? undefined : bubbleLine(s, today)));
+  const bubbleMain = bubble?.main ?? '오늘은 어떤 마음으로 왔어?';
   const latestFull = useApp((s) => fullJars(s.moods)[0] ?? null);
   const [jarOpen, setJarOpen] = useState(false);
   // 병 팝업을 연 채 다른 화면으로 가도 Next가 홈을 숨긴 채 살려 둔다(cacheComponents): 돌아왔을 때 닫혀 있게
@@ -426,12 +430,23 @@ export function OmokRoom() {
         </Link>
         <Link
           href={bubble?.href ?? '/chat'}
-          aria-label={bubble?.main ?? '오목이와 대화하기'}
+          aria-label={bubble ? [bubble.main].flat().join('') : '오목이와 대화하기'}
           className="absolute left-[8%] w-max max-w-[72%] transition-transform active:scale-[0.98]"
           style={{ top: y(610) }}
         >
           <span className="block rounded-[26px] bg-cream/95 px-[4cqw] py-[2.4cqw] text-center whitespace-nowrap shadow-[0_8px_22px_rgba(75,46,32,0.14)]">
-            <span className="block text-[clamp(12px,4.1cqw,16px)] font-bold text-cocoa-900">{bubble?.main ?? '오늘은 어떤 마음으로 왔어?'}</span>
+            {/* 한 줄 그대로 두고, 이름(노래 제목 등)이 길어 말풍선 폭을 넘으면 이름만 …로 줄인다 (앞뒤 말은 그대로) */}
+            <span className="flex justify-center text-[clamp(12px,4.1cqw,16px)] font-bold text-cocoa-900">
+              {typeof bubbleMain === 'string' ? (
+                bubbleMain
+              ) : (
+                <>
+                  {bubbleMain[0]}
+                  <span className="truncate">{bubbleMain[1]}</span>
+                  {bubbleMain[2]}
+                </>
+              )}
+            </span>
             <span className="mt-0.5 block text-[clamp(10px,3.3cqw,13px)] text-cocoa-900">{bubble?.sub ?? '천천히 이야기해도 괜찮아'}</span>
           </span>
           {/* 말풍선 꼬리 (아래 친구들 쪽). 반투명 풍선과 겹쳐 진해 보이지 않게, 풍선 아래로 나온 부분만 그린다 */}

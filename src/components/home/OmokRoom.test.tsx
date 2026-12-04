@@ -1,5 +1,5 @@
 import { Activity } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { todayKey } from '@/lib/date';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { OmokRoom } from './OmokRoom';
@@ -90,5 +90,30 @@ describe('홈 구슬 연출', () => {
     rerender(room('hidden'));
     rerender(room('visible'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('오목이 말풍선', () => {
+  afterEach(() => store.forgetOmok());
+
+  // 말풍선은 한 줄(줄바꿈 없음)이고 폭이 정해져 있어, 이름이 길면 글자가 풍선 밖으로 넘쳤다
+  it.each([
+    { line: '노래 멘트', name: '비 오는 날 창가에 앉아 듣는 아주 긴 노래 제목', tests: [], chats: 1, full: '「비 오는 날 창가에 앉아 듣는 아주 긴 노래 제목」 오늘도 들었어?' },
+    { line: '테스트 멘트', name: '혼자 삭이는 금고형', tests: [{ testId: 'upset-style', resultId: 'd', at: '2026-12-01T00:00:00Z' }], chats: 2, full: '저번에 ‘혼자 삭이는 금고형’ 나왔던 거 기억나?' },
+  ])('$line: 이름이 길어 말풍선을 넘으면 이름만 …로 줄이고, 앞뒤 말과 화면 읽기 이름은 그대로 둔다', async ({ name, tests, chats, full }) => {
+    // 한국 12월 4일. 오늘 할 일(마음날씨·노래)을 다 한 날의 멘트는 날짜와 대화 수로 고른다
+    vi.setSystemTime(new Date('2026-12-04T03:00:00Z'));
+    const at = new Date().toISOString();
+    const song = { id: 's1', title: tests.length ? '평온의 노래' : name, audioUrl: '/samples/calm-1.mp3', duration: 120, temporary: false, mode: 'sample' as const, source: { kind: 'words' as const, words: ['평온'] }, createdAt: at, saved: true };
+    store.replaceRecords({ profile: { nickname: '동현', birth: null }, moods: [{ day: todayKey(), mood: 'calm', source: 'daily', at }], tests, savedSongs: [song] });
+    for (let i = 0; i < chats; i++) store.addChatMessage({ role: 'user', text: '안녕' });
+
+    render(<OmokRoom />);
+    await wait(0);
+
+    const bubble = screen.getByRole('link', { name: full });
+    expect(bubble).toHaveTextContent(full);
+    // 이름만 따로 줄어드는 칸에 있다 (줄어들면 끝이 …)
+    expect(within(bubble).getByText(name)).toHaveClass('truncate');
   });
 });
