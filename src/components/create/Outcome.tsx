@@ -23,7 +23,6 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
   }
 
   const songs = outcome.songIds.map((id) => allSongs.find((s) => s.id === id)).filter((s) => s !== undefined);
-  const sample = songs.some((s) => s.mode === 'sample');
   const temporary = songs.some((s) => s.temporary);
 
   return (
@@ -46,12 +45,6 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
         <br />
         저장하지 않은 노래는 새 노래를 만들면 사라져요.
       </p>
-      {/* 개발할 때만 보이는 안내: 배포에서는 늘 샘플(곡 풀) 모드라 사용자에게는 보이지 않는다 */}
-      {sample && process.env.NODE_ENV !== 'production' && (
-        <p className="rounded-2xl bg-cream px-4 py-3 text-[13px] leading-relaxed text-cocoa-900">
-          샘플 곡이에요. Suno를 연결하면 새로 작곡해요.
-        </p>
-      )}
       {temporary && (
         <p className="rounded-2xl bg-line px-4 py-3 text-sm leading-relaxed text-ink-600">
           저장하지 못해서 2주 뒤에는 들을 수 없어요.
