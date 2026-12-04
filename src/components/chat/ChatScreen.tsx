@@ -570,14 +570,15 @@ function ChatList({
 
   return (
     <div role="dialog" aria-modal="true" aria-label="대화 목록" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5" onClick={onClose}>
-      <div className="flex max-h-[85dvh] w-full max-w-[400px] flex-col rounded-3xl bg-bg p-4" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-1 pb-3">
+      {/* 높이는 보이는 화면 기준(%): 키보드가 올라온 채 열어도 목록 창이 키보드 뒤로 넘치지 않게 */}
+      <div className="flex max-h-[85%] w-full max-w-[400px] flex-col rounded-3xl bg-bg p-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 items-center justify-between px-1 pb-3">
           <h2 className="text-lg font-bold text-cocoa-900">대화 목록</h2>
           <button type="button" aria-label="닫기" onClick={onClose} className="grid size-9 place-items-center rounded-xl text-taupe-500 active:bg-black/5">
             <XIcon size={20} aria-hidden />
           </button>
         </div>
-        <Button onClick={onNew} disabled={current?.length === 0} className="w-full gap-1.5">
+        <Button onClick={onNew} disabled={current?.length === 0} className="w-full shrink-0 gap-1.5">
           <PlusIcon size={18} aria-hidden />새 대화 시작하기
         </Button>
         {items.length === 0 ? (
