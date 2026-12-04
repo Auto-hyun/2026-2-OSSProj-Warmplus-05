@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeftIcon, CheckIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react';
 import { getTest, getTestResult, type PsychTest, type TestResult } from '@/data/tests';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 import { cn } from '@/lib/cn';
@@ -65,12 +65,12 @@ function Runner({ test }: { test: PsychTest }) {
   const router = useRouter();
   const store = useStore();
   const [started, setStarted] = useState(false);
-  const [picks, setPicks] = useState<number[]>([]);
+  // 지금 보는 문항과 문항마다 고른 선택지 번호. 이전 문항으로 돌아가도 뒤 문항의 답은 남아서 '다음 문항'으로 다시 갈 수 있다
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<number[]>([]);
   // 이 테스트를 전에 했으면 가장 최근 결과 (기록은 최근 것이 앞)
   const lastRecord = useApp((s) => s.tests.find((r) => r.testId === test.id) ?? null);
   const last = lastRecord ? getTestResult(test, lastRecord.resultId) : undefined;
-  // 지금 문항에서 고른 선택지 (잠깐 표시했다가 자동으로 다음 문항으로)
-  const [selected, setSelected] = useState<number | null>(null);
   // 넘어가는 중 연타 방지
   const pending = useRef(false);
   // 고른 뒤 다음 문항으로 넘기는 타이머: 뒤로 가거나 화면을 떠나면(Next가 숨겨 둔다) 취소해야 넘어간 문항·결과 저장이 되살아나지 않는다
@@ -79,7 +79,6 @@ function Runner({ test }: { test: PsychTest }) {
     () => () => {
       clearTimeout(advance.current);
       pending.current = false;
-      setSelected(null);
     },
     [],
   );
@@ -127,71 +126,119 @@ function Runner({ test }: { test: PsychTest }) {
     );
   }
 
-  const index = picks.length;
   const total = test.questions.length;
   const question = test.questions[index];
+  const chosen = answers[index];
+  /** 진행 바에서 i번째 문항 자리 (첫 문항 0% ~ 마지막 문항 100%) */
+  const stop = (i: number) => `${(i / (total - 1)) * 100}%`;
+
+  /** 결과를 내서 저장하고 결과 화면으로 */
+  function finish(all: number[]) {
+    const result = resultFor(test, all);
+    // 문항별로 고른 답도 저장한다: 오목이가 대화에서 나를 떠올리는 재료
+    const saved = all.map((choice, qi) => ({ q: test.questions[qi].text, a: test.questions[qi].choices[choice].label }));
+    store.saveTestResult(test.id, result.id, result.mood, saved);
+    track('test_complete', { testId: test.id, resultId: result.id, ...(result.mood ? { mood: result.mood } : {}) });
+    router.replace(`/tests/${test.id}?result=${result.id}`);
+  }
+
+  /** 다음 문항으로 (마지막 문항이면 결과) */
+  function forward(all: number[]) {
+    if (index < total - 1) setIndex(index + 1);
+    else finish(all);
+  }
+
+  /** 고른 뒤 넘어가려던 것을 멈춘다 (이전·다음 버튼, 뒤로) */
+  function cancelAdvance() {
+    clearTimeout(advance.current);
+    pending.current = false;
+  }
 
   /** 선택지를 누르면 잠깐 선택 표시를 보여 주고 바로 다음 문항(마지막이면 결과)으로 */
   function pick(i: number) {
     if (pending.current) return;
     pending.current = true;
-    setSelected(i);
+    const all = [...answers];
+    all[index] = i;
+    setAnswers(all);
     advance.current = setTimeout(() => {
       pending.current = false;
-      const all = [...picks, i];
-      if (all.length < total) {
-        setPicks(all);
-        setSelected(null);
-        return;
-      }
-      const result = resultFor(test, all);
-      // 문항별로 고른 답도 저장한다: 오목이가 대화에서 나를 떠올리는 재료
-      const answers = all.map((choice, qi) => ({ q: test.questions[qi].text, a: test.questions[qi].choices[choice].label }));
-      store.saveTestResult(test.id, result.id, result.mood, answers);
-      track('test_complete', { testId: test.id, resultId: result.id, ...(result.mood ? { mood: result.mood } : {}) });
-      router.replace(`/tests/${test.id}?result=${result.id}`);
+      forward(all);
     }, 160);
   }
 
-  /** 뒤로: 앞 문항으로 (앞에서 고른 답을 다시 보여 준다). 첫 문항이면 시작 화면으로 */
+  /** 이전 문항으로 (고른 답이 그대로 보인다). 위의 뒤로 버튼은 첫 문항에서 시작 화면으로 */
   function back() {
-    clearTimeout(advance.current);
-    pending.current = false;
+    cancelAdvance();
     if (index === 0) {
       setStarted(false);
-      setSelected(null);
+      setAnswers([]);
       return;
     }
-    setSelected(picks[index - 1]);
-    setPicks(picks.slice(0, -1));
+    setIndex(index - 1);
   }
+
+  /** 답해 둔 문항에서 다음 문항으로 (마지막 문항이면 결과 보기) */
+  function next() {
+    if (chosen === undefined) return;
+    cancelAdvance();
+    forward(answers);
+  }
+
+  const nav = cn(secondary, 'gap-1 disabled:opacity-40 disabled:active:brightness-100');
 
   return (
     <>
       <TestHeader title="마음 탐색 숲" back={back} />
-      <Body align="top" footer={null}>
+      <Body
+        align="top"
+        footer={
+          <div className="grid grid-cols-2 gap-2.5">
+            <button type="button" onClick={back} disabled={index === 0} className={nav}>
+              <CaretLeftIcon size={18} weight="bold" aria-hidden />
+              이전 문항
+            </button>
+            <button type="button" onClick={next} disabled={chosen === undefined} className={nav}>
+              {index === total - 1 ? '결과 보기' : '다음 문항'}
+              <CaretRightIcon size={18} weight="bold" aria-hidden />
+            </button>
+          </div>
+        }
+      >
         <div className="flex items-center gap-4">
           <span className="shrink-0 text-[15px] font-semibold text-cocoa-900 tabular-nums">
             {index + 1} / {total}
           </span>
-          <div
-            className={`h-1.5 flex-1 overflow-hidden rounded-full ${BEIGE}`}
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={index + 1}
-            aria-label="진행"
-          >
-            <div className="h-full rounded-full bg-leaf-600 transition-all" style={{ width: `${((index + 1) / total) * 100}%` }} />
+          {/* 문항마다 멈추는 자리에 동그라미: 지나온 문항은 채우고, 지금 문항은 크게, 앞에 답해 둔 문항은 옅게 */}
+          <div className="relative mx-2 h-4 flex-1" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={index + 1} aria-label="진행">
+            <div className={`absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full ${BEIGE}`} />
+            <div className="absolute top-1/2 left-0 h-1.5 -translate-y-1/2 rounded-full bg-leaf-600 transition-all" style={{ width: stop(index) }} />
+            {test.questions.map((q, i) => (
+              <span
+                key={q.text}
+                aria-hidden
+                className={cn(
+                  'absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all',
+                  i === index
+                    ? 'size-4 border-[3px] border-leaf-600 bg-surface'
+                    : i < index
+                      ? 'size-2.5 bg-leaf-600'
+                      : answers[i] !== undefined
+                        ? 'size-2.5 bg-leaf-600/40'
+                        : 'size-2.5 bg-taupe-500/30',
+                )}
+                style={{ left: stop(i) }}
+              />
+            ))}
           </div>
         </div>
 
-        <h2 key={index} className="mt-12 animate-[omok-fade_0.25s_ease-out] text-center text-[20px] leading-snug font-bold break-keep text-cocoa-900">
+        <h2 key={index} className="mt-[clamp(1.25rem,6dvh,3rem)] animate-[omok-fade_0.25s_ease-out] text-center text-[20px] leading-snug font-bold break-keep text-cocoa-900">
           {question.text}
         </h2>
         <ul role="radiogroup" aria-label="선택지" className="mt-6 space-y-3">
           {question.choices.map((choice, i) => {
-            const checked = selected === i;
+            const checked = chosen === i;
             return (
               <li key={`${index}-${i}`}>
                 <button

@@ -54,6 +54,15 @@ describe('심리테스트: 답을 고른 직후 뒤로·떠나기', () => {
     expect(getBrowserStore().getState().tests.length).toBe(before);
   });
 
+  it('고르자마자 이전 문항 버튼을 눌러도 앞 문항에 머문다', () => {
+    render(<TestScreen testId={test.id} />);
+    answerUntil(2);
+    fireEvent.click(choices()[2]);
+    fireEvent.click(screen.getByRole('button', { name: '이전 문항' }));
+    act(() => vi.advanceTimersByTime(200));
+    expect(progress()).toBe('2');
+  });
+
   it('고르자마자 다른 화면으로 가면(숨김) 결과 화면으로 끌고 오지 않고, 돌아와서 다시 고를 수 있다', () => {
     const ui = (mode: 'visible' | 'hidden') => (
       <Activity mode={mode}>
@@ -71,5 +80,60 @@ describe('심리테스트: 답을 고른 직후 뒤로·떠나기', () => {
     fireEvent.click(choices()[0]);
     act(() => vi.advanceTimersByTime(200));
     expect(replace).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('심리테스트: 이전·다음 문항 버튼과 진행 바', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    replace.mockClear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const prevButton = () => screen.getByRole('button', { name: '이전 문항' });
+  const nextButton = () => screen.getByRole('button', { name: /다음 문항|결과 보기/ });
+
+  it('첫 문항에선 이전 문항이, 답하지 않은 문항에선 다음 문항이 꺼져 있다', () => {
+    render(<TestScreen testId={test.id} />);
+    answerUntil(0);
+    expect(prevButton()).toBeDisabled();
+    expect(nextButton()).toBeDisabled();
+  });
+
+  it('이전 문항으로 가면 고른 답이 보이고, 다음 문항으로 답해 둔 곳까지 다시 간다', () => {
+    render(<TestScreen testId={test.id} />);
+    answerUntil(3);
+    expect(progress()).toBe('4');
+    fireEvent.click(prevButton());
+    fireEvent.click(prevButton());
+    expect(progress()).toBe('2');
+    expect(choices()[0]).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(nextButton());
+    fireEvent.click(nextButton());
+    expect(progress()).toBe('4');
+    // 아직 답하지 않은 문항에서는 더 못 간다
+    expect(nextButton()).toBeDisabled();
+  });
+
+  it('이전 문항에서 답을 바꾸면 바뀐 답으로 결과가 나온다', () => {
+    render(<TestScreen testId={test.id} />);
+    answerUntil(test.questions.length - 1);
+    fireEvent.click(prevButton());
+    // 마지막 바로 앞 문항의 답을 바꾸면 자동으로 마지막 문항으로 간다
+    fireEvent.click(choices()[1]);
+    act(() => vi.advanceTimersByTime(200));
+    expect(progress()).toBe(String(test.questions.length));
+    fireEvent.click(choices()[0]);
+    act(() => vi.advanceTimersByTime(200));
+    expect(replace).toHaveBeenCalledTimes(1);
+    const saved = getBrowserStore().getState().tests[0];
+    const q = test.questions[test.questions.length - 2];
+    expect(saved.answers?.[test.questions.length - 2]).toEqual({ q: q.text, a: q.choices[1].label });
+  });
+
+  it('진행 바에 문항마다 멈추는 동그라미가 있다', () => {
+    render(<TestScreen testId={test.id} />);
+    answerUntil(0);
+    expect(screen.getByRole('progressbar').querySelectorAll('span')).toHaveLength(test.questions.length);
   });
 });
