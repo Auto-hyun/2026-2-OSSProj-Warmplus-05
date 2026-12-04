@@ -36,11 +36,12 @@ function timeGreeting(): string {
 
 /**
  * 대화하다 오목이가 권한 곳(테스트·노래·마음날씨)에 다녀오면, 그 사이 새로 생긴 기록을 보고 오목이가 먼저 말을 건다.
- * 오늘 대화 중일 때만, 마지막 말 뒤에 생긴 기록 중 가장 최근 것 하나로. 정해진 문장이라 API를 쓰지 않는다
+ * 오늘 대화 중일 때만, 마지막 말 뒤에 생긴 기록 중 가장 최근 것 하나로. 정해진 문장이라 API를 쓰지 않는다.
+ * 마지막이 내 말이면(대답을 기다리는 중) 끼어들지 않는다: 안 그러면 오목이 대답이 이 말 뒤로 밀려 내 말과 떨어진다
  */
 function returnLine(state: AppState): string | null {
   const last = state.chat.messages[state.chat.messages.length - 1];
-  if (!last || todayKey(new Date(last.at)) !== todayKey()) return null;
+  if (!last || last.role !== 'omok' || todayKey(new Date(last.at)) !== todayKey()) return null;
   const after = (iso: string) => iso > last.at;
   const events: { at: string; line: string }[] = [];
   const song = state.songs.find((x) => after(x.createdAt));
@@ -316,15 +317,20 @@ export function ChatScreen() {
   }
 
   // 대화창에 들어왔을 때 지금 대화가 어제 이전 것이면 메모로 정리하고 대화 목록으로 넘긴 뒤 새 대화를 연다.
-  // 정리에 실패하면(오프라인 등) 다음에 다시 하도록 그대로 둔다. 들어올 때 한 번만 본다 (목록에서 지난 대화를 다시 열면 그대로 이어 간다)
+  // 정리에 실패하면(오프라인 등) 다음에 다시 하도록 그대로 둔다. 들어올 때 한 번만 본다 (목록에서 지난 대화를 다시 열면 그대로 이어 간다).
+  // 정리하는 사이 다른 화면에 다녀오면 이 효과가 다시 돈다: 이미 가는 정리가 있으면 또 보내지 않는다
+  // (또 보내면 먼저 것이 실패하며 막아 둔 보내기를 풀어서, 그사이 보낸 말이 지난 대화로 넘어간다)
+  const tidyRef = useRef(false);
   useEffect(() => {
     const { chat } = getBrowserStore().getState();
     const last = chat.messages[chat.messages.length - 1];
-    if (!last || todayKey(new Date(last.at)) === todayKey()) return;
+    if (tidyRef.current || !last || todayKey(new Date(last.at)) === todayKey()) return;
     const timer = window.setTimeout(() => {
+      tidyRef.current = true;
       setTidying(true);
       void refreshNote(true).then((ok) => {
         if (ok) store.startNewChat();
+        tidyRef.current = false;
         setTidying(false);
       });
     }, 0);

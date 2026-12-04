@@ -112,6 +112,72 @@ describe('오목이 대화: 대답·메모를 기다리는 동안', () => {
     }
   });
 
+  it('대답을 기다리는 사이 다른 화면에 다녀와도 오목이가 끼어들어 먼저 말 걸지 않는다 (대답이 내 말 바로 뒤에)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-04T20:00:00+09:00'));
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <Activity mode="visible">
+          <ChatScreen />
+        </Activity>,
+      );
+      await user.type(screen.getByLabelText('오목이에게 할 말'), '오늘 너무 힘들었어');
+      await user.click(screen.getByRole('button', { name: '보내기' }));
+
+      // 대답 전에 나가서 마음날씨를 기록하고 돌아온다
+      rerender(
+        <Activity mode="hidden">
+          <ChatScreen />
+        </Activity>,
+      );
+      vi.setSystemTime(new Date('2026-12-04T20:01:00+09:00'));
+      act(() => store.recordMood('sad'));
+      rerender(
+        <Activity mode="visible">
+          <ChatScreen />
+        </Activity>,
+      );
+      await answer('/api/chat', { reply: '많이 힘들었구나' });
+
+      expect(store.getState().chat.messages.map((m) => m.text)).toEqual(['오늘 너무 힘들었어', '많이 힘들었구나']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('어제 대화를 정리하는 사이 다른 화면에 다녀와도 정리 메모는 한 번만 보낸다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-01T22:00:00+09:00'));
+      store.addChatMessage({ role: 'user', text: '어제 얘기' });
+      store.addChatMessage({ role: 'omok', text: '어제 답' });
+      vi.setSystemTime(new Date('2026-12-02T09:00:00+09:00'));
+
+      const { rerender } = render(
+        <Activity mode="visible">
+          <ChatScreen />
+        </Activity>,
+      );
+      expect(await screen.findByText('오목이가 지난 대화를 정리하는 중…')).toBeInTheDocument();
+      rerender(
+        <Activity mode="hidden">
+          <ChatScreen />
+        </Activity>,
+      );
+      rerender(
+        <Activity mode="visible">
+          <ChatScreen />
+        </Activity>,
+      );
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+
+      expect(pending.map((p) => p.url)).toEqual(['/api/chat/note']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('대답 글이 비어 오면 빈 말풍선 대신 다시 말해 달라고 한다', async () => {
     const user = userEvent.setup();
     render(<ChatScreen />);
