@@ -146,3 +146,132 @@ describe('오목이 대화: 대답·메모를 기다리는 동안', () => {
     expect(screen.queryByRole('dialog', { name: '대화 목록' })).not.toBeInTheDocument();
   });
 });
+
+// jsdom에는 화면 배치가 없어서, 말풍선 영역의 높이·내용 높이·스크롤 위치를 흉내 내고 크기 바뀜(ResizeObserver)을 직접 알린다
+describe('오목이 대화: 스크롤', () => {
+  let resized: (() => void)[] = [];
+  beforeEach(() => {
+    resized = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  const resize = () => act(() => resized.forEach((callback) => callback()));
+
+  /** 말풍선 영역: 높이 500, 내용 2000 → 맨 아래는 1500 */
+  function fakeLayout(box: HTMLElement) {
+    let top = 0;
+    Object.defineProperty(box, 'clientHeight', { configurable: true, get: () => 500 });
+    Object.defineProperty(box, 'scrollHeight', { configurable: true, get: () => 2000 });
+    Object.defineProperty(box, 'scrollTop', {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => {
+        top = Math.max(0, Math.min(value, 1500));
+      },
+    });
+  }
+  /** 손가락으로 스크롤한 것처럼 위치를 옮기고 scroll 이벤트를 낸다 */
+  const scrollByHand = (box: HTMLElement, top: number) =>
+    act(() => {
+      box.scrollTop = top;
+      box.dispatchEvent(new Event('scroll'));
+    });
+  const scrollBox = () => screen.getByText('줄 0').closest<HTMLElement>('.overflow-y-auto')!;
+
+  beforeEach(() => {
+    for (let i = 0; i < 10; i++) store.addChatMessage({ role: i % 2 ? 'omok' : 'user', text: `줄 ${i}` });
+  });
+
+  it('지난 대화를 보려고 올려 둔 자리는 말풍선 영역 크기가 바뀌어도(제목 줄·키보드·입력칸) 맨 아래로 끌어내리지 않는다', async () => {
+    render(<ChatScreen />);
+    const box = scrollBox();
+    fakeLayout(box);
+    resize();
+    expect(box.scrollTop).toBe(1500); // 들어오면 맨 아래
+
+    await scrollByHand(box, 800);
+    resize();
+    expect(box.scrollTop).toBe(800);
+  });
+
+  it('보낸 말 아래 대답을 읽으려고 내린 자리도 크기가 바뀌었다고 보낸 말로 되돌리지 않는다', async () => {
+    const user = userEvent.setup();
+    render(<ChatScreen />);
+    const box = scrollBox();
+    fakeLayout(box);
+    await user.type(screen.getByLabelText('오목이에게 할 말'), '긴 대답 부탁해');
+    await user.click(screen.getByRole('button', { name: '보내기' }));
+    await answer('/api/chat', { reply: '아주 긴 대답' });
+
+    await scrollByHand(box, 1200);
+    resize();
+    expect(box.scrollTop).toBe(1200);
+  });
+
+  it('손으로 스크롤하다가 맨 아래까지 내리면 다시 맨 아래를 따라간다 (키보드가 올라와도 마지막 말이 보이게)', async () => {
+    render(<ChatScreen />);
+    const box = scrollBox();
+    fakeLayout(box);
+    await scrollByHand(box, 800);
+    await scrollByHand(box, 1500);
+    // 키보드가 올라와 말풍선 영역이 줄면 맨 아래 자리가 바뀐다: 다시 맨 아래로 맞춘다
+    box.scrollTop = 1400;
+    resize();
+    expect(box.scrollTop).toBe(1500);
+  });
+
+  it('말을 보낸 뒤 새 대화를 열었다가 지난 대화를 다시 열면, 보낸 말을 맨 위에 붙이지 않고 맨 아래(최근 말)부터 보인다', async () => {
+    const user = userEvent.setup();
+    render(<ChatScreen />);
+    const box = scrollBox();
+    fakeLayout(box);
+    await user.type(screen.getByLabelText('오목이에게 할 말'), '안녕');
+    await user.click(screen.getByRole('button', { name: '보내기' }));
+    await answer('/api/chat', { reply: '안녕!' });
+
+    await user.click(screen.getByRole('button', { name: '대화 목록' }));
+    await user.click(screen.getByRole('button', { name: '새 대화 시작하기' }));
+    await answer('/api/chat/note', { summary: '인사를 나눔' });
+    await waitFor(() => expect(store.getState().chat.archive).toHaveLength(1));
+
+    await user.click(screen.getByRole('button', { name: '대화 목록' }));
+    await user.click(screen.getByText('줄 0'));
+    expect(store.getState().chat.messages.at(-1)?.text).toBe('안녕!');
+    expect(box.scrollTop).toBe(1500);
+  });
+
+  it('다른 화면에 다녀오면 맨 아래(최근 말)부터 보인다', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <Activity mode="visible">
+        <ChatScreen />
+      </Activity>,
+    );
+    const box = scrollBox();
+    fakeLayout(box);
+    await user.type(screen.getByLabelText('오목이에게 할 말'), '안녕');
+    await user.click(screen.getByRole('button', { name: '보내기' }));
+    await answer('/api/chat', { reply: '안녕!' });
+    await scrollByHand(box, 300);
+
+    rerender(
+      <Activity mode="hidden">
+        <ChatScreen />
+      </Activity>,
+    );
+    rerender(
+      <Activity mode="visible">
+        <ChatScreen />
+      </Activity>,
+    );
+    expect(box.scrollTop).toBe(1500);
+  });
+});

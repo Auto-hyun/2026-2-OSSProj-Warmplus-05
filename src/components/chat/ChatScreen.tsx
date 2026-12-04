@@ -89,6 +89,36 @@ function CrisisCard() {
   );
 }
 
+/** 말풍선 하나. 오목이 말에는 바로가기 버튼·도움 안내 카드가 붙는다 */
+function Bubble({ message: m }: { message: ChatMessage }) {
+  return (
+    <li className={cn('flex flex-col', m.role === 'user' ? 'items-end' : 'items-start')}>
+      <p
+        className={cn(
+          'max-w-[80%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap',
+          m.role === 'user' ? 'rounded-tr-md bg-leaf-600/15' : 'rounded-tl-md border border-line bg-surface',
+        )}
+      >
+        {m.text}
+      </p>
+      {m.action && (
+        <Link
+          href={m.action.href}
+          className="mt-1.5 inline-flex h-10 items-center gap-1 rounded-full bg-leaf-600 px-4 text-sm font-bold text-white shadow-[0_4px_12px_rgba(60,85,55,0.25)] transition-transform active:scale-[0.97]"
+        >
+          {m.action.label} ›
+        </Link>
+      )}
+      {m.crisis && <CrisisCard />}
+    </li>
+  );
+}
+
+/** 방금 보낸 말부터 끝까지 묶음(turn)을 말풍선 영역 맨 위(위 여백 바로 아래)에 두는 스크롤 자리 */
+function pinTop(box: HTMLElement, turn: HTMLElement): number {
+  return turn.offsetTop - (parseFloat(getComputedStyle(box).paddingTop) || 0);
+}
+
 /** 오목이와 대화 (뼈대 UI). 대화는 이 기기에만 저장된다 */
 export function ChatScreen() {
   const store = useStore();
@@ -112,32 +142,35 @@ export function ChatScreen() {
   }
 
   // 말풍선 영역만 스크롤된다. 내가 말을 보내면 그 말을 영역 맨 위(오른쪽)에 붙여 지난 대화는 위로 올라가 안 보이고,
-  // 오목이 대답은 그 아래로 이어진다 (모자라는 높이는 맨 아래 빈칸으로 채운다). 들어올 때·오목이가 먼저 말 걸 때는 맨 아래로
+  // 오목이 대답은 그 아래로 이어진다 (보낸 말부터 끝까지 묶음이 적어도 영역 높이라서 모자라는 높이는 아래 빈칸이 된다).
+  // 들어올 때·오목이가 먼저 말 걸 때는 맨 아래로. 손으로 스크롤하면 그 자리를 지키고, 저절로 다시 옮기지 않는다
   const scrollRef = useRef<HTMLDivElement>(null);
-  const spacerRef = useRef<HTMLDivElement>(null);
+  /** 방금 보낸 말부터 끝까지 묶음 */
+  const turnRef = useRef<HTMLDivElement>(null);
   const lastTopRef = useRef(0);
-  /** 맨 위에 붙일 내 말 (방금 보낸 것) */
-  const pinRef = useRef<string | null>(null);
+  /** 어디에 맞출지: 방금 보낸 말을 맨 위에(pin), 맨 아래 최근 말(bottom), 손으로 옮긴 그대로(free) */
+  const followRef = useRef<'pin' | 'bottom' | 'free'>('bottom');
+  /** 맨 위에 붙일 내 말 (이 화면에서 방금 보낸 것) */
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const all = messages ?? [];
+  const pinIndex = pinnedId ? all.findIndex((m) => m.id === pinnedId) : -1;
+  const thread = all[0]?.id;
   function placeScroll() {
     const box = scrollRef.current;
-    const spacer = spacerRef.current;
-    if (!box || !spacer) return;
-    spacer.style.height = '0px';
-    const pinned = pinRef.current ? box.querySelector<HTMLElement>(`[data-message="${CSS.escape(pinRef.current)}"]`) : null;
-    if (pinned) {
-      const top = pinned.offsetTop - 8;
-      // 내용 끝(빈칸 자리 + 아래 여백)까지 재야 한다: scrollHeight는 내용이 화면보다 짧으면 화면 높이로 나와 빈칸이 모자란다
-      const end = spacer.offsetTop + parseFloat(getComputedStyle(box).paddingBottom);
-      spacer.style.height = `${Math.max(0, top + box.clientHeight - end)}px`;
-      box.scrollTop = top;
-    } else {
-      box.scrollTop = box.scrollHeight;
-    }
+    if (!box || followRef.current === 'free') return;
+    const turn = followRef.current === 'pin' ? turnRef.current : null;
+    box.scrollTop = turn ? pinTop(box, turn) : box.scrollHeight;
     // 자동으로 옮긴 것은 손가락 스크롤로 치지 않는다 (제목이 저절로 숨지 않게)
     lastTopRef.current = box.scrollTop;
   }
-  useEffect(placeScroll, [messages?.length, sending, tidying]);
-  // 말풍선 영역 높이가 바뀌면(보낸 뒤 입력칸이 한 줄로 줄 때, 제목 줄이 숨고 날 때) 다시 맞춘다
+  // 보내면 보낸 말을 맨 위에. 대화가 바뀌거나(새 대화·지난 대화 열기·지우기) 다시 들어오면 맨 아래부터
+  useLayoutEffect(() => {
+    followRef.current = pinIndex >= 0 ? 'pin' : 'bottom';
+  }, [pinIndex, thread]);
+  // 새 말·'생각 중'·'정리 중'이 생기고 사라지면 맞춘다 (그리기 전에 맞춰서 화면이 한 번 튀지 않게)
+  useLayoutEffect(placeScroll, [messages?.length, sending, tidying, pinIndex, thread]);
+  // 말풍선 영역 크기가 바뀌면(키보드가 오르내릴 때, 입력칸이 늘고 줄 때) 다시 맞춘다.
+  // 손으로 옮긴 뒤(free)에는 건드리지 않는다: 안 그러면 스크롤할 때마다 보낸 말이나 맨 아래로 끌려가 스크롤이 거꾸로 가는 것처럼 보인다
   useEffect(() => {
     const box = scrollRef.current;
     if (!box || typeof ResizeObserver === 'undefined') return;
@@ -153,18 +186,27 @@ export function ChatScreen() {
     if (!box) return;
     const top = box.scrollTop;
     const delta = top - lastTopRef.current;
+    // 화면이 맞춘 자리(placeScroll)에서 나는 scroll 이벤트는 넘긴다
+    if (Math.abs(delta) < 1) return;
     lastTopRef.current = top;
+    // 손으로 옮기면 저절로 맞추기를 멈춘다. 방금 보낸 말 자리나 맨 아래로 돌아오면 다시 따라간다
+    const turn = turnRef.current;
+    if (turn && Math.abs(top - pinTop(box, turn)) <= 2) followRef.current = 'pin';
+    else if (box.scrollHeight - box.clientHeight - top <= 2) followRef.current = 'bottom';
+    else followRef.current = 'free';
     if (top <= 0) setHeaderHidden(false);
     else if (delta > 6) setHeaderHidden(true);
     else if (delta < -6) setHeaderHidden(false);
   }
 
-  // 다른 화면으로 가도 Next가 이 화면을 숨긴 채 살려 둔다(cacheComponents): 돌아왔을 때 팝업이 열려 있거나 제목이 숨어 있지 않게
+  // 다른 화면으로 가도 Next가 이 화면을 숨긴 채 살려 둔다(cacheComponents): 돌아왔을 때 팝업이 열려 있거나 제목이 숨어 있지 않게,
+  // 보낸 말을 맨 위에 붙여 두지 않고 맨 아래(최근 말)부터 보이게
   useLayoutEffect(
     () => () => {
       setListOpen(false);
       setForgetOpen(false);
       setHeaderHidden(false);
+      setPinnedId(null);
     },
     [],
   );
@@ -181,16 +223,13 @@ export function ChatScreen() {
       frame.style.height = `${vv.height}px`;
       frame.style.top = `${vv.offsetTop}px`;
     };
-    // 높이가 바뀌면(키보드가 오르내리면) 다시 맞춘다: 방금 보낸 말은 맨 위에, 아니면 마지막 말풍선이 입력칸 위에
-    const resize = () => {
-      place();
-      placeScroll();
-    };
+    // 높이가 바뀌면(키보드가 오르내리면) 말풍선 영역 크기도 바뀌어 위 ResizeObserver가 스크롤을 다시 맞춘다:
+    // 방금 보낸 말은 맨 위에, 아니면 마지막 말풍선이 입력칸 위에
     place();
-    vv.addEventListener('resize', resize);
+    vv.addEventListener('resize', place);
     vv.addEventListener('scroll', place);
     return () => {
-      vv.removeEventListener('resize', resize);
+      vv.removeEventListener('resize', place);
       vv.removeEventListener('scroll', place);
     };
   }, []);
@@ -210,8 +249,8 @@ export function ChatScreen() {
     if (!trimmed || sending || tidying) return;
     // 맥락은 내 말을 넣기 전 기록으로 만든다 (내 말은 text로 따로 보낸다)
     const context = buildChatContext(getBrowserStore().getState());
-    store.addChatMessage({ role: 'user', text: trimmed });
-    pinRef.current = getBrowserStore().getState().chat.messages.at(-1)?.id ?? null;
+    const sent = store.addChatMessage({ role: 'user', text: trimmed });
+    setPinnedId(sent.id);
     track('chat_send');
     setText('');
     setSending(true);
@@ -305,6 +344,8 @@ export function ChatScreen() {
   /** 새 대화: 지금 대화를 메모에 정리해 두고(실패해도 진행) 목록으로 넘긴다 */
   async function newChat() {
     setListOpen(false);
+    // 다른 대화로 넘어가면 보낸 말을 맨 위에 붙여 두지 않는다 (나중에 이 대화를 다시 열면 맨 아래부터)
+    setPinnedId(null);
     setTidying(true);
     await refreshNote(true);
     store.startNewChat();
@@ -319,10 +360,25 @@ export function ChatScreen() {
     void send();
   }
 
+  // 보낸 말 앞의 대화와, 방금 보낸 말부터 끝까지 묶음
+  const earlier = pinIndex >= 0 ? all.slice(0, pinIndex) : all;
+  const turn = pinIndex >= 0 ? all.slice(pinIndex) : [];
+  const status = (
+    <>
+      {sending && <p className="mt-3 text-sm text-ink-400">오목이가 생각 중…</p>}
+      {tidying && <p className="mt-3 text-sm text-ink-400">오목이가 지난 대화를 정리하는 중…</p>}
+    </>
+  );
+
   return (
     // 휴대폰 한 화면에 고정: 키보드가 올라와도 제목·입력칸은 제자리, 말풍선 부분만 스크롤된다 (높이·위치는 frameRef 효과가 보이는 화면에 맞춘다)
     <div ref={frameRef} className="fixed top-0 left-1/2 flex h-dvh w-full max-w-[480px] -translate-x-1/2 flex-col bg-bg">
-      <div className={cn('shrink-0 overflow-hidden transition-[max-height] duration-200', headerHidden ? 'max-h-0' : 'max-h-28')}>
+      {/* 제목 줄은 말풍선 영역 위에 겹쳐 둔다: 숨고 나와도 말풍선 영역 크기가 그대로라 스크롤 자리가 흔들리지 않는다.
+          배경은 불투명하게: 뒤로 지나가는 말풍선 글자가 제목에 비치지 않게 */}
+      <div
+        inert={headerHidden}
+        className={cn('absolute inset-x-0 top-0 z-30 bg-bg transition-transform duration-200', headerHidden && '-translate-y-full')}
+      >
         <AppBar
           title="오목이와 대화"
           backHref="/"
@@ -340,7 +396,12 @@ export function ChatScreen() {
           }
         />
       </div>
-      <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pt-2 pb-4">
+      {/* 위 여백은 겹친 제목 줄(56px) + 8px */}
+      <div
+        ref={scrollRef}
+        onScroll={onScroll}
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-[calc(env(safe-area-inset-top)+4rem)] pb-4"
+      >
         {messages?.length === 0 && (
           <div className="flex items-center gap-2 pt-2">
             <Omok pose="hello" height={96} className="shrink-0" />
@@ -352,32 +413,23 @@ export function ChatScreen() {
           </div>
         )}
         <ul className="space-y-2">
-          {messages?.map((m) => (
-            <li key={m.id} data-message={m.id} className={cn('flex flex-col', m.role === 'user' ? 'items-end' : 'items-start')}>
-              <p
-                className={cn(
-                  'max-w-[80%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap',
-                  m.role === 'user' ? 'rounded-tr-md bg-leaf-600/15' : 'rounded-tl-md border border-line bg-surface',
-                )}
-              >
-                {m.text}
-              </p>
-              {m.action && (
-                <Link
-                  href={m.action.href}
-                  className="mt-1.5 inline-flex h-10 items-center gap-1 rounded-full bg-leaf-600 px-4 text-sm font-bold text-white shadow-[0_4px_12px_rgba(60,85,55,0.25)] transition-transform active:scale-[0.97]"
-                >
-                  {m.action.label} ›
-                </Link>
-              )}
-              {m.crisis && <CrisisCard />}
-            </li>
+          {earlier.map((m) => (
+            <Bubble key={m.id} message={m} />
           ))}
         </ul>
-        {sending && <p className="text-sm text-ink-400">오목이가 생각 중…</p>}
-        {tidying && <p className="text-sm text-ink-400">오목이가 지난 대화를 정리하는 중…</p>}
-        {/* 방금 보낸 말을 맨 위에 붙일 만큼만 늘어나는 빈칸 (placeScroll) */}
-        <div ref={spacerRef} aria-hidden className="!mt-0" />
+        {turn.length > 0 ? (
+          // 적어도 말풍선 영역 높이만큼이라 보낸 말을 영역 맨 위에 둘 수 있다 (대답이 짧으면 아래는 빈칸)
+          <div ref={turnRef} className={cn('min-h-full', earlier.length > 0 && 'mt-2')}>
+            <ul className="space-y-2">
+              {turn.map((m) => (
+                <Bubble key={m.id} message={m} />
+              ))}
+            </ul>
+            {status}
+          </div>
+        ) : (
+          status
+        )}
       </div>
       <form onSubmit={send} className="flex shrink-0 items-end gap-2 border-t border-line bg-bg px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
         <label htmlFor="chat-input" className="sr-only">
@@ -458,6 +510,10 @@ export function ChatScreen() {
         <ChatList
           onClose={() => setListOpen(false)}
           onNew={newChat}
+          onOpen={(id) => {
+            setPinnedId(null);
+            store.openChat(id);
+          }}
           onForget={() => {
             setListOpen(false);
             setForgetOpen(true);
@@ -482,7 +538,18 @@ function chatDate(iso: string): string {
 }
 
 /** 대화 목록 (Claude처럼): 지금 대화 + 지난 대화들. 누르면 그 대화를 이어 가고, 하나씩 지울 수 있다 */
-function ChatList({ onClose, onNew, onForget }: { onClose: () => void; onNew: () => void; onForget: () => void }) {
+function ChatList({
+  onClose,
+  onNew,
+  onOpen,
+  onForget,
+}: {
+  onClose: () => void;
+  onNew: () => void;
+  /** 지난 대화를 다시 연다 */
+  onOpen: (id: string) => void;
+  onForget: () => void;
+}) {
   const store = useStore();
   const current = useApp((s) => s.chat.messages);
   const archive = useApp((s) => s.chat.archive);
@@ -516,7 +583,7 @@ function ChatList({ onClose, onNew, onForget }: { onClose: () => void; onNew: ()
                 <button
                   type="button"
                   onClick={() => {
-                    if (!item.now) store.openChat(item.id);
+                    if (!item.now) onOpen(item.id);
                     onClose();
                   }}
                   className="min-w-0 flex-1 px-4 py-3 text-left active:opacity-70"
