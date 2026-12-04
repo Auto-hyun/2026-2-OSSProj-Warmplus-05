@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeftIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, CheckIcon } from '@phosphor-icons/react';
 import { getTest, getTestResult, type PsychTest, type TestResult } from '@/data/tests';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 import { cn } from '@/lib/cn';
@@ -222,6 +222,8 @@ function Runner({ test }: { test: PsychTest }) {
 }
 
 function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
+  const good = result.match && getTestResult(test, result.match.good);
+  const bad = result.match && getTestResult(test, result.match.bad);
   return (
     <>
       <TestHeader title="테스트 결과" back="/tests" />
@@ -239,21 +241,63 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
             </Link>
           </>
         }
+        align="top"
       >
         <div className="flex flex-col items-center text-center">
+          <p className="text-[13px] font-semibold text-taupe-500">{test.title}</p>
           <Image
             src={studioArt(FAMILY_FRIEND[result.music.family], 'compose')}
             alt=""
             width={400}
             height={400}
             preload
-            className="size-[180px] motion-safe:animate-[omok-bob_3.2s_ease-in-out_infinite]"
+            className="mt-2 size-[150px] motion-safe:animate-[omok-bob_3.2s_ease-in-out_infinite]"
           />
-          <h2 className="mt-5 text-[28px] leading-snug font-bold break-keep text-cocoa-900">{result.name}</h2>
-          <p className="mt-3 text-base leading-snug font-bold break-keep text-cocoa-900">{result.summary}</p>
-          <p className="mt-4 max-w-[300px] text-sm leading-relaxed break-keep text-taupe-500">{result.description}</p>
+          <h2 className="mt-3 text-[28px] leading-snug font-bold break-keep text-cocoa-900">
+            {result.emoji} {result.name}
+          </h2>
+          <p className="mt-2 text-base leading-snug font-bold break-keep text-cocoa-900">{result.summary}</p>
         </div>
+
+        {/* 결과를 읽고 '그래서 뭐?'가 남지 않게: 공감 포인트 → 풀이 → 오늘 해 볼 것 → 궁합 */}
+        <section className="mt-6 rounded-2xl border border-cream-line bg-surface p-4">
+          <h3 className="text-[15px] font-bold text-cocoa-900">이런 모습 있지?</h3>
+          <ul className="mt-2.5 space-y-2">
+            {result.traits.map((trait) => (
+              <li key={trait} className="flex gap-2 text-sm leading-snug break-keep text-cocoa-900">
+                <CheckIcon size={16} weight="bold" className="mt-0.5 shrink-0 text-leaf-600" aria-hidden />
+                {trait}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <p className="mt-5 px-1 text-sm leading-relaxed break-keep text-taupe-500">{result.description}</p>
+
+        <section className={`mt-5 rounded-2xl ${BEIGE} p-4`}>
+          <h3 className="text-[15px] font-bold text-cocoa-900">오목이의 처방</h3>
+          <p className="mt-1.5 text-sm leading-relaxed break-keep text-cocoa-900">{result.tip}</p>
+        </section>
+
+        {good && bad && (
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <MatchCard label="잘 맞는 유형" result={good} />
+            <MatchCard label="부딪히기 쉬운 유형" result={bad} />
+          </div>
+        )}
       </Body>
     </>
+  );
+}
+
+function MatchCard({ label, result }: { label: string; result: TestResult }) {
+  return (
+    <div className="rounded-2xl border border-cream-line bg-surface px-3 py-3 text-center">
+      <p className="text-xs font-semibold text-taupe-500">{label}</p>
+      <p className="mt-1 text-2xl" aria-hidden>
+        {result.emoji}
+      </p>
+      <p className="mt-0.5 text-sm font-bold break-keep text-cocoa-900">{result.name}</p>
+    </div>
   );
 }
