@@ -54,29 +54,41 @@ describe('store', () => {
     expect(store.getState().moods[0]).toMatchObject({ mood: 'sad', source: 'test', testId: 'mind-weather' });
   });
 
-  it('작곡 완료: 곡 2개가 내 노래에 들어가고 결과로 보인다', () => {
+  it('작곡 완료: 곡 1개가 내 노래에 들어가고 결과로 보인다', () => {
     const { store } = setup();
     store.addPending({ taskId: 't1', title: '행복의 노래', source: words, mode: 'sample' });
     expect(store.getState().pending).toHaveLength(1);
 
-    store.completePending('t1', [track('a'), track('b')]);
+    store.completePending('t1', [track('a')]);
     const state = store.getState();
     expect(state.pending).toEqual([]);
-    expect(state.songs.map((s) => s.title)).toEqual(['행복의 노래', '행복의 노래 #2']);
+    expect(state.songs.map((s) => s.title)).toEqual(['행복의 노래']);
     expect(state.songs[0]).toMatchObject({ source: words, mode: 'sample', createdAt: '2026-10-18T10:00:00.000Z' });
-    expect(state.outcome).toEqual({ songIds: ['a', 'b'] });
+    expect(state.outcome).toEqual({ songIds: ['a'] });
 
     // 같은 작업 완료가 두 번 와도(다른 탭) 곡이 겹치지 않는다
+    store.completePending('t1', [track('a')]);
+    expect(store.getState().songs).toHaveLength(1);
+  });
+
+  it('작곡 결과로 2곡이 와도(Suno·예전 샘플 작업) 첫 곡만 남긴다', () => {
+    const { store } = setup();
+    store.addPending({ taskId: 't1', title: '행복의 노래', source: words, mode: 'suno' });
     store.completePending('t1', [track('a'), track('b')]);
-    expect(store.getState().songs).toHaveLength(2);
+    expect(store.getState().songs.map((s) => s.id)).toEqual(['a']);
+    expect(store.getState().outcome).toEqual({ songIds: ['a'] });
   });
 
   it('방금 만든 곡은 저장 전이고, 저장하지 않은 곡은 결과를 닫으면 사라진다', () => {
     const { store } = setup();
     store.addPending({ taskId: 't1', title: '행복의 노래', source: words, mode: 'sample' });
-    store.completePending('t1', [track('a'), track('b')]);
-    expect(store.getState().songs.map((s) => s.saved)).toEqual([false, false]);
+    store.completePending('t1', [track('a')]);
+    expect(store.getState().songs.map((s) => s.saved)).toEqual([false]);
+    store.dismissOutcome();
+    expect(store.getState().songs).toEqual([]);
 
+    store.addPending({ taskId: 't2', title: '행복의 노래', source: words, mode: 'sample' });
+    store.completePending('t2', [track('b')]);
     store.setSongSaved('b', true);
     store.dismissOutcome();
     expect(store.getState().songs.map((s) => s.id)).toEqual(['b']);
@@ -86,19 +98,21 @@ describe('store', () => {
   it('새 노래를 만들면 이전 결과의 저장 안 한 곡은 사라진다', () => {
     const { store } = setup();
     store.addPending({ taskId: 't1', title: '행복의 노래', source: words, mode: 'sample' });
-    store.completePending('t1', [track('a'), track('b')]);
+    store.completePending('t1', [track('a')]);
     store.setSongSaved('a', true);
     store.addPending({ taskId: 't2', title: '슬픔의 노래', source: words, mode: 'sample' });
+    store.completePending('t2', [track('b')]);
+    store.addPending({ taskId: 't3', title: '슬픔의 노래', source: words, mode: 'sample' });
     expect(store.getState().songs.map((s) => s.id)).toEqual(['a']);
   });
 
   it('내 노래 이름은 1~30자로 바꿀 수 있다', () => {
     const { store } = setup();
     store.addPending({ taskId: 't1', title: '행복의 노래', source: words, mode: 'sample' });
-    store.completePending('t1', [track('a'), track('b')]);
+    store.completePending('t1', [track('a')]);
 
     expect(store.renameSong('a', '  봄날의 산책  ')).toEqual({ ok: true });
-    expect(store.getState().songs.map((s) => s.title)).toEqual(['봄날의 산책', '행복의 노래 #2']);
+    expect(store.getState().songs.map((s) => s.title)).toEqual(['봄날의 산책']);
     expect(store.renameSong('a', ' ')).toEqual({ ok: false });
     expect(store.renameSong('a', '가'.repeat(31))).toEqual({ ok: false });
     expect(store.renameSong('없는곡', '이름')).toEqual({ ok: false });
@@ -167,8 +181,10 @@ describe('계정 기록 (카카오 회원 동기화)', () => {
     store.recordMood('sad');
     store.saveTestResult('mind-sound', 'c');
     store.addPending({ taskId: 't1', title: '행복의 노래', source: words, mode: 'sample' });
-    store.completePending('t1', [track('a'), track('b')]);
+    store.completePending('t1', [track('a')]);
     store.setSongSaved('a', true);
+    store.addPending({ taskId: 't2', title: '행복의 노래', source: words, mode: 'sample' });
+    store.completePending('t2', [track('b')]);
     store.addChatMessage({ role: 'user', text: '안녕' });
 
     store.clearRecords();
@@ -192,6 +208,18 @@ describe('parseState', () => {
     const song = { id: 'a', title: '옛 노래', audioUrl: '/samples/a.mp3', duration: null, temporary: false, mode: 'sample', source: words, createdAt: '2026-10-18T10:00:00.000Z' };
     const state = parseState(JSON.stringify({ version: 1, profile: {}, songs: [song, { ...song, id: 'b', saved: false }] }));
     expect(state?.songs.map((s) => s.saved)).toEqual([true, false]);
+  });
+
+  it('2곡씩 만들던 때의 작곡 결과는 첫 곡만 결과로 남기고, 저장하지 않은 나머지 곡은 버린다', () => {
+    const song = { id: 'a', title: '행복의 노래', audioUrl: '/samples/a.mp3', duration: null, temporary: false, mode: 'sample', source: words, createdAt: '2026-12-04T06:00:00.000Z', saved: false };
+    const old = { ...song, id: 'old', title: '옛 노래', saved: true };
+    const state = parseState(JSON.stringify({ version: 1, profile: {}, songs: [song, { ...song, id: 'b', title: '행복의 노래 #2' }, old], outcome: { songIds: ['a', 'b'] } }));
+    expect(state?.outcome).toEqual({ songIds: ['a'] });
+    expect(state?.songs.map((s) => s.id)).toEqual(['a', 'old']);
+
+    // 두 번째 곡을 저장해 뒀으면 내 노래에 그대로 남는다
+    const kept = parseState(JSON.stringify({ version: 1, profile: {}, songs: [song, { ...song, id: 'b', saved: true }], outcome: { songIds: ['a', 'b'] } }));
+    expect(kept?.songs.map((s) => s.id)).toEqual(['a', 'b']);
   });
 
   it('잘못된 항목만 버린다', () => {

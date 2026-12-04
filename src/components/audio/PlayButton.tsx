@@ -6,7 +6,7 @@ import { useAudio, type PlayableTrack } from './AudioProvider';
 
 type Props = {
   track: PlayableTrack;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
   /** leaf: 기본 초록 버튼, soft: 연한 초록 바탕, line: 테두리만 있는 버튼 */
   tone?: 'leaf' | 'soft' | 'line';
   className?: string;
@@ -22,7 +22,7 @@ const TONES = {
 export function PlayButton({ track, size = 'md', tone = 'leaf', className }: Props) {
   const { current, playing, toggle } = useAudio();
   const active = current?.url === track.url && playing;
-  const px = size === 'sm' ? 36 : 44;
+  const px = { sm: 36, md: 44, lg: 60 }[size];
 
   return (
     <button

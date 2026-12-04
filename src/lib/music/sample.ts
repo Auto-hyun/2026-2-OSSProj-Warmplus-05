@@ -8,7 +8,7 @@ import type { SongSource, TaskStatus } from './types';
 
 /**
  * 샘플 곡 모드: 미리 만들어 둔 곡(public/samples, 목록은 data/samples.ts)에서 골라 작곡 흐름을 흉내 낸다.
- * 고른 감정 단어나 심리테스트 결과를 7가지 감정(결과에 감정이 없으면 갈래)으로 잇고, 그 안에서 2곡을 무작위로 고른다.
+ * 고른 감정 단어나 심리테스트 결과를 7가지 감정(결과에 감정이 없으면 갈래)으로 잇고, 그 안에서 1곡을 무작위로 고른다.
  * 그 사람이 이미 가진 곡은 되도록 빼고 고른다. 고른 곡은 작업 번호에 담아 서버에 따로 저장할 필요가 없다.
  */
 export const SAMPLE_DELAY_MS = 4000;
@@ -21,8 +21,8 @@ export const WORD_POOLS: { words: string[]; files: string[] }[] = [
 
 const SONGS = SAMPLE_SONGS.map((s) => ({ file: s.file, word: getWord(s.word) }));
 const FILES = new Set([...SAMPLE_SONGS.map((s) => s.file), ...WORD_POOLS.flatMap((p) => p.files)]);
-/** 작업 번호: sample-{곡}.{곡}-{시작 시각} (곡 = 파일 이름, 예: sad-3) */
-const TASK_ID = /^sample-([a-z]+-\d{1,3})\.([a-z]+-\d{1,3})-(\d{13})$/;
+/** 작업 번호: sample-{곡}-{시작 시각} (곡 = 파일 이름, 예: sad-3). 예전에 2곡씩 만들던 sample-{곡}.{곡}-{시각}도 읽는다 */
+const TASK_ID = /^sample-([a-z]+-\d{1,3})(?:\.([a-z]+-\d{1,3}))?-(\d{13})$/;
 export const SAMPLE_URL = /^\/samples\/([a-z]+-\d{1,3})\.mp3$/;
 
 const sortedKey = (words: string[]) => [...words].sort().join(',');
@@ -51,11 +51,10 @@ export function sampleCandidates(source: SongSource): string[] {
   return result.mood ? filesOfMood(result.mood) : filesOfFamily(result.music.family);
 }
 
-/** 후보에서 서로 다른 2곡을 무작위로 고른다. 이미 가진 곡은 빼고 고르되, 모자라면 가진 곡도 다시 쓴다 */
-export function pickSampleSongs(candidates: string[], owned: ReadonlySet<string>): [string, string] {
+/** 후보에서 1곡을 무작위로 고른다. 이미 가진 곡은 빼고 고르되, 모자라면 가진 곡도 다시 쓴다 */
+export function pickSampleSong(candidates: string[], owned: ReadonlySet<string>): string {
   const shuffle = (files: string[]) => seededShuffle(files, Math.floor(Math.random() * 2 ** 32));
-  const [first, second] = [...shuffle(candidates.filter((f) => !owned.has(f))), ...shuffle(candidates.filter((f) => owned.has(f)))];
-  return [first, second];
+  return [...shuffle(candidates.filter((f) => !owned.has(f))), ...shuffle(candidates.filter((f) => owned.has(f)))][0];
 }
 
 /** 화면이 보낸 내 곡 주소들에서 샘플 곡 파일 이름만 뽑는다 (다른 값은 버린다) */
@@ -64,14 +63,15 @@ export function ownedSampleFiles(urls: unknown): Set<string> {
   return new Set(urls.slice(0, 1000).flatMap((url) => (typeof url === 'string' ? (SAMPLE_URL.exec(url)?.[1] ?? []) : [])));
 }
 
-export function createSampleTask(files: [string, string], now: number = Date.now()): string {
-  return `sample-${files[0]}.${files[1]}-${now}`;
+export function createSampleTask(file: string, now: number = Date.now()): string {
+  return `sample-${file}-${now}`;
 }
 
-function parseTask(taskId: string): { files: [string, string]; startedAt: number } | null {
+function parseTask(taskId: string): { files: string[]; startedAt: number } | null {
   const match = TASK_ID.exec(taskId);
-  if (!match || !FILES.has(match[1]) || !FILES.has(match[2])) return null;
-  return { files: [match[1], match[2]], startedAt: Number(match[3]) };
+  const files = [match?.[1], match?.[2]].filter((f) => f !== undefined);
+  if (!match || !files.every((f) => FILES.has(f))) return null;
+  return { files, startedAt: Number(match[3]) };
 }
 
 export function isSampleTaskId(taskId: string): boolean {

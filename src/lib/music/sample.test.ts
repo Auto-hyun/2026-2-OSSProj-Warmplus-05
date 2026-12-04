@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { isMoodId } from '@/data/moods';
 import { SAMPLE_SONGS } from '@/data/samples';
 import { getWord, WORDS } from '@/data/words';
-import { createSampleTask, getSampleTask, isSampleTaskId, ownedSampleFiles, pickSampleSongs, SAMPLE_DELAY_MS, sampleCandidates } from './sample';
+import { createSampleTask, getSampleTask, isSampleTaskId, ownedSampleFiles, pickSampleSong, SAMPLE_DELAY_MS, sampleCandidates } from './sample';
 
 /** 곡 파일이 어떤 감정(7가지)의 곡인지 */
 const moodOf = (file: string) => getWord(SAMPLE_SONGS.find((s) => s.file === file)!.word)!.mood;
@@ -52,13 +52,13 @@ describe('sampleCandidates (작곡 재료 → 곡 후보)', () => {
   });
 
   it('심리테스트: 결과에 감정이 있으면 그 감정의 곡', () => {
-    // 나의 마음 소리 유형 d = 흔들리는 바람 소리 (불안)
-    expect(new Set(sampleCandidates({ kind: 'test', testId: 'mind-sound', resultId: 'd' }).map(moodOf))).toEqual(new Set(['anxious']));
+    // 마음 배터리 c = 저전력 경고 20% (지침)
+    expect(new Set(sampleCandidates({ kind: 'test', testId: 'burnout-battery', resultId: 'c' }).map(moodOf))).toEqual(new Set(['tired']));
   });
 
   it('심리테스트: 결과에 감정이 없으면 그 갈래의 곡', () => {
-    // 나의 쉼 유형 a = 고요한 방 (잔잔한 마음 갈래, 감정 없음)
-    const files = sampleCandidates({ kind: 'test', testId: 'my-rest', resultId: 'a' });
+    // 스트레스 반응 유형 b = 동굴 잠수형 (잔잔한 마음 갈래, 감정 없음)
+    const files = sampleCandidates({ kind: 'test', testId: 'stress-type', resultId: 'b' });
     expect(files.length).toBeGreaterThanOrEqual(2);
     expect(files.every((f) => f.startsWith('calm-'))).toBe(true);
   });
@@ -70,20 +70,18 @@ describe('sampleCandidates (작곡 재료 → 곡 후보)', () => {
   });
 });
 
-describe('pickSampleSongs (후보에서 2곡 고르기)', () => {
-  it('이미 가진 곡은 빼고 서로 다른 2곡을 고른다', () => {
-    expect([...pickSampleSongs(['a', 'b', 'c', 'd'], new Set(['a', 'b']))].sort()).toEqual(['c', 'd']);
+describe('pickSampleSong (후보에서 1곡 고르기)', () => {
+  it('이미 가진 곡은 빼고 고른다', () => {
+    for (let i = 0; i < 20; i++) expect(['c', 'd']).toContain(pickSampleSong(['a', 'b', 'c', 'd'], new Set(['a', 'b'])));
   });
 
-  it('안 가진 곡이 모자라면 가진 곡도 다시 쓴다', () => {
-    const picked = pickSampleSongs(['a', 'b', 'c'], new Set(['a', 'b']));
-    expect(picked).toContain('c');
-    expect(new Set(picked).size).toBe(2);
+  it('후보를 모두 가졌으면 가진 곡도 다시 쓴다', () => {
+    expect(['a', 'b']).toContain(pickSampleSong(['a', 'b'], new Set(['a', 'b'])));
   });
 
   it('무작위라서 여러 번 고르면 후보가 골고루 나온다', () => {
     const files = Array.from({ length: 16 }, (_, i) => `x-${i + 1}`);
-    const seen = new Set(Array.from({ length: 300 }, () => pickSampleSongs(files, new Set())).flat());
+    const seen = new Set(Array.from({ length: 300 }, () => pickSampleSong(files, new Set())));
     expect(seen.size).toBe(16);
   });
 });
@@ -98,10 +96,19 @@ describe('ownedSampleFiles (화면이 보낸 내 곡 주소 → 곡 파일)', ()
 describe('샘플 작곡 작업', () => {
   const at = 1_800_000_000_000;
 
-  it('몇 초 동안은 작곡 중이고, 그 뒤엔 고른 두 곡을 돌려준다', () => {
-    const taskId = createSampleTask(['sad-3', 'calm-11'], at);
+  it('몇 초 동안은 작곡 중이고, 그 뒤엔 고른 곡을 돌려준다', () => {
+    const taskId = createSampleTask('sad-3', at);
+    expect(taskId).toBe(`sample-sad-3-${at}`);
     expect(isSampleTaskId(taskId)).toBe(true);
     expect(getSampleTask(taskId, at + 1000)).toEqual({ state: 'composing' });
+    expect(getSampleTask(taskId, at + SAMPLE_DELAY_MS)).toEqual({
+      state: 'done',
+      tracks: [{ id: `${taskId}-1`, audioUrl: '/samples/sad-3.mp3', duration: null, temporary: false }],
+    });
+  });
+
+  it('2곡씩 만들던 때의 작업 번호도 읽는다 (배포 전에 맡겨 둔 작곡)', () => {
+    const taskId = `sample-sad-3.calm-11-${at}`;
     expect(getSampleTask(taskId, at + SAMPLE_DELAY_MS)).toEqual({
       state: 'done',
       tracks: [
@@ -113,6 +120,7 @@ describe('샘플 작곡 작업', () => {
 
   it('목록에 없는 곡을 담은 작업 번호는 받지 않는다', () => {
     expect(isSampleTaskId(`sample-sad-99.calm-11-${at}`)).toBe(false);
+    expect(isSampleTaskId(`sample-sad-99-${at}`)).toBe(false);
     expect(isSampleTaskId(`sample-..%2Fx.calm-11-${at}`)).toBe(false);
     expect(getSampleTask(`sample-sad-99.calm-11-${at}`).state).toBe('failed');
   });
