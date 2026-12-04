@@ -36,11 +36,14 @@ const JAR = { left: 650, top: 412, width: 126, height: 130 };
 const MARBLE_R = 30;
 const SHELVES = [
   { top: 542, xs: [192, 317, 442, 567] }, // 맨 아래 선반 오른쪽 끝은 유리병 자리
-  { top: 387, xs: [193, 303, 414, 524, 634, 745] },
+  // 가운데 선반 왼쪽 끝은 오하아사 쪽지(화면 왼쪽 16~72px에 고정) 아래라 비운다: 첫 구슬 왼쪽(210)이 폭 360px 휴대폰(배율 0.38)에서도 쪽지 오른쪽에 닿지 않게
+  { top: 387, xs: [240, 342, 444, 546, 648, 750] },
   { top: 237, xs: [250, 387, 523, 660] },
 ];
-// last: 그 선반의 마지막 자리 (다음 구슬 자리 말풍선을 옆 대신 위에 띄운다)
-const SPHERES = SHELVES.flatMap((s) => s.xs.map((cx, i) => ({ cx, cy: s.top - MARBLE_R, r: MARBLE_R, last: i === s.xs.length - 1 })));
+// above: 다음 구슬 자리 말풍선을 옆 대신 위에 띄운다. 그 선반의 마지막 자리이거나, 오른쪽에 띄우면 화면 밖으로 잘리는 자리(x 600 넘게, 가운데 선반 끝에서 두 번째)
+const SPHERES = SHELVES.flatMap((s) =>
+  s.xs.map((cx, i) => ({ cx, cy: s.top - MARBLE_R, r: MARBLE_R, above: i === s.xs.length - 1 || cx > 600 })),
+);
 
 /**
  * 홈 구슬 연출 (기기마다 한 번씩만, '동작 줄이기'를 켜면 없음)
@@ -234,8 +237,8 @@ export function OmokRoom() {
         <MeButton className="justify-self-end" />
       </header>
 
-      {/* ? 버튼 아래: 오하아사 쪽지 (누르면 팝업) */}
-      <FortuneNote className="absolute top-[calc(env(safe-area-inset-top)+76px)] left-4 z-20 w-[60px]" />
+      {/* ? 버튼 아래: 오하아사 쪽지 (누르면 팝업). ? 버튼과 같은 폭, 짧은 화면에서도 가운데 선반(판 왼쪽 끝)에 닿지 않는 높이 */}
+      <FortuneNote className="absolute top-[calc(env(safe-area-inset-top)+74px)] left-4 z-20 w-14" />
 
 
       {/* 방 그림: 화면 맨 위부터 탭 바(68px) 위까지 덮는다. 가운데 기준으로 좌우·바닥이 잘릴 수 있다 */}
@@ -328,11 +331,11 @@ export function OmokRoom() {
               <span className="grid size-full place-items-center rounded-full border-2 border-dashed border-[#fffaf0] bg-[#fffaf0]/25 text-[4.2cqw] leading-none font-bold text-[#fffaf0] [text-shadow:0_1px_3px_rgba(90,52,18,0.45)] shadow-[0_0_12px_rgba(255,244,220,0.7)] motion-safe:animate-[marble-slot-pulse_1.8s_ease-in-out_infinite]">
                 ?
               </span>
-              {/* 말풍선: 구슬은 선반 왼쪽부터 채워져 오른쪽이 비어 있으니 오른쪽에 둔다. 선반 마지막 자리면 위에(오른쪽 끝을 맞춰 왼쪽으로) */}
+              {/* 말풍선: 구슬은 선반 왼쪽부터 채워져 오른쪽이 비어 있으니 오른쪽에 둔다. 선반 끝 쪽 자리(above)면 위에(오른쪽 끝을 맞춰 왼쪽으로) */}
               <span
                 className={cn(
                   'absolute rounded-full bg-cream px-2.5 py-1 text-[3.1cqw] font-bold whitespace-nowrap text-cocoa-900 shadow-[0_4px_12px_rgba(75,46,32,0.18)]',
-                  nextSlot.last ? 'right-0 bottom-[calc(100%+7px)]' : 'top-1/2 left-[calc(100%+8px)] -translate-y-1/2',
+                  nextSlot.above ? 'right-0 bottom-[calc(100%+7px)]' : 'top-1/2 left-[calc(100%+8px)] -translate-y-1/2',
                 )}
               >
                 오늘의 감정 구슬은?
@@ -340,7 +343,7 @@ export function OmokRoom() {
                   aria-hidden
                   className={cn(
                     'absolute',
-                    nextSlot.last
+                    nextSlot.above
                       ? 'top-full right-[calc(3.19cqw-5px)] border-x-[5px] border-t-[6px] border-x-transparent border-t-cream'
                       : 'top-1/2 right-full -translate-y-1/2 border-y-[5px] border-r-[6px] border-y-transparent border-r-cream',
                   )}
@@ -384,17 +387,20 @@ export function OmokRoom() {
             />
           </span>
         </button>
+        {/* 병 이름표: 유리병 바로 아래 선반 앞면(판 542~565)에 붙인다. 아래 말풍선(y 610)과 겹치지 않게 */}
         {jar && (
           <p
             className="absolute -translate-x-1/2 rounded-lg bg-cream/90 px-2 py-0.5 text-center text-[11px] whitespace-nowrap text-cocoa-900 shadow-[0_4px_12px_rgba(75,46,32,0.10)]"
-            style={{ left: x(JAR.left + JAR.width / 2), top: y(570) }}
+            style={{ left: x(JAR.left + JAR.width / 2), top: y(548) }}
           >
             {held ? `${held.number}번째 병 완성!` : `${jar.number}번째 병 · ${jar.entries.length}/${JAR_SIZE}`}
           </p>
         )}
 
-        {/* 감정 친구들 (러그 위) + 말풍선 (친구들 머리 위, 겹치지 않게) */}
-        <Link href="/chat" aria-label="감정 친구들과 대화하기" className="absolute left-[17.5%] w-[65%]" style={{ top: y(772) }}>
+        {/* 감정 친구들 (러그 위) + 말풍선 (친구들 머리 위, 겹치지 않게).
+            말풍선은 병 이름표(높이 약 21px) 아래에서 시작한다: 그림이 가장 작게 보이는 폭 360px 휴대폰(배율 0.38)에서도 3px 넘게 띄운다.
+            친구들은 말풍선 꼬리와 같은 간격을 두도록 말풍선과 같이 움직인다 (말풍선 + 194) */}
+        <Link href="/chat" aria-label="감정 친구들과 대화하기" className="absolute left-[17.5%] w-[65%]" style={{ top: y(804) }}>
           <Image
             src="/village/friends.webp"
             alt=""
@@ -409,7 +415,7 @@ export function OmokRoom() {
           href={bubble?.href ?? '/chat'}
           aria-label={bubble?.main ?? '오목이와 대화하기'}
           className="absolute left-[8%] w-max max-w-[72%] transition-transform active:scale-[0.98]"
-          style={{ top: y(578) }}
+          style={{ top: y(610) }}
         >
           <span className="block rounded-[26px] bg-cream/95 px-[4cqw] py-[2.4cqw] text-center whitespace-nowrap shadow-[0_8px_22px_rgba(75,46,32,0.14)]">
             <span className="block text-[clamp(12px,4.1cqw,16px)] font-bold text-cocoa-900">{bubble?.main ?? '오늘은 어떤 마음으로 왔어?'}</span>
