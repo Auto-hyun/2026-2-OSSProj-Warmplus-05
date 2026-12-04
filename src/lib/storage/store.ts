@@ -194,10 +194,10 @@ export function createStore(adapter: StorageAdapter, clock: () => Date = () => n
       const pending = state.pending.find((p) => p.taskId === taskId);
       if (!pending) return;
       const createdAt = now();
-      const songs = tracks.map((t, i) => ({
+      // 작곡 한 번에 1곡: Suno나 예전 샘플 작업처럼 2곡이 와도 첫 곡만 쓴다
+      const songs = tracks.slice(0, 1).map((t) => ({
         id: t.id,
-        // 한 번에 2곡이 나와서 두 번째부터 번호를 붙인다
-        title: i === 0 ? pending.title : `${pending.title} #${i + 1}`,
+        title: pending.title,
         audioUrl: t.audioUrl,
         duration: t.duration,
         temporary: t.temporary,

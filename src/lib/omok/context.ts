@@ -40,7 +40,7 @@ const MESSAGE_MAX = 1000;
 /** 기록 시각(ISO)의 한국 날짜. 기분 기록(day)과 같은 기준으로 맞춘다 */
 const koreanDay = (iso: string) => todayKey(new Date(iso));
 
-/** 한 번 작곡하면 같은 시각에 2곡이 생긴다: 작곡 한 번을 한 줄로 */
+/** 작곡 한 번 = 같은 시각에 생긴 곡들 (예전에는 한 번에 2곡이 생겼다): 작곡 한 번을 한 줄로 */
 function composeLines(songs: Song[]): string[] {
   const composes = new Map<string, Song[]>();
   for (const song of songs) composes.set(song.createdAt, [...(composes.get(song.createdAt) ?? []), song]);

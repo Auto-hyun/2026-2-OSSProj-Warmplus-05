@@ -32,7 +32,7 @@ export type OmokNote = { summary: string; updatedAt: string; messageCount: numbe
 /** 지난 대화 하나 (원문 그대로 보관). notedCount = 그 대화 중 메모에 담은 줄 수 (다시 열면 이어서 정리) */
 export type ChatThread = { id: string; messages: ChatMessage[]; notedCount: number };
 
-/** 내가 만든 노래 (작곡 한 번에 2곡씩 생긴다) */
+/** 내가 만든 노래 (작곡 한 번에 1곡씩 생긴다) */
 export type Song = {
   id: string;
   title: string;

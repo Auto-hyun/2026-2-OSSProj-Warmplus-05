@@ -127,7 +127,10 @@ describe('자유게시판 글쓰기: 다시 열릴 때', () => {
   it('다른 노래(?song=)를 들고 다시 들어오면 그 노래를 같이 들을 노래로 고른다', () => {
     const track = (id: string) => ({ id, audioUrl: `/samples/${id}.mp3`, duration: null, temporary: false });
     store.addPending({ taskId: 't1', title: '행복의 노래', source: { kind: 'words', words: ['happy'] }, mode: 'sample' });
-    store.completePending('t1', [track('a'), track('b')]);
+    store.completePending('t1', [track('a')]);
+    store.setSongSaved('a', true);
+    store.addPending({ taskId: 't2', title: '슬픔의 노래', source: { kind: 'words', words: ['sadness'] }, mode: 'sample' });
+    store.completePending('t2', [track('b')]);
 
     search = new URLSearchParams('song=a');
     const { rerender } = render(
@@ -143,6 +146,6 @@ describe('자유게시판 글쓰기: 다시 열릴 때', () => {
         <FreeWriteScreen />
       </AudioProvider>,
     );
-    expect(screen.getByRole('radio', { name: /^행복의 노래 #2감정/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: /^슬픔의 노래감정/ })).toHaveAttribute('aria-checked', 'true');
   });
 });

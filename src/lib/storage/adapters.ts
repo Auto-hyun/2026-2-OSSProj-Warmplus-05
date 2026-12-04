@@ -114,6 +114,9 @@ export function parseState(raw: string | null): AppState | null {
   }
   if (!isObject(data) || data.version !== 1 || !isObject(data.profile)) return null;
   const { profile } = data;
+  const outcome = parseOutcome(data.outcome);
+  // 작곡 한 번에 2곡씩 만들던 때의 결과: 첫 곡만 결과로 남기고, 그 결과에서 저장하지 않은 나머지 곡은 버린다
+  const extra = outcome && 'songIds' in outcome ? outcome.songIds.slice(1) : [];
   return {
     version: 1,
     profile: {
@@ -123,7 +126,9 @@ export function parseState(raw: string | null): AppState | null {
     },
     tests: listOf(data.tests, isTestRecord),
     // 저장 버튼 이전에 만든 곡에는 saved가 없다 → 저장된 곡으로 본다
-    songs: listOf(data.songs, isSong).map((s) => ({ ...s, saved: (s as { saved?: unknown }).saved !== false })),
+    songs: listOf(data.songs, isSong)
+      .map((s) => ({ ...s, saved: (s as { saved?: unknown }).saved !== false }))
+      .filter((s) => s.saved || !extra.includes(s.id)),
     // 유리병 이전에 저장된 기록에는 moods가 없다 → 빈 목록
     moods: listOf(data.moods, isMoodEntry),
     chat: {
@@ -133,7 +138,7 @@ export function parseState(raw: string | null): AppState | null {
       note: isObject(data.chat) ? parseNote(data.chat.note) : null,
     },
     pending: listOf(data.pending, isPending),
-    outcome: parseOutcome(data.outcome),
+    outcome: outcome && 'songIds' in outcome ? { songIds: outcome.songIds.slice(0, 1) } : outcome,
   };
 }
 

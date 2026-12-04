@@ -1,6 +1,6 @@
 import { musicMode } from '@/lib/music/mode';
 import { isSongSource, songRequestFor } from '@/lib/music/prompt';
-import { createSampleTask, ownedSampleFiles, pickSampleSongs, sampleCandidates } from '@/lib/music/sample';
+import { createSampleTask, ownedSampleFiles, pickSampleSong, sampleCandidates } from '@/lib/music/sample';
 import { createSunoTask, SunoError } from '@/lib/music/suno';
 import { createRateLimiter } from '@/lib/rate-limit';
 
@@ -16,8 +16,8 @@ export async function POST(request: Request) {
 
   const mode = musicMode();
   if (mode === 'sample') {
-    const files = pickSampleSongs(sampleCandidates(source), ownedSampleFiles(body?.exclude));
-    return Response.json({ taskId: createSampleTask(files), mode });
+    const file = pickSampleSong(sampleCandidates(source), ownedSampleFiles(body?.exclude));
+    return Response.json({ taskId: createSampleTask(file), mode });
   }
 
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
