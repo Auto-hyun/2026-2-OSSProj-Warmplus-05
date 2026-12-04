@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { CaretRightIcon, MusicNotesSimpleIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -15,16 +15,15 @@ import type { SongSource } from '@/lib/music/types';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { Composing } from './Composing';
 import { Outcome } from './Outcome';
-import { TestPreview, WordsPreview } from './MethodPreview';
 import { TestMethod } from './TestMethod';
 import { WordMethod } from './WordMethod';
 
 type Method = 'test' | 'words';
 
-/** preview: 가로로 긴 그림 (왼쪽 들어가면 보이는 화면 → 오른쪽 완성된 노래) */
-const METHODS: { value: Method; title: string; hint: string; preview: ReactNode }[] = [
-  { value: 'test', title: '심리테스트로 만들기', hint: '내 마음을 알아보고 어울리는 노래를 만나요.', preview: <TestPreview /> },
-  { value: 'words', title: '감정 단어로 만들기', hint: '지금 떠오르는 단어부터 골라볼까요.', preview: <WordsPreview /> },
+/** image: 카드 아래 미리보기 자리를 채우는 가로 그림 (3:1, public/village/screens) */
+const METHODS: { value: Method; title: string; hint: string; image: string }[] = [
+  { value: 'test', title: '심리테스트로 만들기', hint: '내 마음을 알아보고 어울리는 노래를 만나요.', image: '/village/screens/create-test.webp' },
+  { value: 'words', title: '감정 단어로 만들기', hint: '지금 떠오르는 단어부터 골라볼까요.', image: '/village/screens/create-words.webp' },
 ];
 
 /** 첫 화면에서 각 방법을 누르면 가는 곳: 심리테스트는 마음 탐색 숲으로 (테스트 시작 화면에서 지난 결과로도 바로 만들 수 있다) */
@@ -105,7 +104,10 @@ function CreateLanding() {
                 <CaretRightIcon size={18} className="shrink-0 text-taupe-500" aria-hidden />
               </span>
               <span className="mt-1 block text-[13px] leading-relaxed text-taupe-500">{m.hint}</span>
-              <span className="mt-3 block">{m.preview}</span>
+              {/* 미리보기 자리를 그림으로 채운다. 그림 모서리의 흰색은 둥근 모서리로 잘라 낸다 */}
+              <span className="mt-3 block overflow-hidden rounded-2xl">
+                <Image src={m.image} alt="" width={1200} height={400} sizes="480px" draggable={false} className="block h-auto w-full select-none" />
+              </span>
             </Link>
           ))}
         </div>
