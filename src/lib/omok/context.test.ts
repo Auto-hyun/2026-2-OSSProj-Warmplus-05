@@ -83,7 +83,7 @@ describe('오목이 대화 맥락', () => {
     const store = createStore(createMemoryAdapter(), () => new Date('2026-11-17T10:00:00Z'));
     store.setNickname('동글이');
     store.setBirth({ date: '2003-02-01', time: null });
-    store.saveTestResult('mind-sound', 'c');
+    store.saveTestResult('stress-type', 'd');
     // 한 번 작곡하면 2곡이 나오고, 그중 1곡만 이름을 바꿔 저장했다
     store.addPending({ taskId: 't1', title: '슬픔과 외로움의 노래', source: { kind: 'words', words: ['sadness', 'lonely'] }, mode: 'sample' });
     store.completePending('t1', [
@@ -95,7 +95,7 @@ describe('오목이 대화 맥락', () => {
 
     const context = buildChatContext(store.getState(), '2026-11-17');
     expect(context.nickname).toBe('동글이');
-    expect(context.tests).toEqual(['2026-11-17 나의 마음 소리 유형: 조용한 빗소리 (마음에 조용히 비가 내리는 중)']);
+    expect(context.tests).toEqual(['2026-11-17 나의 스트레스 반응 유형: 속앓이 곱씹기형 (겉은 멀쩡한데 속으로 같은 장면을 백 번 돌려 보는 타입)']);
     expect(context.songs).toEqual(['2026-11-17 노래 만들기 (감정: 슬픔·외로움) · 저장한 곡: 「밤의 노래」']);
     expect(context.fortune).toMatch(/^물병자리 \d+위/);
   });
@@ -103,7 +103,7 @@ describe('오목이 대화 맥락', () => {
   it('테스트·노래 날짜는 한국 날짜로 쓴다 (기분 기록과 같은 기준)', () => {
     // 세계 표준시 11월 17일 16:30 = 한국 11월 18일 01:30
     const store = createStore(createMemoryAdapter(), () => new Date('2026-11-17T16:30:00Z'));
-    store.saveTestResult('mind-sound', 'c');
+    store.saveTestResult('stress-type', 'd');
     store.addPending({ taskId: 't1', title: '슬픔의 노래', source: { kind: 'words', words: ['sadness'] }, mode: 'sample' });
     store.completePending('t1', [{ id: 's1', audioUrl: '/samples/sad-1.mp3', duration: null, temporary: false }]);
 
@@ -114,12 +114,12 @@ describe('오목이 대화 맥락', () => {
 
   it('노래를 저장하지 않았으면 그렇게 알린다', () => {
     const store = createStore(createMemoryAdapter(), () => new Date('2026-11-17T10:00:00Z'));
-    store.addPending({ taskId: 't1', title: '맑은 종소리의 노래', source: { kind: 'test', testId: 'mind-sound', resultId: 'a' }, mode: 'sample' });
+    store.addPending({ taskId: 't1', title: '폭주 기관차형의 노래', source: { kind: 'test', testId: 'stress-type', resultId: 'a' }, mode: 'sample' });
     store.completePending('t1', [
       { id: 's1', audioUrl: '/samples/happy-1.mp3', duration: null, temporary: false },
       { id: 's2', audioUrl: '/samples/happy-2.mp3', duration: null, temporary: false },
     ]);
-    expect(buildChatContext(store.getState(), '2026-11-17').songs).toEqual(['2026-11-17 노래 만들기 (유형: 맑은 종소리) · 저장 안 함']);
+    expect(buildChatContext(store.getState(), '2026-11-17').songs).toEqual(['2026-11-17 노래 만들기 (유형: 폭주 기관차형) · 저장 안 함']);
   });
 
   it('새 대화를 열면 지난 대화는 원문 그대로 목록에 남고, 메모(기억)도 남는다', () => {

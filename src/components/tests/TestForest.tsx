@@ -19,7 +19,7 @@ export function TestForest() {
                 href={`/tests/${t.id}`}
                 className="flex h-full flex-col overflow-hidden rounded-[18px] border border-cream-line bg-surface transition-transform active:scale-[0.98]"
               >
-                <Image src={t.thumb} alt="" width={234} height={180} className="aspect-video w-full object-cover" />
+                <Image src={t.thumb} alt="" width={640} height={360} sizes="240px" className="aspect-video w-full object-cover" />
                 <span className="flex flex-1 flex-col px-3 pt-1.5 pb-2">
                   <span className="line-clamp-2 text-[15px] leading-snug font-bold text-cocoa-900">{t.title}</span>
                   <span className="mt-auto text-xs text-taupe-500">

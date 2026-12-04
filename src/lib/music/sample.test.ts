@@ -52,13 +52,13 @@ describe('sampleCandidates (작곡 재료 → 곡 후보)', () => {
   });
 
   it('심리테스트: 결과에 감정이 있으면 그 감정의 곡', () => {
-    // 나의 마음 소리 유형 d = 흔들리는 바람 소리 (불안)
-    expect(new Set(sampleCandidates({ kind: 'test', testId: 'mind-sound', resultId: 'd' }).map(moodOf))).toEqual(new Set(['anxious']));
+    // 마음 배터리 c = 저전력 경고 20% (지침)
+    expect(new Set(sampleCandidates({ kind: 'test', testId: 'burnout-battery', resultId: 'c' }).map(moodOf))).toEqual(new Set(['tired']));
   });
 
   it('심리테스트: 결과에 감정이 없으면 그 갈래의 곡', () => {
-    // 나의 쉼 유형 a = 고요한 방 (잔잔한 마음 갈래, 감정 없음)
-    const files = sampleCandidates({ kind: 'test', testId: 'my-rest', resultId: 'a' });
+    // 스트레스 반응 유형 b = 동굴 잠수형 (잔잔한 마음 갈래, 감정 없음)
+    const files = sampleCandidates({ kind: 'test', testId: 'stress-type', resultId: 'b' });
     expect(files.length).toBeGreaterThanOrEqual(2);
     expect(files.every((f) => f.startsWith('calm-'))).toBe(true);
   });

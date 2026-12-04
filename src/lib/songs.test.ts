@@ -26,7 +26,7 @@ describe('작곡 때 이름 (originalTitle)', () => {
   });
 
   it('테스트 유형으로 만든 노래는 유형 이름의 노래', () => {
-    expect(originalTitle(song({ source: { kind: 'test', testId: 'mind-sound', resultId: 'a' } }))).toBe('맑은 종소리의 노래');
+    expect(originalTitle(song({ source: { kind: 'test', testId: 'stress-type', resultId: 'a' } }))).toBe('폭주 기관차형의 노래');
   });
 
   it('지금은 모르는 재료로 만든 노래는 저장된 이름을 쓴다', () => {

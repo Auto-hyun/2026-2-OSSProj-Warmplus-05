@@ -1,14 +1,15 @@
 import type { MoodId } from './moods';
 import type { MoodFamily } from './music';
-import { MIND_STATE_TESTS } from './tests/mindState';
-import { REST_TESTS } from './tests/rest';
-import { COMFORT_TESTS } from './tests/comfort';
-import { MUSIC_TESTS } from './tests/musicTests';
-import { VILLAGE_TESTS } from './tests/village';
+import { STRESS_TYPE } from './tests/stressType';
+import { BURNOUT_BATTERY } from './tests/burnoutBattery';
+import { COMFORT_LANGUAGE } from './tests/comfortLanguage';
+import { UPSET_STYLE } from './tests/upsetStyle';
+import { LIFE_BGM } from './tests/lifeBgm';
+import { FLUFFY_FRIEND } from './tests/fluffyFriend';
 
 /**
- * 심리테스트. 테스트 데이터는 tests/ 폴더에 그룹별로 나눠 두고 여기서 합친다.
- * 새 테스트는 같은 모양으로 만들어 해당 그룹 파일에 더한다.
+ * 심리테스트: 마음 탐색 숲의 시그니처 테스트 6개. 테스트 하나가 tests/ 폴더의 파일 하나이고 여기서 합친다.
+ * 새 테스트는 같은 모양으로 만들어 파일을 더하고 TESTS에 넣는다.
  */
 export type TestResult = {
   id: string;
@@ -16,6 +17,12 @@ export type TestResult = {
   emoji: string;
   summary: string;
   description: string;
+  /** 결과 화면 '이런 모습 있지?': 이 유형이면 바로 끄덕일 구체적인 모습 3~4개 */
+  traits: string[];
+  /** 결과 화면 '오목이의 처방': 오늘 바로 해 볼 수 있는 한 가지 */
+  tip: string;
+  /** 잘 맞는 유형·안 맞는 유형 (같은 테스트의 결과 id). 단계형 테스트(배터리)처럼 궁합이 어색하면 없다 */
+  match?: { good: string; bad: string };
   /** 이 유형으로 노래를 만들 때 쓰는 음악: 감정 갈래 + 더할 느낌(Suno style) */
   music: { family: MoodFamily; style: string };
   /** 이 결과를 오늘 기분(유리병 구슬)으로도 기록할 때의 감정. 없으면 기록 안 함 */
@@ -46,13 +53,7 @@ export type PsychTest = {
   results: TestResult[];
 };
 
-export const TESTS: readonly PsychTest[] = [
-  ...MIND_STATE_TESTS,
-  ...REST_TESTS,
-  ...COMFORT_TESTS,
-  ...MUSIC_TESTS,
-  ...VILLAGE_TESTS,
-];
+export const TESTS: readonly PsychTest[] = [STRESS_TYPE, BURNOUT_BATTERY, COMFORT_LANGUAGE, UPSET_STYLE, LIFE_BGM, FLUFFY_FRIEND];
 
 /** 시안에는 있지만 문항이 아직 없는 테스트. 목록에 '준비 중'으로만 보인다 */
 export const UPCOMING_TESTS: readonly Pick<PsychTest, 'title' | 'minutes' | 'tag' | 'category' | 'thumb'>[] = [];

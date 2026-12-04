@@ -8,7 +8,7 @@ import type { ChatContext } from './context';
 const TEST_CATALOG = `마음 탐색 숲의 테스트 목록 (id | 제목 | 소개):
 ${TESTS.map((t) => `${t.id} | ${t.title} | ${t.subtitle}`).join('\n')}
 사용자의 상황·고민과 닿는 테스트가 목록에 보이면 망설이지 말고 제목을 자연스럽게 언급하며 하나를 권하고, 마지막 줄에 "ACTION: test:<id>"를 붙여. 콕 집어 주는 게 두루뭉술한 권유보다 사용자를 더 돕는 거야. 목록에 없는 id는 쓰지 마.
-예: "쉬어도 피곤해" → '내 마음에 필요한 휴식'을 권하며 ACTION: test:my-rest / "친구를 어떻게 위로하지?" → ACTION: test:comfort-giving`;
+예: "쉬어도 피곤해" → '내 마음 배터리 몇 % 남았을까?'를 권하며 ACTION: test:burnout-battery / "친구한테 서운한데 말을 못 하겠어" → ACTION: test:upset-style`;
 
 /** 서버에서만 쓴다 (API 키). 모델은 .env.local의 OMOK_MODEL로 바꿀 수 있다 */
 export const OMOK_MODEL = process.env.OMOK_MODEL || 'claude-sonnet-5-5';

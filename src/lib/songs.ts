@@ -23,7 +23,9 @@ export function sourceLabel(song: Song): string {
   }
   const { testId, resultId } = song.source;
   const test = getTest(testId);
-  return `유형: ${(test && getTestResult(test, resultId)?.name) ?? resultId}`;
+  const name = test && getTestResult(test, resultId)?.name;
+  // 숲 개편(12/4) 전 테스트로 만든 노래는 유형을 더 찾을 수 없다
+  return name ? `유형: ${name}` : '심리테스트로 만든 노래';
 }
 
 /**
