@@ -25,6 +25,8 @@ const ROOM_W = 941;
 const ROOM_H = 1672;
 const x = (px: number) => `${(px / ROOM_W) * 100}%`;
 const y = (px: number) => `${(px / ROOM_H) * 100}%`;
+/** 화면에 꼭 보여야 하는 그림 높이 (맨 위 ~ 감정 친구들 발 아래 여유까지) */
+const SAFE_H = 1245;
 
 /** 지금 채우는 유리병: 맨 아래 선반 오른쪽 끝에 올린다 (바닥 = 선반 윗면 y 542). 가로:세로 = MoodJar viewBox 136:140 */
 const JAR = { left: 650, top: 412, width: 126, height: 130 };
@@ -40,9 +42,9 @@ const SHELVES = [
   { top: 387, xs: [240, 342, 444, 546, 648, 750] },
   { top: 237, xs: [250, 387, 523, 660] },
 ];
-// above: 다음 구슬 자리 말풍선을 옆 대신 위에 띄운다. 그 선반의 마지막 자리이거나, 오른쪽에 띄우면 화면 밖으로 잘리는 자리(x 600 넘게, 가운데 선반 끝에서 두 번째)
+// above: 다음 구슬 자리 말풍선을 옆 대신 위에 띄운다. 그림 가운데보다 오른쪽 자리는 오른쪽에 띄우면 화면 밖으로 잘리거나 오른쪽 위 보라 버튼에 닿는다
 const SPHERES = SHELVES.flatMap((s) =>
-  s.xs.map((cx, i) => ({ cx, cy: s.top - MARBLE_R, r: MARBLE_R, above: i === s.xs.length - 1 || cx > 600 })),
+  s.xs.map((cx) => ({ cx, cy: s.top - MARBLE_R, r: MARBLE_R, above: cx > ROOM_W / 2 })),
 );
 
 /**
@@ -196,8 +198,8 @@ function bubbleLine(state: AppState, today: DayKey): { main: string; sub: string
  * 홈: 오목이 집 (Figma "온기 · 홈 & 마음 마을"). 방 그림 위에 오늘의 마음날씨 → 선반 → 말풍선과 감정 친구들 → 오하아사 쪽지.
  * 기록한 날마다 구슬이 선반에 하나씩 놓인다. 14번째 날엔 그 14개가 유리병에도 하나씩 쌓이고, 다음 날 선반 구슬이 사라진다.
  * 홈의 유리병은 가장 최근에 다 찬 병(14개)을 다음 병이 찰 때까지 그대로 보여 준다 (useMarbleMotion)
- * 방 그림이 화면 맨 위부터 탭 바까지 꽉 채우고, 상단 버튼들은 그림 위에 겹친다. 홈은 한 화면에 고정돼 스크롤되지 않는다
- * (화면이 길면 그림 좌우가, 짧으면 바닥 쪽이 조금 잘린다)
+ * 방 그림은 화면 맨 위에서 시작해 화면 폭에 맞추고(좌우를 자르지 않아 기기마다 선반·친구들 배치가 같다), 상단 버튼들은 그림 위에 겹친다.
+ * 화면이 길면 남는 아래를 흐린 같은 그림(바닥)이 채우고, 짧으면 감정 친구들 발까지 보이게 그림을 조금 줄인다. 홈은 한 화면에 고정돼 스크롤되지 않는다
  */
 export function OmokRoom() {
   const jar = useApp((s) => currentJar(s.moods));
@@ -241,12 +243,23 @@ export function OmokRoom() {
       <FortuneNote className="absolute top-[calc(env(safe-area-inset-top)+74px)] left-4 z-20 w-14" />
 
 
-      {/* 방 그림: 화면 맨 위부터 탭 바(68px) 위까지 덮는다. 가운데 기준으로 좌우·바닥이 잘릴 수 있다 */}
+      {/* 방 그림 뒤: 같은 그림을 흐리게 깔아, 그림이 닿지 않는 아래(긴 화면)와 좌우(짧은 화면)를 바닥·벽이 이어지듯 채운다 */}
+      <Image src="/village/room-shelves.webp" alt="" aria-hidden fill sizes="480px" className="scale-110 object-cover object-bottom blur-lg" />
+
+      {/* 방 그림: 화면 폭에 맞춘다(좌우를 자르지 않음). 화면이 짧으면 감정 친구들 발까지 보이게 조금 줄인다 (탭 바 68px 위까지 SAFE_H) */}
       <div
         className="@container absolute top-0 left-1/2 isolate -translate-x-1/2"
-        style={{ aspectRatio: `${ROOM_W} / ${ROOM_H}`, width: `max(100%, calc((100dvh - 68px) * ${ROOM_W / ROOM_H}))` }}
+        style={{ aspectRatio: `${ROOM_W} / ${ROOM_H}`, width: `min(100%, calc((100dvh - 68px) * ${ROOM_W / SAFE_H}))` }}
       >
-        <Image src="/village/room-shelves.webp" alt="" fill preload sizes="480px" className="-z-10 object-cover" />
+        {/* 아래 끝은 흐린 배경으로 스르르 이어지게 */}
+        <Image
+          src="/village/room-shelves.webp"
+          alt=""
+          fill
+          preload
+          sizes="480px"
+          className="-z-10 object-cover [mask-image:linear-gradient(to_bottom,#000_94%,transparent)]"
+        />
 
         {/* 기억 선반: 지금 모으는 구슬이 하루 하나씩 선반 위에 놓인다. 선반에 닿는 자리에 옅은 접촉 그림자 */}
         {shelfEntries.map((entry, i) => {
