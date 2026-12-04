@@ -79,6 +79,11 @@ describe('오목이 대답 (모델 응답 읽기)', () => {
     expect(await omokReply(context, '피곤해')).toEqual({ text: '지금은 휴식이 필요해.', actionId: 'do-test' });
   });
 
+  it('생각하다 글자 수 한도에 걸려 말이 하나도 없으면, 거절처럼 들리는 말 대신 오류로 넘긴다 (화면은 다시 말해 달라고 한다)', async () => {
+    sdk.response = { stop_reason: 'max_tokens', content: [{ type: 'thinking', thinking: '', signature: '' }] };
+    await expect(omokReply(context, '안녕')).rejects.toThrow();
+  });
+
   it('거절(refusal)이면 null', async () => {
     sdk.response = { stop_reason: 'refusal', content: [] };
     expect(await omokReply(context, '안녕')).toBeNull();

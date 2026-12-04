@@ -123,6 +123,8 @@ export async function omokReply(context: ChatContext, text: string): Promise<{ t
   });
   if (response.stop_reason === 'refusal') return null;
   const raw = textOf(response);
+  // 생각하다 글자 수 한도(max_tokens)에 걸려 말을 하나도 못 했으면, 거절("대답하기 어려워")처럼 들리지 않게 오류로 넘긴다 (화면은 '다시 말해 줄래?')
+  if (!raw && response.stop_reason === 'max_tokens') throw new Error('오목이 대답이 글자 수 한도에 걸렸어요');
   if (!raw) return null;
   const reply = splitAction(raw);
   return { text: plainText(reply.text), actionId: reply.actionId };
