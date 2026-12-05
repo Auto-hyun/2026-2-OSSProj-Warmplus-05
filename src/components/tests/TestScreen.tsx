@@ -318,11 +318,17 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
             <button type="button" onClick={() => compose({ kind: 'test', testId: test.id, resultId: result.id })} disabled={busy} className={primary}>
               {busy ? '오목이에게 부탁하는 중…' : '이 유형으로 노래 만들기'}
             </button>
-            {/* 테스트 공유하기(넓게) + 결과 그림 저장(작은 동그라미) */}
+            {/* 테스트 공유하기(넓게, 연한 초록) + 결과 그림 저장(동그라미) */}
             <div className="flex gap-2">
-              <button type="button" onClick={share} className={cn(secondary, 'flex-1 gap-1.5')}>
-                <ShareNetworkIcon size={18} aria-hidden />
-                테스트 공유하기
+              <button
+                type="button"
+                onClick={share}
+                aria-label="테스트 공유하기"
+                title="테스트 공유하기"
+                className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-leaf-600/15 text-[15px] font-semibold text-leaf-600 active:brightness-95"
+              >
+                <ShareNetworkIcon size={22} aria-hidden />
+                공유하기
               </button>
               <button
                 type="button"
@@ -330,16 +336,13 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
                 disabled={saving}
                 aria-label="결과 그림 저장"
                 title="결과 그림 저장"
-                className={`grid size-11 shrink-0 place-items-center rounded-full ${BEIGE} text-cocoa-900 active:brightness-95 disabled:opacity-60`}
+                className={`grid size-[52px] shrink-0 place-items-center rounded-full ${BEIGE} text-cocoa-900 active:brightness-95 disabled:opacity-60`}
               >
-                <DownloadSimpleIcon size={20} aria-hidden />
+                <DownloadSimpleIcon size={24} aria-hidden />
               </button>
             </div>
             <Link href={`/tests/${test.id}`} className={secondary}>
               테스트 다시 하기
-            </Link>
-            <Link href="/tests" className={secondary}>
-              다른 테스트 보기
             </Link>
           </>
         }
