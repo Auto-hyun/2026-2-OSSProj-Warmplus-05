@@ -122,14 +122,16 @@ export function MapScreen() {
       {/* 제목은 누르는 곳이 아니라 터치가 아래 지도로 지나간다 (짧은 화면에서 제목 밑에 깔린 오목이네도 눌리게). 내 기록 · 내 정보 버튼만 받는다 */}
       <header
         className={cn(
-          'pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-20 grid grid-cols-[48px_minmax(0,1fr)_48px] items-start px-3',
+          'pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-20 flex items-start px-3',
           'group-data-[arrived]:motion-safe:animate-[village-arrive_0.5s_ease-out_both]',
         )}
       >
-        <span aria-hidden />
-        {/* 그림 위 글씨가 잘 보이게: 글씨를 두루마리(public/village/title-scroll.webp) 위에 얹는다.
-            두루마리가 가운데 칸보다 넓어 양옆 칸으로 넘치니 폭을 고정하고 가운데에 둔다 (오른쪽 끝은 내 정보 버튼 아래로 조금 겹친다) */}
-        <div className="relative isolate flex h-[80px] w-[304px] flex-col items-center justify-center justify-self-center text-center">
+        {/* 그림 위 글씨가 잘 보이게: 글씨를 두루마리(public/village/title-scroll.webp, 304px) 위에 얹는다. 오른쪽 내 기록 버튼(64px)과 겹치지 않게
+            (버튼 + 사이 8px = 72px): 자리가 넉넉하면 화면 가운데, 모자라면 버튼 왼쪽까지 비켜서고, 그래도 모자라면(짧은 화면에서 지도 틀이 좁아질 때) 글씨와 함께 작아진다 */}
+        <div
+          className="@container relative isolate flex aspect-[720/190] flex-col items-center justify-center text-center"
+          style={{ width: 'min(304px, 100% - 72px)', marginLeft: 'clamp(0px, 50% - 152px, 100% - 376px)' }}
+        >
           <Image
             src="/village/title-scroll.webp"
             alt=""
@@ -140,11 +142,11 @@ export function MapScreen() {
             draggable={false}
             className="no-save absolute inset-0 -z-10 size-full"
           />
-          <h1 className="text-[23px] leading-[1.1] font-bold text-cocoa-900">마음 마을</h1>
-          <p className="mt-0.5 text-[12px] leading-tight whitespace-nowrap text-cocoa-900/90">마음이 가는 곳으로, 천천히 걸어봐요</p>
+          <h1 className="text-[min(23px,7.57cqw)] leading-[1.1] font-bold text-cocoa-900">마음 마을</h1>
+          <p className="mt-0.5 text-[clamp(10px,3.95cqw,12px)] leading-tight whitespace-nowrap text-cocoa-900/90">마음이 가는 곳으로, 천천히 걸어봐요</p>
         </div>
         {/* 홈과 같은 보라색 버튼: 누르면 내 기록 · 내 정보 아래 시트가 올라온다 (시트는 body에 떠서 헤더 움직임과 상관없다) */}
-        <MeButton className="pointer-events-auto -mt-2 justify-self-end" />
+        <MeButton className="pointer-events-auto -mt-2 ml-auto" />
       </header>
 
       {/* 지도: 아래 여백 위에 붙여 폭에 맞추되, 화면이 짧으면 위 하늘을 잘라 내고 그래도 모자라면 작아진다 (MAP_BOX_STYLE) */}

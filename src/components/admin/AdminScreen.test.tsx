@@ -18,7 +18,11 @@ const hidden: AdminItem = {
   createdAt: '2026-12-03T01:00:00.000Z',
   hiddenAt: '2026-12-03T02:00:00.000Z',
   reports: [
-    { reason: 'content', memo: '욕설이 있어요', createdAt: '2026-12-03T01:10:00.000Z' },
+    {
+      reason: 'content',
+      memo: '욕설이 있어요',
+      createdAt: '2026-12-03T01:10:00.000Z',
+    },
     { reason: 'nickname', memo: null, createdAt: '2026-12-03T01:20:00.000Z' },
     { reason: 'content', memo: null, createdAt: '2026-12-03T01:30:00.000Z' },
   ],
@@ -42,11 +46,34 @@ const fake = vi.hoisted(() => {
     if (server.locked) return { data: { status: 'locked' }, error: null };
     if (args.p_password !== 'pw') return { data: { status: 'wrong' }, error: null };
     if (fn === 'admin_report_queue') return { data: { status: 'ok', items: server.items }, error: null };
+    if (fn === 'admin_dashboard')
+      return {
+        data: {
+          status: 'ok',
+          teamDevices: 3,
+          totals: { devices: 40, engaged: 12, returning: 4, today: 7 },
+          daily: [
+            { day: '2026-12-04', devices: 3, newDevices: 1, bounced: 0 },
+            { day: '2026-12-05', devices: 7, newDevices: 5, bounced: 2 },
+          ],
+          funnel: [
+            { name: 'page_view', devices: 40, count: 300 },
+            { name: 'song_create', devices: 10, count: 15 },
+          ],
+          tests: [{ id: 'fluffy-friend', count: 6 }],
+          moods: [{ id: 'joy', count: 3 }],
+          songKinds: [{ id: 'test', count: 9 }],
+          paths: [{ path: '/', devices: 40 }],
+        },
+        error: null,
+      };
     return { data: { status: 'ok' }, error: null };
   });
   return { rpc, server, client: { rpc } };
 });
-vi.mock('@/lib/supabase/useSupabase', () => ({ useSupabase: () => fake.client }));
+vi.mock('@/lib/supabase/useSupabase', () => ({
+  useSupabase: () => fake.client,
+}));
 
 beforeEach(() => {
   fake.rpc.mockClear();
@@ -83,7 +110,12 @@ describe('관리자 화면', () => {
     expect(second).toHaveTextContent('질문: 오늘 기분은?');
 
     await userEvent.click(within(first).getByRole('button', { name: '다시 보이기' }));
-    expect(fake.rpc).toHaveBeenLastCalledWith('admin_resolve_report', { p_password: 'pw', p_board: 'free_posts', p_post_id: 'f1', p_action: 'keep' });
+    expect(fake.rpc).toHaveBeenLastCalledWith('admin_resolve_report', {
+      p_password: 'pw',
+      p_board: 'free_posts',
+      p_post_id: 'f1',
+      p_action: 'keep',
+    });
     expect(await screen.findAllByRole('article')).toHaveLength(1);
     expect(screen.getByText(/처리할 신고/)).toHaveTextContent('처리할 신고 1건');
   });
@@ -98,9 +130,35 @@ describe('관리자 화면', () => {
     expect(fake.rpc).not.toHaveBeenCalledWith('admin_resolve_report', expect.anything());
 
     await userEvent.click(within(second).getByRole('button', { name: '글 삭제' }));
-    expect(fake.rpc).toHaveBeenLastCalledWith('admin_resolve_report', { p_password: 'pw', p_board: 'posts', p_post_id: 'p1', p_action: 'delete' });
+    expect(fake.rpc).toHaveBeenLastCalledWith('admin_resolve_report', {
+      p_password: 'pw',
+      p_board: 'posts',
+      p_post_id: 'p1',
+      p_action: 'delete',
+    });
     expect(await screen.findAllByRole('article')).toHaveLength(1);
     confirm.mockRestore();
+  });
+
+  it('대시보드 탭에서 팀 기기를 뺀 이용 숫자를 본다', async () => {
+    render(<AdminScreen />);
+    await enter('pw');
+    await screen.findAllByRole('article');
+
+    await userEvent.click(screen.getByRole('tab', { name: '대시보드' }));
+    expect(fake.rpc).toHaveBeenLastCalledWith('admin_dashboard', {
+      p_password: 'pw',
+    });
+    expect(await screen.findByText('전체 기기')).toBeInTheDocument();
+    expect(screen.getByText('전체 기기').parentElement).toHaveTextContent('40');
+    expect(screen.getByText('노래 만들기').parentElement).toHaveTextContent('10 · 25%');
+    expect(screen.getByText('나랑 닮은 털뭉치 친구는?')).toBeInTheDocument();
+    expect(screen.getByText('☀️ 기쁨')).toBeInTheDocument();
+    // 최근 14일은 가장 최근 날이 맨 위
+    expect(screen.getByText('12/05').compareDocumentPosition(screen.getByText('12/04')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('tab', { name: '신고' }));
+    expect(await screen.findAllByRole('article')).toHaveLength(2);
   });
 
   it('쓰는 중에 잠기면 비밀번호 화면으로 돌아간다', async () => {
