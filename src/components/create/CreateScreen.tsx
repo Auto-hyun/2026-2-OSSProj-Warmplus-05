@@ -3,22 +3,31 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { CaretRightIcon, MusicNotesSimpleIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { toast } from '@/components/ui/Toast';
-import { track } from '@/lib/events';
-import { startSong } from '@/lib/music/client';
-import { songRequestFor } from '@/lib/music/prompt';
-import type { SongSource } from '@/lib/music/types';
-import { useApp, useStore } from '@/lib/storage/useApp';
+import { isSharedNewcomer } from '@/lib/sharedTest';
+import { useApp } from '@/lib/storage/useApp';
 import { Composing } from './Composing';
+import { NewcomerIntro } from './NewcomerIntro';
 import { Outcome } from './Outcome';
 import { TestMethod } from './TestMethod';
+import { useCompose } from './useCompose';
 import { WordMethod } from './WordMethod';
 
 type Method = 'test' | 'words';
+
+const noopSubscribe = () => () => {};
+/** 공유 링크로 처음 온 사람에게 소개를 이미 보여 줬는지 (이 탭에서 한 번) */
+const INTRO_KEY = 'omok:newcomer-intro';
+function introSeen(): boolean {
+  try {
+    return sessionStorage.getItem(INTRO_KEY) !== null;
+  } catch {
+    return true;
+  }
+}
 
 /** image: 카드 아래 미리보기 자리를 채우는 가로 그림 (3:1, public/village/screens) */
 const METHODS: { value: Method; title: string; hint: string; image: string }[] = [
@@ -34,37 +43,28 @@ export function CreateScreen() {
   const params = useSearchParams();
   const pending = useApp((s) => s.pending[0] ?? null);
   const outcome = useApp((s) => s.outcome);
-  const store = useStore();
   // 고른 방법은 주소(?method=)에 둬서, 뒤로 가기로 방법 고르기 화면에 돌아온다
   const param = params.get('method');
   const method: Method | null = param === 'test' || param === 'words' ? param : null;
-  // 첫 화면(방법 고르기)은 늘 그대로 보인다. 작곡 중·완성 화면은 방법을 고른 뒤나 ?view=song(마음날씨에서 바로 맡긴 노래)에서.
+  // 작곡 중·완성 화면은 ?view=song에서만 (작곡을 맡기면 그리로 간다). 첫 화면과 방법 화면은 지난 결과가 있어도 그대로 보인다.
   // 방금 만든 노래는 내 기록 · 내 노래 맨 위에도 있다 (보라색 버튼에 빨간 점)
   const songView = params.get('view') === 'song';
-  const [busy, setBusy] = useState(false);
-
-  async function compose(source: SongSource) {
-    const req = songRequestFor(source);
-    if (!req || busy) return;
-    setBusy(true);
+  const { busy, compose } = useCompose();
+  // 공유 링크로 처음 온 사람: 노래를 기다리는 동안 이곳을 소개한다 (NewcomerIntro)
+  const newcomer = useSyncExternalStore(noopSubscribe, () => isSharedNewcomer() && !introSeen(), () => false);
+  const [introDone, setIntroDone] = useState(false);
+  function finishIntro() {
     try {
-      const { taskId, mode } = await startSong(
-        source,
-        store.getState().songs.map((s) => s.audioUrl),
-      );
-      store.addPending({ taskId, title: req.title, source, mode });
-      track('song_create', { kind: source.kind });
-    } catch (error) {
-      toast(error instanceof Error ? error.message : '작곡을 맡기지 못했어요.', { tone: 'error' });
-    } finally {
-      setBusy(false);
-    }
+      sessionStorage.setItem(INTRO_KEY, '1');
+    } catch {}
+    setIntroDone(true);
   }
 
   let body;
   if (pending === undefined || outcome === undefined) body = <div className="h-80" />;
-  else if ((method || songView) && pending) body = <Composing pending={pending} />;
-  else if ((method || songView) && outcome) body = <Outcome outcome={outcome} />;
+  else if (songView && newcomer && !introDone && (pending || outcome)) body = <NewcomerIntro ready={!pending && Boolean(outcome)} onDone={finishIntro} />;
+  else if (songView && pending) body = <Composing pending={pending} />;
+  else if (songView && outcome) body = <Outcome outcome={outcome} />;
   else if (method === 'test')
     body = <TestMethod picked={{ testId: params.get('test'), resultId: params.get('result') }} busy={busy} onCompose={compose} />;
   else if (method === 'words') body = <WordMethod busy={busy} onCompose={compose} />;
@@ -72,7 +72,7 @@ export function CreateScreen() {
 
   return (
     <>
-      <AppBar title="노래 만들기" backHref={(method && !pending && !outcome) || songView ? '/create' : undefined} />
+      <AppBar title="노래 만들기" backHref="/create" />
       <div className="space-y-4 px-4">{body}</div>
     </>
   );

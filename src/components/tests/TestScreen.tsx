@@ -4,8 +4,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, DownloadSimpleIcon, ShareNetworkIcon } from '@phosphor-icons/react';
 import { getTest, getTestResult, type PsychTest, type TestResult } from '@/data/tests';
+import { useCompose } from '@/components/create/useCompose';
+import { toast } from '@/components/ui/Toast';
+import { shareLink } from '@/lib/share';
+import { sharedTestUrl } from '@/lib/sharedTest';
+import { saveResultCard } from './resultCard';
+import { SharedSignup } from './SharedSignup';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 import { cn } from '@/lib/cn';
 import { track } from '@/lib/events';
@@ -70,6 +76,7 @@ function Runner({ test }: { test: PsychTest }) {
   const [answers, setAnswers] = useState<number[]>([]);
   // 이 테스트를 전에 했으면 가장 최근 결과 (기록은 최근 것이 앞)
   const lastRecord = useApp((s) => s.tests.find((r) => r.testId === test.id) ?? null);
+  const { busy, compose } = useCompose();
   const last = lastRecord ? getTestResult(test, lastRecord.resultId) : undefined;
   // 넘어가는 중 연타 방지
   const pending = useRef(false);
@@ -115,9 +122,14 @@ function Runner({ test }: { test: PsychTest }) {
                     <span className="block text-[13px] leading-snug break-keep text-taupe-500">{last.summary}</span>
                   </span>
                 </Link>
-                <Link href={`/create?method=test&test=${test.id}&result=${last.id}`} className={cn(secondary, 'mt-3 h-10 text-sm')}>
-                  이 결과로 노래 만들기
-                </Link>
+                <button
+                  type="button"
+                  onClick={() => compose({ kind: 'test', testId: test.id, resultId: last.id })}
+                  disabled={busy}
+                  className={cn(secondary, 'mt-3 h-10 text-sm')}
+                >
+                  {busy ? '오목이에게 부탁하는 중…' : '이 결과로 노래 만들기'}
+                </button>
               </div>
             )}
           </div>
@@ -271,15 +283,58 @@ function Runner({ test }: { test: PsychTest }) {
 function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
   const good = result.match && getTestResult(test, result.match.good);
   const bad = result.match && getTestResult(test, result.match.bad);
+  // 누르면 바로 이 결과로 작곡을 맡기고 '노래 만드는 중'으로
+  const { busy, compose } = useCompose();
+  const [saving, setSaving] = useState(false);
+
+  async function share() {
+    try {
+      if ((await shareLink(sharedTestUrl(window.location.origin, test.id))) === 'copied') toast('테스트 링크를 복사했어요. 친구에게 보내 보세요!');
+    } catch {
+      toast('링크를 보내지 못했어요.', { tone: 'error' });
+    }
+  }
+
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      if ((await saveResultCard(test, result)) === 'downloaded') toast('결과 그림을 저장했어요.');
+    } catch {
+      toast('결과 그림을 만들지 못했어요.', { tone: 'error' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       <TestHeader title="테스트 결과" back="/tests" />
+      {/* 공유 링크로 와서 처음 하는 사람은 결과 전에 카카오 가입 */}
+      <SharedSignup>
       <Body
         footer={
           <>
-            <Link href={`/create?method=test&test=${test.id}&result=${result.id}`} className={primary}>
-              이 유형으로 노래 만들기
-            </Link>
+            <button type="button" onClick={() => compose({ kind: 'test', testId: test.id, resultId: result.id })} disabled={busy} className={primary}>
+              {busy ? '오목이에게 부탁하는 중…' : '이 유형으로 노래 만들기'}
+            </button>
+            {/* 테스트 공유하기(넓게) + 결과 그림 저장(작은 동그라미) */}
+            <div className="flex gap-2">
+              <button type="button" onClick={share} className={cn(secondary, 'flex-1 gap-1.5')}>
+                <ShareNetworkIcon size={18} aria-hidden />
+                테스트 공유하기
+              </button>
+              <button
+                type="button"
+                onClick={save}
+                disabled={saving}
+                aria-label="결과 그림 저장"
+                title="결과 그림 저장"
+                className={`grid size-11 shrink-0 place-items-center rounded-full ${BEIGE} text-cocoa-900 active:brightness-95 disabled:opacity-60`}
+              >
+                <DownloadSimpleIcon size={20} aria-hidden />
+              </button>
+            </div>
             <Link href={`/tests/${test.id}`} className={secondary}>
               테스트 다시 하기
             </Link>
@@ -333,6 +388,7 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
           </div>
         )}
       </Body>
+      </SharedSignup>
     </>
   );
 }
