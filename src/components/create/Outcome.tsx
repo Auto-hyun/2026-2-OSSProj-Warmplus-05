@@ -1,15 +1,22 @@
 'use client';
 
+import Link from 'next/link';
+import { useSyncExternalStore } from 'react';
 import { OmokTalk } from '@/components/omok/OmokTalk';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import type { ComposeOutcome } from '@/lib/storage/types';
+import { isSharedNewcomer } from '@/lib/sharedTest';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { SongCard } from './SongCard';
+
+const noopSubscribe = () => () => {};
 
 /** 마지막 작곡 결과: 완성된 곡 듣기 / 실패 이유 */
 export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
   const store = useStore();
   const allSongs = useApp((s) => s.songs) ?? [];
+  // 공유 링크로 처음 온 사람: 글쓰기 대신 앱을 시작하게 (홈에서 닉네임을 정하고 사용 안내가 이어진다)
+  const newcomer = useSyncExternalStore(noopSubscribe, isSharedNewcomer, () => false);
 
   if ('error' in outcome) {
     return (
@@ -50,6 +57,16 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
           저장하지 못해서 2주 뒤에는 들을 수 없어요.
         </p>
       )}
+      {newcomer ? (
+        <div className="flex flex-col items-center gap-3">
+          <ButtonLink href="/" className="w-full rounded-full! bg-leaf-600! text-white!">
+            온사이드 아웃 시작하기
+          </ButtonLink>
+          <Link href="/tests" className="text-sm text-taupe-500 underline underline-offset-2">
+            다른 테스트도 해 보기 ›
+          </Link>
+        </div>
+      ) : (
       <div className="flex flex-col gap-2">
         {songs.length > 0 && (
           <ButtonLink href={`/community/free/write?song=${encodeURIComponent(songs[0].id)}`} className="rounded-full! bg-leaf-600! text-white!">
@@ -60,6 +77,7 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
           새 노래 만들기
         </Button>
       </div>
+      )}
     </div>
   );
 }

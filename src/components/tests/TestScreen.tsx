@@ -309,15 +309,13 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
 
   return (
     <>
-      <TestHeader title="테스트 결과" back="/tests" />
+      {/* 맨 위 제목은 테스트 이름 (캐릭터 위 작은 이름은 빼서 유형까지 한 화면에 들어오게) */}
+      <TestHeader title={test.title} back="/tests" />
       {/* 공유 링크로 와서 처음 하는 사람은 결과 전에 카카오 가입 */}
       <SharedSignup>
       <Body
         footer={
           <>
-            <button type="button" onClick={() => compose({ kind: 'test', testId: test.id, resultId: result.id })} disabled={busy} className={primary}>
-              {busy ? '오목이에게 부탁하는 중…' : '이 유형으로 노래 만들기'}
-            </button>
             {/* 테스트 공유하기(넓게, 연한 초록) + 결과 그림 저장(동그라미) */}
             <div className="flex gap-2">
               <button
@@ -349,14 +347,13 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
         align="top"
       >
         <div className="flex flex-col items-center text-center">
-          <p className="text-[13px] font-semibold text-taupe-500">{test.title}</p>
           <Image
             src={studioArt(FAMILY_FRIEND[result.music.family], 'compose')}
             alt=""
             width={400}
             height={400}
             preload
-            className="mt-2 size-[150px] motion-safe:animate-[omok-bob_3.2s_ease-in-out_infinite]"
+            className="size-[150px] motion-safe:animate-[omok-bob_3.2s_ease-in-out_infinite]"
           />
           <h2 className="mt-3 text-[28px] leading-snug font-bold break-keep text-cocoa-900">
             {result.emoji} {result.name}
@@ -391,6 +388,14 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
           </div>
         )}
       </Body>
+      {/* 아래 고정 버튼 자리만큼 비운다 */}
+      <div aria-hidden className="h-[84px]" />
+      {/* 이 유형으로 노래 만들기: 결과를 읽는 동안 늘 화면 아래에 보인다 */}
+      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[480px] bg-gradient-to-t from-bg via-bg/95 to-bg/0 px-6 pt-5 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+        <button type="button" onClick={() => compose({ kind: 'test', testId: test.id, resultId: result.id })} disabled={busy} className={primary}>
+          {busy ? '오목이에게 부탁하는 중…' : '이 유형으로 노래 만들기'}
+        </button>
+      </div>
       </SharedSignup>
     </>
   );

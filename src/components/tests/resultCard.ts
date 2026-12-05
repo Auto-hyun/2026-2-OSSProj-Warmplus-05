@@ -1,8 +1,10 @@
-import type { PsychTest, TestResult } from '@/data/tests';
+import { getTestResult, type PsychTest, type TestResult } from '@/data/tests';
+import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 
-/** 저장용 결과 카드 크기 (인스타 세로 비율) */
+/** 저장용 결과 카드 크기 (인스타 스토리 비율 9:16) */
 const W = 1080;
-const H = 1350;
+const H = 1920;
+const COLOR = { bg: '#f6eddd', card: '#fffaf2', box: '#f3ebdd', line: '#eadbc8', title: '#9a8578', ink: '#4b2e20', leaf: '#5e8a5a' };
 
 /** 글자를 폭에 맞춰 줄바꿈한다 (띄어쓰기 단위, 한 단어가 길면 글자 단위) */
 function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
@@ -28,50 +30,143 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
   return lines;
 }
 
-/** 테스트 결과를 크림색 카드 그림(PNG)으로 그린다: 테스트 이름, 이모지, 유형 이름, 한 줄 설명, 앱 이름 */
+/** 줄 수를 넘으면 마지막 줄 끝을 …로 */
+function clampLines(ctx: CanvasRenderingContext2D, lines: string[], max: number, width: number): string[] {
+  if (lines.length <= max) return lines;
+  const kept = lines.slice(0, max);
+  let last = kept[max - 1];
+  while (last && ctx.measureText(`${last}…`).width > width) last = last.slice(0, -1);
+  kept[max - 1] = `${last}…`;
+  return kept;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function roundBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill: string, stroke?: string) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+}
+
+/**
+ * 결과를 카드 그림(PNG)으로 그린다: 테스트 이름, 결과 캐릭터, 유형 이름과 한 줄 설명, 이런 모습 있지?, 오목이의 처방, 잘 맞는·부딪히기 쉬운 유형, 앱 이름.
+ * 친구에게 보여 주는 그림이라 긴 풀이는 빼고 한눈에 보이는 것만
+ */
 export async function drawResultCard(test: PsychTest, result: TestResult): Promise<Blob> {
   const font = getComputedStyle(document.body).fontFamily;
   await document.fonts.ready;
+  const art = await loadImage(studioArt(FAMILY_FRIEND[result.music.family], 'compose'));
+  const good = result.match && getTestResult(test, result.match.good);
+  const bad = result.match && getTestResult(test, result.match.bad);
+
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
-
-  ctx.fillStyle = '#f6eddd';
+  ctx.fillStyle = COLOR.bg;
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#fffaf2';
-  ctx.beginPath();
-  ctx.roundRect(70, 70, W - 140, H - 140, 64);
-  ctx.fill();
-
+  roundBox(ctx, 60, 60, W - 120, H - 120, 64, COLOR.card);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#9a8578';
-  ctx.font = `600 44px ${font}`;
-  ctx.fillText(test.title, W / 2, 250);
 
-  ctx.font = `220px ${font}`;
-  ctx.fillText(result.emoji, W / 2, 560);
-
-  ctx.fillStyle = '#4b2e20';
-  ctx.font = `700 92px ${font}`;
-  let y = 720;
-  for (const line of wrap(ctx, result.name, W - 260)) {
+  // 테스트 이름 → 캐릭터 → 유형 이름
+  ctx.fillStyle = COLOR.title;
+  ctx.font = `600 40px ${font}`;
+  ctx.fillText(test.title, W / 2, 180);
+  if (art) ctx.drawImage(art, (W - 300) / 2, 210, 300, 300);
+  ctx.fillStyle = COLOR.ink;
+  ctx.font = `700 76px ${font}`;
+  let y = 610;
+  for (const line of clampLines(ctx, wrap(ctx, `${result.emoji} ${result.name}`, W - 240), 2, W - 240)) {
     ctx.fillText(line, W / 2, y);
-    y += 108;
+    y += 90;
   }
-
+  // 한 줄 설명 (두 줄까지)
   ctx.fillStyle = '#6f5a4e';
-  ctx.font = `400 46px ${font}`;
-  y += 20;
-  for (const line of wrap(ctx, result.summary, W - 300).slice(0, 4)) {
+  ctx.font = `500 38px ${font}`;
+  y -= 18;
+  for (const line of clampLines(ctx, wrap(ctx, result.summary, W - 280), 2, W - 280)) {
     ctx.fillText(line, W / 2, y);
-    y += 66;
+    y += 52;
   }
 
-  ctx.fillStyle = '#5e8a5a';
-  ctx.font = `700 40px ${font}`;
-  ctx.fillText('온사이드 아웃', W / 2, H - 140);
+  const boxX = 130;
+  const boxW = W - 260;
+
+  // 이런 모습 있지? (항목마다 두 줄까지)
+  ctx.font = `400 36px ${font}`;
+  const traits = result.traits.map((trait) => clampLines(ctx, wrap(ctx, trait, boxW - 130), 2, boxW - 130));
+  const traitsH = 110 + traits.reduce((sum, lines) => sum + lines.length * 50 + 18, 0);
+  y += 20;
+  roundBox(ctx, boxX, y, boxW, traitsH, 36, COLOR.card, COLOR.line);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = COLOR.ink;
+  ctx.font = `700 36px ${font}`;
+  ctx.fillText('이런 모습 있지?', boxX + 40, y + 64);
+  let ty = y + 122;
+  for (const lines of traits) {
+    ctx.fillStyle = COLOR.leaf;
+    ctx.font = `700 36px ${font}`;
+    ctx.fillText('✓', boxX + 40, ty);
+    ctx.fillStyle = COLOR.ink;
+    ctx.font = `400 36px ${font}`;
+    lines.forEach((line, k) => ctx.fillText(line, boxX + 90, ty + k * 50));
+    ty += lines.length * 50 + 18;
+  }
+  y += traitsH + 26;
+
+  // 오목이의 처방
+  ctx.font = `400 38px ${font}`;
+  const tip = clampLines(ctx, wrap(ctx, result.tip, boxW - 80), 3, boxW - 80);
+  const tipH = 110 + tip.length * 54;
+  roundBox(ctx, boxX, y, boxW, tipH, 36, COLOR.box);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = COLOR.ink;
+  ctx.font = `700 36px ${font}`;
+  ctx.fillText('오목이의 처방', boxX + 40, y + 64);
+  ctx.font = `400 38px ${font}`;
+  tip.forEach((line, i) => ctx.fillText(line, boxX + 40, y + 120 + i * 54));
+  y += tipH + 26;
+
+  // 잘 맞는 유형 · 부딪히기 쉬운 유형
+  if (good && bad) {
+    const gap = 30;
+    const cardW = (boxW - gap) / 2;
+    const cardH = 190;
+    ctx.textAlign = 'center';
+    [
+      { label: '잘 맞는 유형', r: good },
+      { label: '부딪히기 쉬운 유형', r: bad },
+    ].forEach(({ label, r }, i) => {
+      const x = boxX + i * (cardW + gap);
+      roundBox(ctx, x, y, cardW, cardH, 32, COLOR.card, COLOR.line);
+      ctx.fillStyle = COLOR.title;
+      ctx.font = `600 30px ${font}`;
+      ctx.fillText(label, x + cardW / 2, y + 54);
+      ctx.fillStyle = COLOR.ink;
+      ctx.font = `700 36px ${font}`;
+      const name = clampLines(ctx, wrap(ctx, `${r.emoji} ${r.name}`, cardW - 40), 2, cardW - 40);
+      name.forEach((line, k) => ctx.fillText(line, x + cardW / 2, y + 112 + k * 46));
+    });
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = COLOR.leaf;
+  ctx.font = `700 38px ${font}`;
+  ctx.fillText('온사이드 아웃', W / 2, H - 110);
 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('그림을 만들지 못했어요'))), 'image/png'));
 }

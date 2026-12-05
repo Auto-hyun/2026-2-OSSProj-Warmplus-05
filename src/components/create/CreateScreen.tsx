@@ -43,6 +43,12 @@ export function CreateScreen() {
   const params = useSearchParams();
   const pending = useApp((s) => s.pending[0] ?? null);
   const outcome = useApp((s) => s.outcome);
+  // 방금 맡긴(또는 완성된) 노래의 재료: 처음 온 사람 소개 화면에 같은 작곡 친구를 띄운다
+  const lastSong = useApp((s) => {
+    if (s.pending[0]) return s.pending[0];
+    const id = s.outcome && 'songIds' in s.outcome ? s.outcome.songIds[0] : undefined;
+    return s.songs.find((song) => song.id === id) ?? null;
+  });
   // 고른 방법은 주소(?method=)에 둬서, 뒤로 가기로 방법 고르기 화면에 돌아온다
   const param = params.get('method');
   const method: Method | null = param === 'test' || param === 'words' ? param : null;
@@ -62,7 +68,7 @@ export function CreateScreen() {
 
   let body;
   if (pending === undefined || outcome === undefined) body = <div className="h-80" />;
-  else if (songView && newcomer && !introDone && (pending || outcome)) body = <NewcomerIntro ready={!pending && Boolean(outcome)} onDone={finishIntro} />;
+  else if (songView && newcomer && !introDone && (pending || outcome)) body = <NewcomerIntro source={lastSong?.source ?? null} title={lastSong?.title ?? null} ready={!pending && Boolean(outcome)} onDone={finishIntro} />;
   else if (songView && pending) body = <Composing pending={pending} />;
   else if (songView && outcome) body = <Outcome outcome={outcome} />;
   else if (method === 'test')
