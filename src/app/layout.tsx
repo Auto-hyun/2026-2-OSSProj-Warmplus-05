@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Analytics } from '@vercel/analytics/next';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './globals.css';
 import { PageViews } from '@/components/analytics/PageViews';
@@ -40,6 +41,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           <OnboardingGate />
           <Toaster />
         </AudioProvider>
+        {/* Vercel Web Analytics: 방문 수·페이지 조회 (Vercel 대시보드 Analytics 탭) */}
+        <Analytics />
       </body>
     </html>
   );
