@@ -16,9 +16,10 @@ import { NICKNAME_MAX } from '@/lib/storage/store';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { accountOf, finishKakaoLogin, startKakaoLogin } from '@/lib/supabase/kakao';
 import { useSupabase } from '@/lib/supabase/useSupabase';
+import { isSharedOpenPath } from '@/lib/sharedTest';
 
-/** 첫 화면이 덮지 않는 주소(와 그 아래): 첫 화면에서 여는 개인정보 처리방침, 링크로 받은 편지 */
-const OPEN_PATHS = ['/privacy', '/letter'];
+/** 첫 화면이 덮지 않는 주소(와 그 아래): 첫 화면에서 여는 개인정보 처리방침, 링크로 받은 편지, 링크로 받은 테스트 노래 */
+const OPEN_PATHS = ['/privacy', '/letter', '/song'];
 const isOpenPath = (path: string) => OPEN_PATHS.some((open) => path === open || path.startsWith(`${open}/`));
 
 const NOTICES = {
@@ -58,6 +59,8 @@ export function OnboardingGate() {
   const [entrant, setEntrant] = useState<Entrant | null>(null);
   const [anonymous, setAnonymous] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // 공유 링크로 온 테스트와 그 결과로 맡긴 노래 화면은 첫 화면 없이 (결과 전 카카오 가입은 테스트 화면이 받는다, components/tests/SharedSignup)
+  const sharedTest = useSyncExternalStore(noopSubscribe, () => isSharedOpenPath(pathname), () => false);
 
   useEffect(() => {
     if (supabase === undefined) return;
@@ -154,7 +157,7 @@ export function OnboardingGate() {
 
   // 이 기기에서 시작한 적이 있으면 로그인을 확인하는 동안에는 가리지 않는다
   const covering = phase === 'login' || phase === 'nickname' || (phase === 'checking' && onboarded === null);
-  if (!supabase || !covering || isOpenPath(pathname)) return null;
+  if (!supabase || !covering || isOpenPath(pathname) || sharedTest) return null;
 
   function enter(who: string) {
     markOnboarded(who);

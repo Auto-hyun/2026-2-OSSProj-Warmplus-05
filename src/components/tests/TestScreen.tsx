@@ -4,8 +4,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
 import { getTest, getTestResult, type PsychTest, type TestResult } from '@/data/tests';
+import { useCompose } from '@/components/create/useCompose';
+import { toast } from '@/components/ui/Toast';
+import { saveResultCard } from './resultCard';
+import { SharedSignup } from './SharedSignup';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 import { cn } from '@/lib/cn';
 import { track } from '@/lib/events';
@@ -70,6 +74,7 @@ function Runner({ test }: { test: PsychTest }) {
   const [answers, setAnswers] = useState<number[]>([]);
   // 이 테스트를 전에 했으면 가장 최근 결과 (기록은 최근 것이 앞)
   const lastRecord = useApp((s) => s.tests.find((r) => r.testId === test.id) ?? null);
+  const { busy, compose } = useCompose();
   const last = lastRecord ? getTestResult(test, lastRecord.resultId) : undefined;
   // 넘어가는 중 연타 방지
   const pending = useRef(false);
@@ -115,9 +120,14 @@ function Runner({ test }: { test: PsychTest }) {
                     <span className="block text-[13px] leading-snug break-keep text-taupe-500">{last.summary}</span>
                   </span>
                 </Link>
-                <Link href={`/create?method=test&test=${test.id}&result=${last.id}`} className={cn(secondary, 'mt-3 h-10 text-sm')}>
-                  이 결과로 노래 만들기
-                </Link>
+                <button
+                  type="button"
+                  onClick={() => compose({ kind: 'test', testId: test.id, resultId: last.id })}
+                  disabled={busy}
+                  className={cn(secondary, 'mt-3 h-10 text-sm')}
+                >
+                  {busy ? '오목이에게 부탁하는 중…' : '이 결과로 노래 만들기'}
+                </button>
               </div>
             )}
           </div>
@@ -269,36 +279,59 @@ function Runner({ test }: { test: PsychTest }) {
 }
 
 function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
-  const good = result.match && getTestResult(test, result.match.good);
-  const bad = result.match && getTestResult(test, result.match.bad);
+  // 누르면 바로 이 결과로 작곡을 맡기고 '노래 만드는 중'으로
+  const { busy, compose } = useCompose();
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      if ((await saveResultCard(test, result)) === 'downloaded') toast('결과 그림을 저장했어요.');
+    } catch {
+      toast('결과 그림을 만들지 못했어요.', { tone: 'error' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
-      <TestHeader title="테스트 결과" back="/tests" />
+      {/* 맨 위 제목은 테스트 이름 (캐릭터 위 작은 이름은 빼서 유형까지 한 화면에 들어오게) */}
+      <TestHeader title={test.title} back="/tests" />
+      {/* 공유 링크로 와서 처음 하는 사람은 결과 전에 카카오 가입 */}
+      <SharedSignup>
       <Body
         footer={
           <>
-            <Link href={`/create?method=test&test=${test.id}&result=${result.id}`} className={primary}>
-              이 유형으로 노래 만들기
-            </Link>
-            <Link href={`/tests/${test.id}`} className={secondary}>
-              테스트 다시 하기
-            </Link>
-            <Link href="/tests" className={secondary}>
-              다른 테스트 보기
-            </Link>
+            {/* 테스트 다시 하기 + 결과 그림 저장(동그라미). 공유는 노래를 만든 뒤 완성 화면에서 (결과 카드와 노래를 함께) */}
+            <div className="flex gap-2">
+              <Link href={`/tests/${test.id}`} className={cn(secondary, 'h-[52px] flex-1')}>
+                테스트 다시 하기
+              </Link>
+              <button
+                type="button"
+                onClick={save}
+                disabled={saving}
+                aria-label="결과 그림 저장"
+                title="결과 그림 저장"
+                className={`grid size-[52px] shrink-0 place-items-center rounded-full ${BEIGE} text-cocoa-900 active:brightness-95 disabled:opacity-60`}
+              >
+                <DownloadSimpleIcon size={24} aria-hidden />
+              </button>
+            </div>
           </>
         }
         align="top"
       >
         <div className="flex flex-col items-center text-center">
-          <p className="text-[13px] font-semibold text-taupe-500">{test.title}</p>
           <Image
             src={studioArt(FAMILY_FRIEND[result.music.family], 'compose')}
             alt=""
             width={400}
             height={400}
             preload
-            className="mt-2 size-[150px] motion-safe:animate-[omok-bob_3.2s_ease-in-out_infinite]"
+            className="size-[150px] motion-safe:animate-[omok-bob_3.2s_ease-in-out_infinite]"
           />
           <h2 className="mt-3 text-[28px] leading-snug font-bold break-keep text-cocoa-900">
             {result.emoji} {result.name}
@@ -306,33 +339,53 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
           <p className="mt-2 text-base leading-snug font-bold break-keep text-cocoa-900">{result.summary}</p>
         </div>
 
-        {/* 결과를 읽고 '그래서 뭐?'가 남지 않게: 공감 포인트 → 풀이 → 오늘 해 볼 것 → 궁합 */}
-        <section className="mt-6 rounded-2xl border border-cream-line bg-surface p-4">
-          <h3 className="text-[15px] font-bold text-cocoa-900">이런 모습 있지?</h3>
-          <ul className="mt-2.5 space-y-2">
-            {result.traits.map((trait) => (
-              <li key={trait} className="flex gap-2 text-sm leading-snug break-keep text-cocoa-900">
-                <CheckIcon size={16} weight="bold" className="mt-0.5 shrink-0 text-leaf-600" aria-hidden />
-                {trait}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <p className="mt-5 px-1 text-sm leading-relaxed break-keep text-taupe-500">{result.description}</p>
-
-        <section className={`mt-5 rounded-2xl ${BEIGE} p-4`}>
-          <h3 className="text-[15px] font-bold text-cocoa-900">오목이의 처방</h3>
-          <p className="mt-1.5 text-sm leading-relaxed break-keep text-cocoa-900">{result.tip}</p>
-        </section>
-
-        {good && bad && (
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <MatchCard label="잘 맞는 유형" result={good} />
-            <MatchCard label="부딪히기 쉬운 유형" result={bad} />
-          </div>
-        )}
+        <ResultDetails test={test} result={result} />
       </Body>
+      {/* 아래 고정 버튼 자리만큼 비운다 */}
+      <div aria-hidden className="h-[84px]" />
+      {/* 이 유형으로 노래 만들기: 결과를 읽는 동안 늘 화면 아래에 보인다 */}
+      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[480px] bg-gradient-to-t from-bg via-bg/95 to-bg/0 px-6 pt-5 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+        <button type="button" onClick={() => compose({ kind: 'test', testId: test.id, resultId: result.id })} disabled={busy} className={primary}>
+          {busy ? '오목이에게 부탁하는 중…' : '이 유형으로 노래 만들기'}
+        </button>
+      </div>
+      </SharedSignup>
+    </>
+  );
+}
+
+/** 결과 풀이: 공감 포인트 → 풀이 → 오늘 해 볼 것(처방) → 궁합. 결과 화면과 링크로 받은 노래 화면(/song)이 같이 쓴다 */
+export function ResultDetails({ test, result }: { test: PsychTest; result: TestResult }) {
+  const good = result.match && getTestResult(test, result.match.good);
+  const bad = result.match && getTestResult(test, result.match.bad);
+  return (
+    <>
+    {/* 결과를 읽고 '그래서 뭐?'가 남지 않게: 공감 포인트 → 풀이 → 오늘 해 볼 것 → 궁합 */}
+    <section className="mt-6 rounded-2xl border border-cream-line bg-surface p-4">
+      <h3 className="text-[15px] font-bold text-cocoa-900">이런 모습 있지?</h3>
+      <ul className="mt-2.5 space-y-2">
+        {result.traits.map((trait) => (
+          <li key={trait} className="flex gap-2 text-sm leading-snug break-keep text-cocoa-900">
+            <CheckIcon size={16} weight="bold" className="mt-0.5 shrink-0 text-leaf-600" aria-hidden />
+            {trait}
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <p className="mt-5 px-1 text-sm leading-relaxed break-keep text-taupe-500">{result.description}</p>
+
+    <section className={`mt-5 rounded-2xl ${BEIGE} p-4`}>
+      <h3 className="text-[15px] font-bold text-cocoa-900">오목이의 처방</h3>
+      <p className="mt-1.5 text-sm leading-relaxed break-keep text-cocoa-900">{result.tip}</p>
+    </section>
+
+    {good && bad && (
+      <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <MatchCard label="잘 맞는 유형" result={good} />
+        <MatchCard label="부딪히기 쉬운 유형" result={bad} />
+      </div>
+    )}
     </>
   );
 }

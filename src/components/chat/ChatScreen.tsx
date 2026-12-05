@@ -1,10 +1,10 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import { ChatsCircleIcon, ChatTeardropDotsIcon, PhoneCallIcon, PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
-import { Omok } from '@/components/omok/Omok';
 import { Button } from '@/components/ui/Button';
 import { getMood } from '@/data/moods';
 import { getTest, getTestResult } from '@/data/tests';
@@ -58,6 +58,9 @@ function returnLine(state: AppState): string | null {
 
 /** 처음 들어올 때 한 번 보여 주는 안내 팝업을 봤는지 */
 const NOTICE_KEY = 'chat-notice-seen';
+/** 대화방에서 말을 거는 노란 친구 (손 흔들며 말풍선) */
+const TALKER = { src: '/village/question/yellow.webp', width: 299, height: 320 };
+
 const noopSubscribe = () => () => {};
 function noticeSeenInStorage(): boolean {
   try {
@@ -410,7 +413,7 @@ export function ChatScreen() {
       >
         {messages?.length === 0 && (
           <div className="flex items-center gap-2 pt-2">
-            <Omok pose="hello" height={96} className="shrink-0" />
+            <Image {...TALKER} alt="" preload className="h-24 w-auto shrink-0" />
             <p className="rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5 whitespace-pre-wrap">
               {hasNote
                 ? timeGreeting()
@@ -464,7 +467,7 @@ export function ChatScreen() {
         <div role="dialog" aria-modal="true" aria-label="대화 안내" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5" onClick={closeNotice}>
           <div className="w-full max-w-[400px] rounded-3xl bg-bg p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-col items-center text-center">
-              <Omok pose="hello" height={140} />
+              <Image {...TALKER} alt="" className="h-[140px] w-auto" />
               <h2 className="mt-3 text-lg font-bold text-cocoa-900">오목이와 이야기하기 전에</h2>
             </div>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink-600">
@@ -485,7 +488,7 @@ export function ChatScreen() {
         <div role="dialog" aria-modal="true" aria-label="오목이가 나를 잊게 하기" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5" onClick={() => setForgetOpen(false)}>
           <div className="w-full max-w-[400px] rounded-3xl bg-bg p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-col items-center text-center">
-              <Omok pose="hello" height={120} />
+              <Image {...TALKER} alt="" className="h-[120px] w-auto" />
               <h2 className="mt-3 text-lg font-bold text-cocoa-900">오목이가 나를 잊게 할까?</h2>
             </div>
             <p className="mt-3 text-center text-sm leading-relaxed text-ink-600">

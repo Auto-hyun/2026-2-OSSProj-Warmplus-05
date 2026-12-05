@@ -3,28 +3,36 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { CaretRightIcon, MusicNotesSimpleIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { toast } from '@/components/ui/Toast';
-import { track } from '@/lib/events';
-import { startSong } from '@/lib/music/client';
-import { songRequestFor } from '@/lib/music/prompt';
-import type { SongSource } from '@/lib/music/types';
-import { useApp, useStore } from '@/lib/storage/useApp';
+import { isSharedNewcomer } from '@/lib/sharedTest';
+import { useApp } from '@/lib/storage/useApp';
 import { Composing } from './Composing';
+import { NewcomerIntro } from './NewcomerIntro';
 import { Outcome } from './Outcome';
-import { TestPreview, WordsPreview } from './MethodPreview';
 import { TestMethod } from './TestMethod';
+import { useCompose } from './useCompose';
 import { WordMethod } from './WordMethod';
 
 type Method = 'test' | 'words';
 
-/** preview: 가로로 긴 그림 (왼쪽 들어가면 보이는 화면 → 오른쪽 완성된 노래) */
-const METHODS: { value: Method; title: string; hint: string; preview: ReactNode }[] = [
-  { value: 'test', title: '심리테스트로 만들기', hint: '내 마음을 알아보고 어울리는 노래를 만나요.', preview: <TestPreview /> },
-  { value: 'words', title: '감정 단어로 만들기', hint: '지금 떠오르는 단어부터 골라볼까요.', preview: <WordsPreview /> },
+const noopSubscribe = () => () => {};
+/** 공유 링크로 처음 온 사람에게 소개를 이미 보여 줬는지 (이 탭에서 한 번) */
+const INTRO_KEY = 'omok:newcomer-intro';
+function introSeen(): boolean {
+  try {
+    return sessionStorage.getItem(INTRO_KEY) !== null;
+  } catch {
+    return true;
+  }
+}
+
+/** image: 카드 아래 미리보기 자리를 채우는 가로 그림 (3:1, public/village/screens) */
+const METHODS: { value: Method; title: string; hint: string; image: string }[] = [
+  { value: 'test', title: '심리테스트로 만들기', hint: '내 마음을 알아보고 어울리는 노래를 만나요.', image: '/village/screens/create-test.webp' },
+  { value: 'words', title: '감정 단어로 만들기', hint: '지금 떠오르는 단어부터 골라볼까요.', image: '/village/screens/create-words.webp' },
 ];
 
 /** 첫 화면에서 각 방법을 누르면 가는 곳: 심리테스트는 마음 탐색 숲으로 (테스트 시작 화면에서 지난 결과로도 바로 만들 수 있다) */
@@ -35,37 +43,34 @@ export function CreateScreen() {
   const params = useSearchParams();
   const pending = useApp((s) => s.pending[0] ?? null);
   const outcome = useApp((s) => s.outcome);
-  const store = useStore();
+  // 방금 맡긴(또는 완성된) 노래의 재료: 처음 온 사람 소개 화면에 같은 작곡 친구를 띄운다
+  const lastSong = useApp((s) => {
+    if (s.pending[0]) return s.pending[0];
+    const id = s.outcome && 'songIds' in s.outcome ? s.outcome.songIds[0] : undefined;
+    return s.songs.find((song) => song.id === id) ?? null;
+  });
   // 고른 방법은 주소(?method=)에 둬서, 뒤로 가기로 방법 고르기 화면에 돌아온다
   const param = params.get('method');
   const method: Method | null = param === 'test' || param === 'words' ? param : null;
-  // 첫 화면(방법 고르기)은 늘 그대로 보인다. 작곡 중·완성 화면은 방법을 고른 뒤나 ?view=song(마음날씨에서 바로 맡긴 노래)에서.
+  // 작곡 중·완성 화면은 ?view=song에서만 (작곡을 맡기면 그리로 간다). 첫 화면과 방법 화면은 지난 결과가 있어도 그대로 보인다.
   // 방금 만든 노래는 내 기록 · 내 노래 맨 위에도 있다 (보라색 버튼에 빨간 점)
   const songView = params.get('view') === 'song';
-  const [busy, setBusy] = useState(false);
-
-  async function compose(source: SongSource) {
-    const req = songRequestFor(source);
-    if (!req || busy) return;
-    setBusy(true);
+  const { busy, compose } = useCompose();
+  // 공유 링크로 처음 온 사람: 노래를 기다리는 동안 이곳을 소개한다 (NewcomerIntro)
+  const newcomer = useSyncExternalStore(noopSubscribe, () => isSharedNewcomer() && !introSeen(), () => false);
+  const [introDone, setIntroDone] = useState(false);
+  function finishIntro() {
     try {
-      const { taskId, mode } = await startSong(
-        source,
-        store.getState().songs.map((s) => s.audioUrl),
-      );
-      store.addPending({ taskId, title: req.title, source, mode });
-      track('song_create', { kind: source.kind });
-    } catch (error) {
-      toast(error instanceof Error ? error.message : '작곡을 맡기지 못했어요.', { tone: 'error' });
-    } finally {
-      setBusy(false);
-    }
+      sessionStorage.setItem(INTRO_KEY, '1');
+    } catch {}
+    setIntroDone(true);
   }
 
   let body;
   if (pending === undefined || outcome === undefined) body = <div className="h-80" />;
-  else if ((method || songView) && pending) body = <Composing pending={pending} />;
-  else if ((method || songView) && outcome) body = <Outcome outcome={outcome} />;
+  else if (songView && newcomer && !introDone && (pending || outcome)) body = <NewcomerIntro source={lastSong?.source ?? null} title={lastSong?.title ?? null} ready={!pending && Boolean(outcome)} onDone={finishIntro} />;
+  else if (songView && pending) body = <Composing pending={pending} />;
+  else if (songView && outcome) body = <Outcome outcome={outcome} />;
   else if (method === 'test')
     body = <TestMethod picked={{ testId: params.get('test'), resultId: params.get('result') }} busy={busy} onCompose={compose} />;
   else if (method === 'words') body = <WordMethod busy={busy} onCompose={compose} />;
@@ -73,7 +78,7 @@ export function CreateScreen() {
 
   return (
     <>
-      <AppBar title="노래 만들기" backHref={(method && !pending && !outcome) || songView ? '/create' : undefined} />
+      <AppBar title="노래 만들기" backHref="/create" />
       <div className="space-y-4 px-4">{body}</div>
     </>
   );
@@ -105,7 +110,10 @@ function CreateLanding() {
                 <CaretRightIcon size={18} className="shrink-0 text-taupe-500" aria-hidden />
               </span>
               <span className="mt-1 block text-[13px] leading-relaxed text-taupe-500">{m.hint}</span>
-              <span className="mt-3 block">{m.preview}</span>
+              {/* 미리보기 자리를 그림으로 채운다. 그림 모서리의 흰색은 둥근 모서리로 잘라 낸다 */}
+              <span className="mt-3 block overflow-hidden rounded-2xl">
+                <Image src={m.image} alt="" width={1200} height={400} sizes="480px" draggable={false} className="block h-auto w-full select-none" />
+              </span>
             </Link>
           ))}
         </div>

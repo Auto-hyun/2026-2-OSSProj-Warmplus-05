@@ -1,15 +1,46 @@
 'use client';
 
+import Link from 'next/link';
+import { useSyncExternalStore } from 'react';
+import { ShareNetworkIcon } from '@phosphor-icons/react';
 import { OmokTalk } from '@/components/omok/OmokTalk';
-import { Button, ButtonLink } from '@/components/ui/Button';
+import { toast } from '@/components/ui/Toast';
+import { getTest, getTestResult } from '@/data/tests';
+import { particle } from '@/lib/josa';
+import { shareLink } from '@/lib/share';
+import { canShareSong, sharedSongUrl } from '@/lib/sharedSong';
+import { ButtonLink } from '@/components/ui/Button';
 import type { ComposeOutcome } from '@/lib/storage/types';
+import { isSharedNewcomer } from '@/lib/sharedTest';
+import type { Song } from '@/lib/storage/types';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { SongCard } from './SongCard';
+
+const noopSubscribe = () => () => {};
+
+/** 테스트 결과로 만든 노래를 링크로 보낸다: 받은 사람은 결과 카드를 보며 이 노래를 듣고, 같은 테스트를 해 볼 수 있다 (/song) */
+async function shareSong(song: Song) {
+  const url = sharedSongUrl(window.location.origin, song);
+  if (!url || song.source.kind !== 'test') return;
+  const test = getTest(song.source.testId);
+  const result = test && getTestResult(test, song.source.resultId);
+  // 링크를 열면 봉투에서 친구 결과부터 보니 '결과 확인하러 가기'로 이어 준다
+  const head = result ? `나는 ‘${result.name}’${particle(result.name, '이/가')} 나왔어! 내 마음으로 만든 노래도 같이 보낼게 🎧` : '내 마음으로 만든 노래를 보낼게 🎧';
+  const text = `${head}
+👉 결과 확인하러 가기`;
+  try {
+    if ((await shareLink(url, text)) === 'copied') toast('노래 링크를 복사했어요. 친구에게 보내 보세요!');
+  } catch {
+    toast('링크를 보내지 못했어요.', { tone: 'error' });
+  }
+}
 
 /** 마지막 작곡 결과: 완성된 곡 듣기 / 실패 이유 */
 export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
   const store = useStore();
   const allSongs = useApp((s) => s.songs) ?? [];
+  // 공유 링크로 처음 온 사람: 글쓰기 대신 앱을 시작하게 (홈에서 닉네임을 정하고 사용 안내가 이어진다)
+  const newcomer = useSyncExternalStore(noopSubscribe, isSharedNewcomer, () => false);
 
   if ('error' in outcome) {
     return (
@@ -24,6 +55,7 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
 
   const songs = outcome.songIds.map((id) => allSongs.find((s) => s.id === id)).filter((s) => s !== undefined);
   const temporary = songs.some((s) => s.temporary);
+  const shareable = songs.find(canShareSong);
 
   return (
     <div className="space-y-4">
@@ -50,16 +82,35 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
           저장하지 못해서 2주 뒤에는 들을 수 없어요.
         </p>
       )}
+      {/* 테스트 결과로 만든 노래: 결과 카드와 함께 노래를 친구에게 */}
+      {shareable && (
+        <button
+          type="button"
+          onClick={() => void shareSong(shareable)}
+          className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-leaf-600/15 text-[15px] font-semibold text-leaf-600 active:brightness-95"
+        >
+          <ShareNetworkIcon size={22} aria-hidden />
+          공유하기
+        </button>
+      )}
+      {newcomer ? (
+        <div className="flex flex-col items-center gap-3">
+          <ButtonLink href="/" className="w-full rounded-full! bg-leaf-600! text-white!">
+            온사이드 아웃 시작하기
+          </ButtonLink>
+          <Link href="/tests" className="text-sm text-taupe-500 underline underline-offset-2">
+            다른 테스트도 해 보기 ›
+          </Link>
+        </div>
+      ) : (
       <div className="flex flex-col gap-2">
         {songs.length > 0 && (
           <ButtonLink href={`/community/free/write?song=${encodeURIComponent(songs[0].id)}`} className="rounded-full! bg-leaf-600! text-white!">
             이 노래와 함께 글쓰기
           </ButtonLink>
         )}
-        <Button variant="secondary" onClick={() => store.dismissOutcome()} className="rounded-full! border-cream-line!">
-          새 노래 만들기
-        </Button>
       </div>
+      )}
     </div>
   );
 }
