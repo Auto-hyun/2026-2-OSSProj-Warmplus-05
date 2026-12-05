@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
+import { GoogleAnalytics } from '@next/third-parties/google';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './globals.css';
 import { PageViews } from '@/components/analytics/PageViews';
@@ -8,6 +9,7 @@ import { SongWatcher } from '@/components/music/SongWatcher';
 import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
 import { RecordSync } from '@/components/sync/RecordSync';
 import { Toaster } from '@/components/ui/Toast';
+import { GA_ID } from '@/lib/events';
 
 export const metadata: Metadata = {
   title: '온사이드 아웃',
@@ -44,6 +46,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         {/* Vercel Web Analytics: 방문 수·페이지 조회 (Vercel 대시보드 Analytics 탭) */}
         <Analytics />
       </body>
+      {/* 방문 통계 (Google Analytics 4): 배포본에서 측정 ID가 있을 때만 */}
+      {GA_ID && <GoogleAnalytics gaId={GA_ID} />}
     </html>
   );
 }

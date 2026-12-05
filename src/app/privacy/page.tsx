@@ -50,13 +50,14 @@ const STORED: { when: string; what: string; where: string }[] = [
   {
     when: '앱을 쓰는 동안',
     what: '기기마다 만든 무작위 번호, 연 화면 주소, 쓴 기능(테스트 완료·노래 만들기·글쓰기 등)과 시각, 테스트 결과 유형·고른 감정',
-    where: '서버(Supabase)에 이용 통계로 저장해요. 이름이나 글 내용은 담지 않아요.',
+    where: '서버(Supabase)와 Google Analytics에 이용 통계로 저장해요. Google Analytics는 쿠키로 같은 브라우저의 방문을 묶어 세요. 이름이나 글 내용은 담지 않아요.',
   },
 ];
 
 const PROCESSORS: { name: string; job: string; place: string }[] = [
   { name: 'Supabase', job: '커뮤니티 글, 편지, 좋아요와 올린 노래, 닉네임 명단, 계정 기록, 이용 통계 저장', place: '일본(도쿄)' },
   { name: 'Vercel', job: '웹 서비스 운영', place: '미국 등' },
+  { name: 'Google', job: '방문 통계 (Google Analytics)', place: '미국 등' },
   { name: 'Anthropic', job: '오목이 대화의 답 만들기 (Claude API)', place: '미국' },
   { name: '카카오', job: '카카오 로그인', place: '대한민국' },
 ];

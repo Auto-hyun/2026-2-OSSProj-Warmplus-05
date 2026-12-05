@@ -1,3 +1,4 @@
+import { sendGAEvent } from '@next/third-parties/google';
 import { getSupabase } from '@/lib/supabase/browser';
 
 /**
@@ -19,6 +20,12 @@ export type EventProps = Record<string, string | number | boolean>;
 type EventRow = { device_id: string; name: EventName; props: EventProps };
 
 export const DEVICE_KEY = 'omok:device-id';
+
+/**
+ * Google Analytics 4 측정 ID. 배포본에서만 쓴다 (개발 서버에서 본 화면이 통계에 섞이지 않게).
+ * 측정 ID는 페이지에 그대로 보이는 공개 값이라 기본값으로 둔다. 환경 변수가 있으면 그 값을 쓴다
+ */
+export const GA_ID = process.env.NODE_ENV === 'production' ? process.env.NEXT_PUBLIC_GA_ID || 'G-L6B8T80PKK' : undefined;
 
 /** 저장소를 못 쓰는 브라우저에서 이번 방문 동안 쓸 id */
 let visitId: string | undefined;
@@ -61,6 +68,14 @@ function browserStorage(): Storage | null {
 /** 이용 기록 남기기. 배포본에서만 남긴다 (개발 서버에서 연 화면이 운영 KPI에 섞이지 않게) */
 export function track(name: EventName, props?: EventProps): void {
   if (process.env.NODE_ENV !== 'production' || typeof window === 'undefined') return;
+  // GA4에도 같은 이름으로 보낸다. 화면 조회는 GA4가 직접 세니까 빼고 보낸다
+  if (GA_ID && name !== 'page_view') {
+    try {
+      sendGAEvent('event', name, props ?? {});
+    } catch {
+      // 통계용이라 조용히 넘어간다
+    }
+  }
   const supabase = getSupabase();
   if (!supabase) return;
   createTracker((row) => supabase.from('events').insert(row), () => deviceIdFrom(browserStorage()))(name, props);
