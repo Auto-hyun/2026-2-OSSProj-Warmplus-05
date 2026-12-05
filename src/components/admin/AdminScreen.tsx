@@ -5,14 +5,16 @@ import { ArrowClockwiseIcon, LockSimpleIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { Button } from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
-import { ADMIN_DENIED_MESSAGE, loadReportQueue, resolveReport, summarizeReasons, type AdminItem } from '@/lib/admin';
+import { ADMIN_DENIED_MESSAGE, loadDashboard, loadReportQueue, resolveReport, summarizeReasons, type AdminDashboard, type AdminItem } from '@/lib/admin';
 import { timeAgo } from '@/lib/date';
 import { reasonLabel } from '@/lib/reports';
 import { useSupabase } from '@/lib/supabase/useSupabase';
+import { AdminDashboardView } from './AdminDashboardView';
 
 /**
  * 숨은 관리자 화면: 마음 마을 왼쪽 위 나무 아래 큰 돌을 세 번 누르면 온다.
  * 비밀번호를 넣으면 신고가 들어온 글을 보고 '문제없음'(가렸던 글은 다시 보임) 또는 '글 삭제'로 처리한다.
+ * 대시보드 탭에서는 이용 기록(events)을 모은 숫자를 본다 (팀 기기는 뺌).
  * 비밀번호는 서버가 매번 확인하고, 화면에서는 메모리에만 둔다 (새로고침하거나 잠그면 다시 넣는다)
  */
 export function AdminScreen() {
@@ -22,10 +24,13 @@ export function AdminScreen() {
   const [items, setItems] = useState<AdminItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<'reports' | 'dashboard'>('reports');
+  const [dashboard, setDashboard] = useState<AdminDashboard | null>(null);
 
   function lock(message: string | null = null) {
     setPassword(null);
     setItems([]);
+    setDashboard(null);
     setError(message);
   }
 
@@ -47,6 +52,22 @@ export function AdminScreen() {
     }
   }
 
+  async function openDashboard(pass: string) {
+    if (!supabase || busy) return;
+    setTab('dashboard');
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await loadDashboard(supabase, pass);
+      if (result.status === 'ok') setDashboard(result);
+      else lock(ADMIN_DENIED_MESSAGE[result.status]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '대시보드를 불러오지 못했어요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function resolve(item: AdminItem, action: 'keep' | 'delete') {
     if (!supabase || !password) return;
     if (action === 'delete' && !window.confirm('이 글을 지울까요? 되돌릴 수 없어요.')) return;
@@ -56,7 +77,9 @@ export function AdminScreen() {
       setItems((list) => list.filter((i) => i.id !== item.id));
       toast(action === 'delete' ? '글을 지웠어요.' : item.hiddenAt ? '글을 다시 보이게 했어요.' : '문제없음으로 처리했어요.');
     } catch (e) {
-      toast(e instanceof Error ? e.message : '처리하지 못했어요.', { tone: 'error' });
+      toast(e instanceof Error ? e.message : '처리하지 못했어요.', {
+        tone: 'error',
+      });
     }
   }
 
@@ -68,7 +91,13 @@ export function AdminScreen() {
         right={
           password !== null && (
             <>
-              <button type="button" aria-label="새로고침" onClick={() => load(password)} disabled={busy} className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5">
+              <button
+                type="button"
+                aria-label="새로고침"
+                onClick={() => (tab === 'dashboard' ? openDashboard(password) : load(password))}
+                disabled={busy}
+                className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5"
+              >
                 <ArrowClockwiseIcon size={22} aria-hidden />
               </button>
               <button type="button" aria-label="잠그기" onClick={() => lock()} className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5">
@@ -112,25 +141,57 @@ export function AdminScreen() {
           </form>
         ) : (
           <>
-            <p className="pt-2 text-[15px] font-bold text-cocoa-900">
-              처리할 신고 <span className="text-leaf-600">{items.length}</span>건
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-taupe-500">신고가 3건 모인 글은 자동으로 가려지고 맨 위에 올라와요.</p>
-            {error && (
-              <p role="alert" className="mt-2 text-sm text-danger">
-                {error}
-              </p>
-            )}
-            {items.length === 0 ? (
-              <p className="py-12 text-center text-sm text-taupe-500">처리할 신고가 없어요.</p>
+            <div role="tablist" aria-label="관리자 메뉴" className="mb-3 flex gap-1 rounded-full bg-cream p-1">
+              {(
+                [
+                  ['reports', '신고'],
+                  ['dashboard', '대시보드'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  onClick={() => (id === 'dashboard' ? (dashboard ? setTab(id) : openDashboard(password)) : setTab(id))}
+                  className={`h-10 flex-1 rounded-full text-sm font-semibold ${tab === id ? 'bg-leaf-600 text-white' : 'text-taupe-500'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {tab === 'dashboard' ? (
+              <>
+                {error && (
+                  <p role="alert" className="mt-2 text-sm text-danger">
+                    {error}
+                  </p>
+                )}
+                {dashboard ? <AdminDashboardView data={dashboard} /> : !error && <p className="py-12 text-center text-sm text-taupe-500">불러오는 중…</p>}
+              </>
             ) : (
-              <ul className="mt-4 space-y-3">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <ReportedPost item={item} onResolve={(action) => resolve(item, action)} />
-                  </li>
-                ))}
-              </ul>
+              <>
+                <p className="pt-2 text-[15px] font-bold text-cocoa-900">
+                  처리할 신고 <span className="text-leaf-600">{items.length}</span>건
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-taupe-500">신고가 3건 모인 글은 자동으로 가려지고 맨 위에 올라와요.</p>
+                {error && (
+                  <p role="alert" className="mt-2 text-sm text-danger">
+                    {error}
+                  </p>
+                )}
+                {items.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-taupe-500">처리할 신고가 없어요.</p>
+                ) : (
+                  <ul className="mt-4 space-y-3">
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        <ReportedPost item={item} onResolve={(action) => resolve(item, action)} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
           </>
         )}
