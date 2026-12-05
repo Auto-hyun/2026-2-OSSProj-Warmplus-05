@@ -1,7 +1,7 @@
 import { getTestResult, type PsychTest, type TestResult } from '@/data/tests';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 
-/** 저장용 결과 카드 크기 (인스타 스토리 비율 9:16) */
+/** 저장용 결과 카드 크기 (인스타 스토리 비율 9:16). 글씨는 세 가지 크기만 쓴다: 유형 이름 72, 나머지 36, 궁합 칸 이름표 30 */
 const W = 1080;
 const H = 1920;
 const COLOR = { bg: '#f6eddd', card: '#fffaf2', box: '#f3ebdd', line: '#eadbc8', title: '#9a8578', ink: '#4b2e20', leaf: '#5e8a5a' };
@@ -65,12 +65,16 @@ function roundBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number
  * 결과를 카드 그림(PNG)으로 그린다: 테스트 이름, 결과 캐릭터, 유형 이름과 한 줄 설명, 이런 모습 있지?, 오목이의 처방, 잘 맞는·부딪히기 쉬운 유형, 앱 이름.
  * 친구에게 보여 주는 그림이라 긴 풀이는 빼고 한눈에 보이는 것만
  */
-export async function drawResultCard(test: PsychTest, result: TestResult): Promise<Blob> {
+export async function drawResultCard(test: PsychTest, result: TestResult, { title = true }: { title?: boolean } = {}): Promise<Blob> {
   const font = getComputedStyle(document.body).fontFamily;
   await document.fonts.ready;
   const art = await loadImage(studioArt(FAMILY_FRIEND[result.music.family], 'compose'));
   const good = result.match && getTestResult(test, result.match.good);
   const bad = result.match && getTestResult(test, result.match.bad);
+  // 글꼴(Pretendard)은 글자 묶음별로 나눠 받는다. 그리기 전에 카드에 들어갈 글자 묶음을 모두 받아 둔다
+  // (안 받아 둔 글자만 다른 글꼴로 그려져 '동'처럼 한 글자만 작고 모양이 달라지는 것을 막는다)
+  const texts = [test.title, result.name, result.summary, result.tip, ...result.traits, good?.name ?? '', bad?.name ?? '', '이런 모습 있지?오목이의 처방잘 맞는 유형부딪히기 쉬운 유형온사이드 아웃✓…'].join('');
+  await Promise.all([400, 500, 600, 700].map((weight) => document.fonts.load(`${weight} 36px ${font}`, texts).catch(() => [])));
 
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -83,12 +87,15 @@ export async function drawResultCard(test: PsychTest, result: TestResult): Promi
   ctx.textBaseline = 'alphabetic';
 
   // 테스트 이름 → 캐릭터 → 유형 이름
-  ctx.fillStyle = COLOR.title;
-  ctx.font = `600 40px ${font}`;
-  ctx.fillText(test.title, W / 2, 180);
+  // 테스트 이름('나의 ○○ 유형'): 친구가 받은 화면(/song)에서는 '나의'가 어색해 뺀다
+  if (title) {
+    ctx.fillStyle = COLOR.title;
+    ctx.font = `600 36px ${font}`;
+    ctx.fillText(test.title, W / 2, 180);
+  }
   if (art) ctx.drawImage(art, (W - 300) / 2, 210, 300, 300);
   ctx.fillStyle = COLOR.ink;
-  ctx.font = `700 76px ${font}`;
+  ctx.font = `700 72px ${font}`;
   let y = 610;
   for (const line of clampLines(ctx, wrap(ctx, `${result.emoji} ${result.name}`, W - 240), 2, W - 240)) {
     ctx.fillText(line, W / 2, y);
@@ -96,7 +103,7 @@ export async function drawResultCard(test: PsychTest, result: TestResult): Promi
   }
   // 한 줄 설명 (두 줄까지)
   ctx.fillStyle = '#6f5a4e';
-  ctx.font = `500 38px ${font}`;
+  ctx.font = `500 36px ${font}`;
   y -= 18;
   for (const line of clampLines(ctx, wrap(ctx, result.summary, W - 280), 2, W - 280)) {
     ctx.fillText(line, W / 2, y);
@@ -128,17 +135,17 @@ export async function drawResultCard(test: PsychTest, result: TestResult): Promi
   }
   y += traitsH + 26;
 
-  // 오목이의 처방
-  ctx.font = `400 38px ${font}`;
+  // 오목이의 처방 (본문 글씨는 이런 모습 있지?와 같게 36, 줄 간격 50)
+  ctx.font = `400 36px ${font}`;
   const tip = clampLines(ctx, wrap(ctx, result.tip, boxW - 80), 3, boxW - 80);
-  const tipH = 110 + tip.length * 54;
+  const tipH = 110 + tip.length * 50;
   roundBox(ctx, boxX, y, boxW, tipH, 36, COLOR.box);
   ctx.textAlign = 'left';
   ctx.fillStyle = COLOR.ink;
   ctx.font = `700 36px ${font}`;
   ctx.fillText('오목이의 처방', boxX + 40, y + 64);
-  ctx.font = `400 38px ${font}`;
-  tip.forEach((line, i) => ctx.fillText(line, boxX + 40, y + 120 + i * 54));
+  ctx.font = `400 36px ${font}`;
+  tip.forEach((line, i) => ctx.fillText(line, boxX + 40, y + 122 + i * 50));
   y += tipH + 26;
 
   // 잘 맞는 유형 · 부딪히기 쉬운 유형
@@ -165,7 +172,7 @@ export async function drawResultCard(test: PsychTest, result: TestResult): Promi
 
   ctx.textAlign = 'center';
   ctx.fillStyle = COLOR.leaf;
-  ctx.font = `700 38px ${font}`;
+  ctx.font = `700 36px ${font}`;
   ctx.fillText('온사이드 아웃', W / 2, H - 110);
 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('그림을 만들지 못했어요'))), 'image/png'));

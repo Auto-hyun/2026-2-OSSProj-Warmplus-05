@@ -4,12 +4,10 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, DownloadSimpleIcon, ShareNetworkIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
 import { getTest, getTestResult, type PsychTest, type TestResult } from '@/data/tests';
 import { useCompose } from '@/components/create/useCompose';
 import { toast } from '@/components/ui/Toast';
-import { shareLink } from '@/lib/share';
-import { sharedTestUrl } from '@/lib/sharedTest';
 import { saveResultCard } from './resultCard';
 import { SharedSignup } from './SharedSignup';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
@@ -281,19 +279,9 @@ function Runner({ test }: { test: PsychTest }) {
 }
 
 function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
-  const good = result.match && getTestResult(test, result.match.good);
-  const bad = result.match && getTestResult(test, result.match.bad);
   // 누르면 바로 이 결과로 작곡을 맡기고 '노래 만드는 중'으로
   const { busy, compose } = useCompose();
   const [saving, setSaving] = useState(false);
-
-  async function share() {
-    try {
-      if ((await shareLink(sharedTestUrl(window.location.origin, test.id))) === 'copied') toast('테스트 링크를 복사했어요. 친구에게 보내 보세요!');
-    } catch {
-      toast('링크를 보내지 못했어요.', { tone: 'error' });
-    }
-  }
 
   async function save() {
     if (saving) return;
@@ -316,18 +304,11 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
       <Body
         footer={
           <>
-            {/* 테스트 공유하기(넓게, 연한 초록) + 결과 그림 저장(동그라미) */}
+            {/* 테스트 다시 하기 + 결과 그림 저장(동그라미). 공유는 노래를 만든 뒤 완성 화면에서 (결과 카드와 노래를 함께) */}
             <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={share}
-                aria-label="테스트 공유하기"
-                title="테스트 공유하기"
-                className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-leaf-600/15 text-[15px] font-semibold text-leaf-600 active:brightness-95"
-              >
-                <ShareNetworkIcon size={22} aria-hidden />
-                공유하기
-              </button>
+              <Link href={`/tests/${test.id}`} className={cn(secondary, 'h-[52px] flex-1')}>
+                테스트 다시 하기
+              </Link>
               <button
                 type="button"
                 onClick={save}
@@ -339,9 +320,6 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
                 <DownloadSimpleIcon size={24} aria-hidden />
               </button>
             </div>
-            <Link href={`/tests/${test.id}`} className={secondary}>
-              테스트 다시 하기
-            </Link>
           </>
         }
         align="top"
@@ -361,32 +339,7 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
           <p className="mt-2 text-base leading-snug font-bold break-keep text-cocoa-900">{result.summary}</p>
         </div>
 
-        {/* 결과를 읽고 '그래서 뭐?'가 남지 않게: 공감 포인트 → 풀이 → 오늘 해 볼 것 → 궁합 */}
-        <section className="mt-6 rounded-2xl border border-cream-line bg-surface p-4">
-          <h3 className="text-[15px] font-bold text-cocoa-900">이런 모습 있지?</h3>
-          <ul className="mt-2.5 space-y-2">
-            {result.traits.map((trait) => (
-              <li key={trait} className="flex gap-2 text-sm leading-snug break-keep text-cocoa-900">
-                <CheckIcon size={16} weight="bold" className="mt-0.5 shrink-0 text-leaf-600" aria-hidden />
-                {trait}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <p className="mt-5 px-1 text-sm leading-relaxed break-keep text-taupe-500">{result.description}</p>
-
-        <section className={`mt-5 rounded-2xl ${BEIGE} p-4`}>
-          <h3 className="text-[15px] font-bold text-cocoa-900">오목이의 처방</h3>
-          <p className="mt-1.5 text-sm leading-relaxed break-keep text-cocoa-900">{result.tip}</p>
-        </section>
-
-        {good && bad && (
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <MatchCard label="잘 맞는 유형" result={good} />
-            <MatchCard label="부딪히기 쉬운 유형" result={bad} />
-          </div>
-        )}
+        <ResultDetails test={test} result={result} />
       </Body>
       {/* 아래 고정 버튼 자리만큼 비운다 */}
       <div aria-hidden className="h-[84px]" />
@@ -397,6 +350,42 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
         </button>
       </div>
       </SharedSignup>
+    </>
+  );
+}
+
+/** 결과 풀이: 공감 포인트 → 풀이 → 오늘 해 볼 것(처방) → 궁합. 결과 화면과 링크로 받은 노래 화면(/song)이 같이 쓴다 */
+export function ResultDetails({ test, result }: { test: PsychTest; result: TestResult }) {
+  const good = result.match && getTestResult(test, result.match.good);
+  const bad = result.match && getTestResult(test, result.match.bad);
+  return (
+    <>
+    {/* 결과를 읽고 '그래서 뭐?'가 남지 않게: 공감 포인트 → 풀이 → 오늘 해 볼 것 → 궁합 */}
+    <section className="mt-6 rounded-2xl border border-cream-line bg-surface p-4">
+      <h3 className="text-[15px] font-bold text-cocoa-900">이런 모습 있지?</h3>
+      <ul className="mt-2.5 space-y-2">
+        {result.traits.map((trait) => (
+          <li key={trait} className="flex gap-2 text-sm leading-snug break-keep text-cocoa-900">
+            <CheckIcon size={16} weight="bold" className="mt-0.5 shrink-0 text-leaf-600" aria-hidden />
+            {trait}
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <p className="mt-5 px-1 text-sm leading-relaxed break-keep text-taupe-500">{result.description}</p>
+
+    <section className={`mt-5 rounded-2xl ${BEIGE} p-4`}>
+      <h3 className="text-[15px] font-bold text-cocoa-900">오목이의 처방</h3>
+      <p className="mt-1.5 text-sm leading-relaxed break-keep text-cocoa-900">{result.tip}</p>
+    </section>
+
+    {good && bad && (
+      <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <MatchCard label="잘 맞는 유형" result={good} />
+        <MatchCard label="부딪히기 쉬운 유형" result={bad} />
+      </div>
+    )}
     </>
   );
 }

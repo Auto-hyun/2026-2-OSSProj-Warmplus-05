@@ -20,12 +20,13 @@ function elapsedLabel(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** 작곡하는 친구: 만드는 노래의 감정 갈래에 맞는 친구가 흔들리며 음표가 흘러나온다 (작곡 화면, 처음 온 사람 소개 화면) */
-export function ComposingArt({ source }: { source: SongSource | null }) {
+/** 작곡하는 친구: 만드는 노래의 감정 갈래에 맞는 친구가 흔들리며 음표가 흘러나온다 (작곡 화면, 처음 온 사람 소개 화면). active가 false면 멈춰 있다 (받은 노래를 틀기 전) */
+export function ComposingArt({ source, active = true }: { source: SongSource | null; active?: boolean }) {
   const friend = FAMILY_FRIEND[(source && songRequestFor(source)?.family) ?? 'happy'];
   return (
     <div className="relative">
-      {NOTES.map((n) => (
+      {active &&
+        NOTES.map((n) => (
         <span
           key={n.char}
           aria-hidden
@@ -41,7 +42,7 @@ export function ComposingArt({ source }: { source: SongSource | null }) {
         width={400}
         height={400}
         preload
-        className="size-[168px] origin-bottom motion-safe:animate-[omok-sway_1.6s_ease-in-out_infinite]"
+        className={`size-[168px] origin-bottom ${active ? 'motion-safe:animate-[omok-sway_1.6s_ease-in-out_infinite]' : ''}`}
       />
     </div>
   );

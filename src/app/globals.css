@@ -408,3 +408,14 @@ body {
     opacity: 0;
   }
 }
+
+/* 받은 노래 이퀄라이저: 재생하는 동안 막대가 오르내린다 (멈춰 있으면 낮은 막대 그대로) */
+@keyframes eq-bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
