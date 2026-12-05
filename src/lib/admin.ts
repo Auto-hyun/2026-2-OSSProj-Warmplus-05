@@ -52,6 +52,30 @@ export async function resolveReport(
   return data.status;
 }
 
+type Count = { id: string | null; count: number };
+
+/** 대시보드 탭 숫자 (20261205120000_admin_dashboard.sql). 팀 기기는 모두 뺀 값 */
+export type AdminDashboard = {
+  teamDevices: number;
+  totals: { devices: number; engaged: number; returning: number; today: number };
+  /** 최근 14일, 오래된 날부터. bounced: 그날 처음 와서 기록이 하나뿐인 기기 */
+  daily: { day: string; devices: number; newDevices: number; bounced: number }[];
+  funnel: { name: string; devices: number; count: number }[];
+  tests: Count[];
+  moods: Count[];
+  songKinds: Count[];
+  paths: { path: string; devices: number }[];
+};
+
+export async function loadDashboard(
+  supabase: SupabaseClient,
+  password: string,
+): Promise<({ status: 'ok' } & AdminDashboard) | { status: AdminDenied }> {
+  const { data, error } = await supabase.rpc('admin_dashboard', { p_password: password });
+  if (error) throw new Error('대시보드를 불러오지 못했어요.');
+  return data;
+}
+
 /** '부적절한 글 2 · 부적절한 닉네임 1': 많이 나온 이유부터 */
 export function summarizeReasons(reports: AdminReport[]): string {
   const counts = new Map<string, number>();
