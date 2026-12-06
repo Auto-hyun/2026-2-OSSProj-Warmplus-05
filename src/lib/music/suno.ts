@@ -52,6 +52,13 @@ async function call(path: string, apiKey: string, init: RequestInit, fetchImpl: 
   return body?.data;
 }
 
+/** 남은 크레딧. 곡 풀을 채우기 전에(scripts/make-pool.ts) 키가 살아 있는지도 이걸로 본다 */
+export async function getSunoCredits(apiKey: string, fetchImpl: Fetch = fetch): Promise<number> {
+  const data = await call('/generate/credit', apiKey, { method: 'GET' }, fetchImpl);
+  if (typeof data !== 'number') throw new SunoError(500, '남은 크레딧을 읽지 못했어요.');
+  return data;
+}
+
 /** 작곡을 맡기고 작업 번호(taskId)를 받는다. 가사 없는 연주곡으로 */
 export async function createSunoTask(
   req: { title: string; style: string },

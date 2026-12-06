@@ -25,6 +25,9 @@ export const FAMILIES: Record<MoodFamily, FamilyInfo> = {
 /** 감정이 적히지 않은 심리테스트 유형의 노래는 갈래에 맞는 이 감정으로 본다 (구슬 색, 대신 줄 곡 풀 노래) */
 export const MOOD_OF_FAMILY: Record<MoodFamily, MoodId> = { sad: 'sad', stress: 'anxious', happy: 'joy', calm: 'calm' };
 
+/** 감정 7가지가 속한 갈래 (곡 풀에서 갈래로 곡을 고를 때, 곡 풀에 넣을 새 곡의 파일 이름을 지을 때) */
+export const FAMILY_OF_MOOD: Record<MoodId, MoodFamily> = { joy: 'happy', flutter: 'happy', calm: 'calm', tired: 'calm', sad: 'sad', anxious: 'stress', angry: 'stress' };
+
 /** 모든 곡에 공통으로 붙는 말: 가사 없는 연주곡 (장르는 스타일 카드가 정한다) */
 export const BASE_STYLE = 'instrumental, no vocals';
 /** 곡에 들어가지 않았으면 하는 것 */

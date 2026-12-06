@@ -1,4 +1,4 @@
-import { createSunoTask, errorDetail, getSunoTask, parseSunoRecord, SunoError } from './suno';
+import { createSunoTask, errorDetail, getSunoCredits, getSunoTask, parseSunoRecord, SunoError } from './suno';
 
 const req = { title: '슬픔의 노래', style: 'instrumental, sad' };
 
@@ -121,5 +121,18 @@ describe('errorDetail (관리자 기록에 남길 오류 내용)', () => {
 
   it('Suno에 닿지 못한 오류(연결 실패·시간 초과)는 그대로 남긴다', () => {
     expect(errorDetail(new TypeError('fetch failed'))).toBe('TypeError: fetch failed');
+  });
+});
+
+describe('getSunoCredits (곡 풀을 채우기 전에 보는 남은 크레딧)', () => {
+  it('남은 크레딧을 숫자로 돌려준다', async () => {
+    const fetchImpl = fakeFetch({ code: 200, msg: 'success', data: 9280 });
+    await expect(getSunoCredits('key', fetchImpl)).resolves.toBe(9280);
+    expect((fetchImpl.mock.calls[0] as unknown as [string])[0]).toBe('https://api.sunoapi.org/api/v1/generate/credit');
+  });
+
+  it('만료된 키면 키가 올바르지 않다고 실패한다', async () => {
+    const fetchImpl = fakeFetch({ code: 401, msg: 'API key expired at 2026-11-24T09:10:49.535Z.' });
+    await expect(getSunoCredits('key', fetchImpl)).rejects.toThrow('Suno API 키가 올바르지 않아요.');
   });
 });

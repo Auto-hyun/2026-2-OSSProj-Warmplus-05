@@ -1,11 +1,12 @@
 import { SAMPLE_SONGS } from '@/data/samples';
+import { STYLED_SONGS } from '@/data/styledSamples';
 import { isOurSongUrl, knownSong, knownSongAt, poolSong, poolSongAt } from './pool';
 import { WORD_POOLS } from './sample';
 
 /** supabase/migrations/20261202000000_top10_letters.sql의 song 칸 규칙 */
 const DB_SONG = /^(sad|stress|happy|calm|unease)-[1-9][0-9]?$/;
 
-const FILES = [...SAMPLE_SONGS.map((s) => s.file), ...WORD_POOLS.flatMap((p) => p.files)];
+const FILES = [...SAMPLE_SONGS.map((s) => s.file), ...STYLED_SONGS.map((s) => s.file), ...WORD_POOLS.flatMap((p) => p.files)];
 
 describe('곡 풀 (Music Top 10과 편지에 보이는 곡)', () => {
   it('만든 감정 단어와, 같은 단어로 만든 곡 중 몇 번째인지로 이름을 붙인다', () => {

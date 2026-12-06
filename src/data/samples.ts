@@ -1,3 +1,11 @@
+import type { MoodId } from './moods';
+
+/**
+ * 스타일 카드(data/styles.ts)로 만든 곡 풀 노래: 어떤 감정의 어느 카드로 만든 곡인지.
+ * 목록은 data/styledSamples.ts에 있고 `npm run samples:pool`이 채운다. 이 곡이 충분히 모인 감정은 아래 예전 곡 대신 이 곡들을 나눠 준다
+ */
+export type StyledSong = { file: string; mood: MoodId; card: string };
+
 /**
  * 샘플 곡 목록: public/samples/{file}.mp3 하나마다 어떤 감정 단어로 만든 곡인지.
  * 곡을 고를 때 단어의 감정(7가지)·갈래로 묶는다 (lib/music/sample.ts).
