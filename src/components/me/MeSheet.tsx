@@ -84,7 +84,8 @@ export function MeSheet({ onClose }: { onClose: () => void }) {
             aria-label="닫기"
             onClick={close}
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute top-1.5 right-3 grid size-9 place-items-center rounded-xl text-taupe-500 active:bg-black/5"
+            // 버튼 아래쪽이 목록 위에 걸쳐 있어서, 목록을 올리면 노래 카드에 가려 눌리지 않았다: 목록보다 위에 둔다
+            className="absolute top-1.5 right-3 z-10 grid size-9 place-items-center rounded-xl text-taupe-500 active:bg-black/5"
           >
             <XIcon size={20} aria-hidden />
           </button>
