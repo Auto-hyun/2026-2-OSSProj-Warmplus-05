@@ -1,3 +1,4 @@
+import { Activity } from 'react';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AudioProvider, useAudio } from '@/components/audio/AudioProvider';
@@ -6,6 +7,7 @@ import { toast } from '@/components/ui/Toast';
 import { SONG_TITLE_MAX } from '@/lib/storage/store';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { MeButton } from './MeButton';
+import { MeTabs } from './MeTabs';
 import { MySongs } from './MySongs';
 
 vi.mock('next/navigation', () => ({
@@ -219,5 +221,44 @@ describe('내 노래 지우기', () => {
     await userEvent.click(screen.getByRole('button', { name: '지우기' }));
 
     expect(nowPlaying()).toBe('없음');
+  });
+});
+
+// Next(cacheComponents)는 떠난 화면(/me)을 지우지 않고 <Activity mode="hidden">으로 숨겼다가 다시 보여 준다
+describe('/me 화면을 떠났다 돌아오면', () => {
+  function Me({ mode }: { mode: 'visible' | 'hidden' }) {
+    return (
+      <AudioProvider>
+        <Activity mode={mode}>
+          <MeTabs tab="records" onTab={() => {}} />
+        </Activity>
+      </AudioProvider>
+    );
+  }
+
+  it('보고 간 방금 만든 노래는 본 것으로 (새 노래 점이 꺼진다)', async () => {
+    compose('f', '평온의 노래', 'calm-3');
+    const { rerender } = render(<Me mode="visible" />);
+    expect(screen.getByLabelText('새 노래')).toBeInTheDocument();
+
+    rerender(<Me mode="hidden" />);
+    // 다른 화면에 가 있는 동안
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    rerender(<Me mode="visible" />);
+    expect(screen.queryByLabelText('새 노래')).not.toBeInTheDocument();
+  });
+
+  it('열어 둔 ⋮ 메뉴와 이름 바꾸기는 닫혀 있다', async () => {
+    saved('a', '비 오는 날', 'sad-3');
+    saved('b', '슬픔의 노래', 'calm-3');
+    const { rerender } = render(<Me mode="visible" />);
+    await userEvent.click(screen.getByRole('button', { name: '비 오는 날 더 보기' }));
+    await userEvent.click(screen.getByRole('button', { name: '이름 바꾸기' }));
+    await userEvent.click(screen.getByRole('button', { name: '슬픔의 노래 더 보기' }));
+
+    rerender(<Me mode="hidden" />);
+    rerender(<Me mode="visible" />);
+    expect(menuItem('지우기')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: '노래 이름' })).not.toBeInTheDocument();
   });
 });

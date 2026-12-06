@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { DotsThreeVerticalIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
 import { useAudio } from '@/components/audio/AudioProvider';
 import { PlayButton } from '@/components/audio/PlayButton';
@@ -14,7 +14,7 @@ import { ownSongRef, savedSongs, sourceLabel } from '@/lib/songs';
 import { SONG_TITLE_MAX } from '@/lib/storage/store';
 import { useApp, useStore } from '@/lib/storage/useApp';
 import { SongRow } from '@/components/create/SongRow';
-import { useNewSongs } from './newSongs';
+import { markSongsSeen, useNewSongs } from './newSongs';
 
 function durationLabel(seconds: number | null): string | null {
   if (seconds === null) return null;
@@ -62,6 +62,26 @@ export function MySongs() {
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [menu]);
+
+  // 내 노래를 보다가 떠나면(다른 칸, 시트 닫기, /me 화면이 숨겨질 때) 방금 만든 노래는 본 것으로.
+  // 치웠다가 곧바로 다시 세우는 것(개발 모드 Strict Mode)은 떠난 게 아니라서, 한 틱 미뤘다가 다시 세워지면 그만둔다
+  const seenKey = newIds.join(',');
+  const leaving = useRef(0);
+  useEffect(() => {
+    window.clearTimeout(leaving.current);
+    return () => {
+      leaving.current = window.setTimeout(() => markSongsSeen(seenKey));
+    };
+  }, [seenKey]);
+
+  // /me 화면은 떠나도 숨겨 두었다가 다시 보여 준다 (cacheComponents): 돌아오면 메뉴·이름 바꾸기는 닫혀 있게
+  useLayoutEffect(
+    () => () => {
+      setMenu(null);
+      setEditing(null);
+    },
+    [],
+  );
 
   if (!songs || !allSongs) return null;
   const fresh = newIds.map((id) => allSongs.find((s) => s.id === id)).filter((s) => s !== undefined);
