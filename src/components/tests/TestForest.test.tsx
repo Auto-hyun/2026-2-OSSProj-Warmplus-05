@@ -9,4 +9,9 @@ describe('마음 탐색 숲', () => {
     const links = within(screen.getByRole('list')).getAllByRole('link');
     expect(links.map((a) => a.getAttribute('href'))).toEqual(TESTS.map((t) => `/tests/${t.id}`));
   });
+
+  it('위쪽 숲 그림 옆에 내 마음 오각형을 보여 준다', () => {
+    render(<TestForest />);
+    expect(screen.getByRole('img', { name: /^내 마음 오각형: / })).toBeInTheDocument();
+  });
 });
