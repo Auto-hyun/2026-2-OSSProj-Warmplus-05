@@ -5,9 +5,11 @@ import { getBrowserStore } from '@/lib/storage/useApp';
 import { TestScreen } from './TestScreen';
 
 const replace = vi.fn();
+/** 주소의 ?뒤 (결과 다시 보기는 result=) */
+let search = '';
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace, back: vi.fn(), push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(search),
   usePathname: () => '/tests/x',
 }));
 vi.mock('@/lib/events', () => ({ track: vi.fn() }));
@@ -142,5 +144,28 @@ describe('심리테스트: 이전·다음 문항 버튼과 진행 바', () => {
     render(<TestScreen testId={test.id} />);
     answerUntil(0);
     expect(screen.getByRole('progressbar').querySelectorAll('span')).toHaveLength(test.questions.length);
+  });
+});
+
+// 숲 → 테스트 → 문항 → 결과로 깊이 들어와도 뒤로를 여러 번 누르지 않고 마음 마을로 바로 간다
+describe('심리테스트: 마음 마을 지도 버튼', () => {
+  afterEach(() => {
+    search = '';
+  });
+
+  const mapLink = () => screen.getByRole('link', { name: '마음 마을 지도로 가기' });
+
+  it('시작 화면과 문항 화면 오른쪽 위에 있다', () => {
+    render(<TestScreen testId={test.id} />);
+    expect(mapLink()).toHaveAttribute('href', '/map');
+    answerUntil(0);
+    expect(mapLink()).toHaveAttribute('href', '/map');
+  });
+
+  it('결과 화면에도 있다', () => {
+    search = `result=${test.results[0].id}`;
+    render(<TestScreen testId={test.id} />);
+    expect(screen.getByRole('button', { name: '이 유형으로 노래 만들기' })).toBeInTheDocument();
+    expect(mapLink()).toHaveAttribute('href', '/map');
   });
 });

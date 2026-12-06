@@ -11,6 +11,7 @@ import { toast } from '@/components/ui/Toast';
 import { saveResultCard } from './resultCard';
 import { SharedSignup } from './SharedSignup';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
+import { MapButton } from '@/components/ui/RoundButton';
 import { cn } from '@/lib/cn';
 import { track } from '@/lib/events';
 import { resultFor } from '@/lib/tests';
@@ -32,7 +33,7 @@ export function TestScreen({ testId }: { testId: string }) {
   return result ? <ResultView test={test} result={result} /> : <Runner key={resultId ?? 'new'} test={test} />;
 }
 
-/** 상단 바: 왼쪽 뒤로, 가운데 제목 */
+/** 상단 바: 왼쪽 뒤로, 가운데 제목, 오른쪽 마음 마을 지도 (숲 → 테스트 → 문항 → 결과로 깊이 들어와 있어서) */
 function TestHeader({ title, back }: { title: string; back: string | (() => void) }) {
   const className = 'grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5';
   const icon = <ArrowLeftIcon size={24} aria-hidden />;
@@ -49,7 +50,7 @@ function TestHeader({ title, back }: { title: string; back: string | (() => void
           </button>
         )}
         <h1 className="truncate text-center text-[17px] font-bold text-cocoa-900">{title}</h1>
-        <span aria-hidden />
+        <MapButton />
       </div>
     </header>
   );
