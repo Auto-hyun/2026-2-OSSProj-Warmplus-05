@@ -6,9 +6,10 @@ import type { SongRef } from '@/lib/songLikes';
 
 /**
  * 재생은 파일 주소(url)로 구분한다: 내 노래 목록과 커뮤니티 글의 같은 곡 파일은 이어서 재생된다.
- * song: 하트를 누를 노래 (없으면 하트를 띄우지 않는다). 같은 곡 파일도 작곡가가 다르면 다른 노래라서 마지막에 누른 곡의 것을 쓴다
+ * song: 하트를 누를 노래 (없으면 하트를 띄우지 않는다). 같은 곡 파일도 작곡가가 다르면 다른 노래라서 마지막에 누른 곡의 것을 쓴다.
+ * id: 내 노래의 곡 id. 같은 곡 파일로 만든 내 노래가 여럿이어도 이름을 바꾸거나 지운 노래가 듣던 노래인지 알 수 있게
  */
-export type PlayableTrack = { title: string; url: string; song?: SongRef };
+export type PlayableTrack = { title: string; url: string; song?: SongRef; id?: string };
 
 type AudioState = {
   current: PlayableTrack | null;
@@ -16,6 +17,8 @@ type AudioState = {
   /** 같은 곡이면 재생/일시정지, 다른 곡이면 바꿔서 재생 */
   toggle(track: PlayableTrack): void;
   stop(): void;
+  /** 듣고 있는 노래(id)의 이름이 바뀌면 구슬 플레이어 이름도 바꾼다. 재생은 그대로 */
+  rename(id: string, title: string): void;
 };
 
 const AudioContext = createContext<AudioState | null>(null);
@@ -81,6 +84,9 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       audio.removeAttribute('src');
       audio.load();
       setCurrent(null);
+    },
+    rename(id, title) {
+      setCurrent((c) => (c?.id === id ? { ...c, title } : c));
     },
   };
 

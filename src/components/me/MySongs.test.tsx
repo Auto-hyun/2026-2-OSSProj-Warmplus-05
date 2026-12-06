@@ -1,6 +1,7 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AudioProvider, useAudio } from '@/components/audio/AudioProvider';
+import { Outcome } from '@/components/create/Outcome';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { MeButton } from './MeButton';
 import { MySongs } from './MySongs';
@@ -41,6 +42,7 @@ function renderSongs() {
   );
 }
 
+const nowPlaying = () => screen.getByLabelText('재생 중인 노래').textContent;
 const menuItem = (name: '이름 바꾸기' | '지우기') => screen.queryByRole('button', { name });
 /** 시트가 닫히는 데 걸리는 시간(0.26초)보다 조금 더 기다린다 */
 const afterSlide = () => act(() => new Promise((resolve) => setTimeout(resolve, 320)));
@@ -112,5 +114,80 @@ describe('내 노래 이름 바꾸기', () => {
     await afterSlide();
     expect(screen.getByRole('dialog', { name: '내 기록과 내 정보' })).toBeInTheDocument();
     expect(store.getState().songs.map((s) => s.title)).toEqual(['평온의 노래', '비 오는 날']);
+  });
+
+  it('재생 중인 노래 이름을 바꾸면 구슬 플레이어 이름도 바뀐다 (저장한 노래)', async () => {
+    saved('a', '비 오는 날', 'sad-3');
+    renderSongs();
+    await userEvent.click(screen.getByRole('button', { name: '비 오는 날 재생' }));
+    expect(nowPlaying()).toBe('비 오는 날');
+
+    await userEvent.click(screen.getByRole('button', { name: '비 오는 날 더 보기' }));
+    await userEvent.click(screen.getByRole('button', { name: '이름 바꾸기' }));
+    const name = screen.getByRole('textbox', { name: '노래 이름' });
+    await userEvent.clear(name);
+    await userEvent.type(name, '밤에 듣는 노래{Enter}');
+
+    expect(nowPlaying()).toBe('밤에 듣는 노래');
+  });
+
+  it('재생 중인 노래 이름을 바꾸면 구슬 플레이어 이름도 바뀐다 (방금 만든 노래)', async () => {
+    compose('f', '평온의 노래', 'calm-3');
+    renderSongs();
+    await userEvent.click(screen.getByRole('button', { name: '평온의 노래 재생' }));
+
+    await userEvent.click(screen.getByRole('button', { name: '평온의 노래 이름 바꾸기' }));
+    const name = screen.getByRole('textbox', { name: '노래 이름' });
+    await userEvent.clear(name);
+    await userEvent.type(name, '아침 산책{Enter}');
+
+    expect(nowPlaying()).toBe('아침 산책');
+  });
+
+  it('노래 완성 화면에서 틀어 둔 노래를 내 노래에서 이름 바꿔도 구슬 플레이어 이름이 바뀐다', async () => {
+    compose('f', '평온의 노래', 'calm-3');
+    render(
+      <AudioProvider>
+        <Outcome outcome={store.getState().outcome!} />
+        <MySongs />
+        <NowPlaying />
+      </AudioProvider>,
+    );
+    // 완성 화면 노래 카드의 큰 재생 버튼
+    await userEvent.click(screen.getAllByRole('button', { name: '평온의 노래 재생' })[0]);
+
+    const fresh = screen.getByRole('region', { name: '방금 만든 노래' });
+    await userEvent.click(within(fresh).getByRole('button', { name: '평온의 노래 이름 바꾸기' }));
+    const name = within(fresh).getByRole('textbox', { name: '노래 이름' });
+    await userEvent.clear(name);
+    await userEvent.type(name, '아침 산책{Enter}');
+
+    expect(nowPlaying()).toBe('아침 산책');
+  });
+});
+
+describe('내 노래 지우기', () => {
+  it('같은 곡 파일로 만든 다른 노래를 지워도 듣던 노래는 계속 나온다', async () => {
+    saved('a', '비 오는 날', 'sad-3');
+    saved('b', '슬픔의 노래', 'sad-3');
+    renderSongs();
+    await userEvent.click(screen.getByRole('button', { name: '비 오는 날 재생' }));
+
+    await userEvent.click(screen.getByRole('button', { name: '슬픔의 노래 더 보기' }));
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+
+    expect(store.getState().songs.map((s) => s.id)).toEqual(['a']);
+    expect(nowPlaying()).toBe('비 오는 날');
+  });
+
+  it('듣던 노래를 지우면 재생을 끈다', async () => {
+    saved('a', '비 오는 날', 'sad-3');
+    renderSongs();
+    await userEvent.click(screen.getByRole('button', { name: '비 오는 날 재생' }));
+
+    await userEvent.click(screen.getByRole('button', { name: '비 오는 날 더 보기' }));
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+
+    expect(nowPlaying()).toBe('없음');
   });
 });

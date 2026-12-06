@@ -84,8 +84,12 @@ export function MySongs() {
   function saveTitle(e: FormEvent) {
     e.preventDefault();
     if (!editing) return;
-    if (store.renameSong(editing.id, editing.title).ok) setEditing(null);
-    else
+    const title = editing.title.trim();
+    if (store.renameSong(editing.id, title).ok) {
+      // 듣고 있는 노래면 구슬 플레이어 이름도 바꾼다
+      audio.rename(editing.id, title);
+      setEditing(null);
+    } else
       toast(`노래 이름은 1~${SONG_TITLE_MAX}자로 적어 주세요.`, {
         tone: 'error',
       });
@@ -155,7 +159,7 @@ export function MySongs() {
             )}
             {editing?.id !== song.id && (
               <>
-                <PlayButton track={{ title: song.title, url: song.audioUrl, song: ownSongRef(song) }} tone="leaf" />
+                <PlayButton track={{ title: song.title, url: song.audioUrl, song: ownSongRef(song), id: song.id }} tone="leaf" />
                 {/* 메뉴는 ⋮ 바로 아래(화면 아래쪽 노래는 바로 위)에 열려 ⋮를 가리지 않는다 */}
                 <div ref={menu === song.id ? menuBox : undefined} className="relative shrink-0">
                   <button
@@ -193,7 +197,9 @@ export function MySongs() {
                         onClick={() => {
                           setMenu(null);
                           if (!window.confirm(`'${song.title}' 노래를 지울까요?`)) return;
-                          if (audio.current?.url === song.audioUrl) audio.stop();
+                          // 듣던 노래면 끈다. 같은 곡 파일로 만든 다른 노래를 듣고 있으면 그대로 (어느 노래인지 모르는 곡은 파일로 본다)
+                          const playing = audio.current;
+                          if (playing?.url === song.audioUrl && (playing.id ?? song.id) === song.id) audio.stop();
                           store.removeSong(song.id);
                         }}
                         className="flex h-10 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-danger active:bg-black/5"
