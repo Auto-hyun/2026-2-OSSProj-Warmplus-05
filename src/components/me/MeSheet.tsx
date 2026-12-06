@@ -39,7 +39,8 @@ export function MeSheet({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      // 안에서 Esc로 닫은 것(내 노래 ⋮ 메뉴, 이름 바꾸기)이 있으면 그것만 닫고 시트는 둔다
+      if (e.key === 'Escape' && !e.defaultPrevented) close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

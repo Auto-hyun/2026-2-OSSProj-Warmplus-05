@@ -46,7 +46,12 @@ export function SongRow({ song }: { song: Song }) {
             autoFocus
             value={editing}
             onChange={(e) => setEditing(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
+            onKeyDown={(e) => {
+              // Esc는 이름 바꾸기만 그만둔다 (내 기록 시트까지 닫지 않게 표시해 둔다)
+              if (e.key !== 'Escape') return;
+              e.preventDefault();
+              setEditing(null);
+            }}
             maxLength={SONG_TITLE_MAX * 2}
             className="h-10 w-full rounded-xl border border-cream-line bg-bg px-3 text-base font-bold text-cocoa-900"
           />

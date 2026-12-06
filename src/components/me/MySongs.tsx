@@ -2,12 +2,13 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { DotsThreeVerticalIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
 import { useAudio } from '@/components/audio/AudioProvider';
 import { PlayButton } from '@/components/audio/PlayButton';
 import { Empty } from '@/components/ui/Empty';
 import { toast } from '@/components/ui/Toast';
+import { cn } from '@/lib/cn';
 import { formatDotDate } from '@/lib/date';
 import { ownSongRef, savedSongs, sourceLabel } from '@/lib/songs';
 import { SONG_TITLE_MAX } from '@/lib/storage/store';
@@ -24,6 +25,9 @@ function durationLabel(seconds: number | null): string | null {
 /** 노래 썸네일 (Figma 원안 그림). 노래 순서대로 돌려 쓴다 */
 const COVERS = ['/village/screens/cover-0.webp', '/village/screens/cover-1.webp'];
 
+/** ⋮ 아래로 메뉴를 열려면 화면 아래에 이만큼(px) 자리가 있어야 한다: 메뉴 높이와 하단 탭 바·홈 바 자리. 모자라면 위로 연다 */
+const MENU_ROOM = 240;
+
 /**
  * 내 노래: 맨 위에 방금 만든 노래(저장 전이어도, 저장 버튼과 함께), 그 아래 저장한 노래 (Figma 카드, 최근 것부터).
  * 저장한 노래는 ⋮ 메뉴에서 이름을 바꾸거나 지울 수 있다
@@ -35,7 +39,30 @@ export function MySongs() {
   const store = useStore();
   const audio = useAudio();
   const [menu, setMenu] = useState<string | null>(null);
+  // 화면 아래쪽 노래의 메뉴는 ⋮ 위로 연다 (아래로 열면 화면 끝이나 탭 바에 가린다, MENU_ROOM)
+  const [menuUp, setMenuUp] = useState(false);
+  const menuBox = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
+
+  // 열린 ⋮ 메뉴는 바깥을 누르거나 Esc를 누르면 닫는다. Esc는 시트까지 닫지 않게 표시해 둔다 (MeSheet)
+  useEffect(() => {
+    if (!menu) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!menuBox.current?.contains(e.target as Node)) setMenu(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      setMenu(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menu]);
+
   if (!songs || !allSongs) return null;
   const fresh = newIds.map((id) => allSongs.find((s) => s.id === id)).filter((s) => s !== undefined);
   // 방금 만든 노래는 위에만 (저장해도 아래에 한 번 더 나오지 않게)
@@ -83,7 +110,7 @@ export function MySongs() {
     <ul className="space-y-3">
       {saved.map((song, i) => {
         return (
-          <li key={song.id} className="relative flex items-center gap-4 rounded-[18px] border border-cream-line bg-surface py-2.5 pr-1.5 pl-4">
+          <li key={song.id} className="flex items-center gap-4 rounded-[18px] border border-cream-line bg-surface py-2.5 pr-1.5 pl-4">
             <Image src={COVERS[i % COVERS.length]} alt="" width={185} height={173} className="h-[77px] w-[82px] shrink-0 rounded-xl object-cover" />
             {editing?.id === song.id ? (
               <form onSubmit={saveTitle} className="min-w-0 flex-1 py-1 pr-2">
@@ -93,7 +120,12 @@ export function MySongs() {
                     autoFocus
                     value={editing.title}
                     onChange={(e) => setEditing({ id: song.id, title: e.target.value })}
-                    onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
+                    onKeyDown={(e) => {
+                      // Esc는 이름 바꾸기만 그만둔다 (시트까지 닫지 않게 표시해 둔다)
+                      if (e.key !== 'Escape') return;
+                      e.preventDefault();
+                      setEditing(null);
+                    }}
                     maxLength={SONG_TITLE_MAX * 2}
                     className="h-10 w-full rounded-xl border border-cream-line bg-bg px-3 text-base font-bold text-cocoa-900"
                   />
@@ -124,44 +156,55 @@ export function MySongs() {
             {editing?.id !== song.id && (
               <>
                 <PlayButton track={{ title: song.title, url: song.audioUrl, song: ownSongRef(song) }} tone="leaf" />
-                <button
-                  type="button"
-                  aria-label={`${song.title} 더 보기`}
-                  aria-expanded={menu === song.id}
-                  onClick={() => setMenu(menu === song.id ? null : song.id)}
-                  className="grid h-10 w-7 shrink-0 place-items-center rounded-full text-taupe-500 active:bg-black/5"
-                >
-                  <DotsThreeVerticalIcon size={22} weight="bold" aria-hidden />
-                </button>
+                {/* 메뉴는 ⋮ 바로 아래(화면 아래쪽 노래는 바로 위)에 열려 ⋮를 가리지 않는다 */}
+                <div ref={menu === song.id ? menuBox : undefined} className="relative shrink-0">
+                  <button
+                    type="button"
+                    aria-label={`${song.title} 더 보기`}
+                    aria-expanded={menu === song.id}
+                    onClick={(e) => {
+                      setMenuUp(e.currentTarget.getBoundingClientRect().bottom + MENU_ROOM > window.innerHeight);
+                      setMenu(menu === song.id ? null : song.id);
+                    }}
+                    className="grid h-10 w-7 shrink-0 place-items-center rounded-full text-taupe-500 active:bg-black/5"
+                  >
+                    <DotsThreeVerticalIcon size={22} weight="bold" aria-hidden />
+                  </button>
+                  {menu === song.id && (
+                    <div
+                      className={cn(
+                        'absolute right-0 z-10 w-max animate-[omok-pop_0.15s_ease-out] rounded-2xl border border-cream-line bg-surface p-1 shadow-[0_8px_20px_rgba(75,46,32,0.14)]',
+                        menuUp ? 'bottom-full mb-1' : 'top-full mt-1',
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenu(null);
+                          setEditing({ id: song.id, title: song.title });
+                        }}
+                        className="flex h-10 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-cocoa-900 active:bg-black/5"
+                      >
+                        <PencilSimpleIcon size={16} aria-hidden />
+                        이름 바꾸기
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenu(null);
+                          if (!window.confirm(`'${song.title}' 노래를 지울까요?`)) return;
+                          if (audio.current?.url === song.audioUrl) audio.stop();
+                          store.removeSong(song.id);
+                        }}
+                        className="flex h-10 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-danger active:bg-black/5"
+                      >
+                        <TrashIcon size={16} aria-hidden />
+                        지우기
+                      </button>
+                    </div>
+                  )}
+                </div>
               </>
-            )}
-            {menu === song.id && (
-              <div className="absolute top-12 right-2 z-10 animate-[omok-pop_0.15s_ease-out] rounded-2xl border border-cream-line bg-surface p-1 shadow-[0_8px_20px_rgba(75,46,32,0.14)]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenu(null);
-                    setEditing({ id: song.id, title: song.title });
-                  }}
-                  className="flex h-10 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-cocoa-900 active:bg-black/5"
-                >
-                  <PencilSimpleIcon size={16} aria-hidden />
-                  이름 바꾸기
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenu(null);
-                    if (!window.confirm(`'${song.title}' 노래를 지울까요?`)) return;
-                    if (audio.current?.url === song.audioUrl) audio.stop();
-                    store.removeSong(song.id);
-                  }}
-                  className="flex h-10 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-danger active:bg-black/5"
-                >
-                  <TrashIcon size={16} aria-hidden />
-                  지우기
-                </button>
-              </div>
             )}
           </li>
         );
