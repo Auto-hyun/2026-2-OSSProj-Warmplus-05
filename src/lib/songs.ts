@@ -1,6 +1,6 @@
 import { getTest, getTestResult } from '@/data/tests';
 import { getWord } from '@/data/words';
-import { poolSongAt } from '@/lib/music/pool';
+import { knownSongAt } from '@/lib/music/pool';
 import { songRequestFor } from '@/lib/music/prompt';
 import type { SongRef } from '@/lib/songLikes';
 import type { AppState, Song } from '@/lib/storage/types';
@@ -40,14 +40,14 @@ export function originalTitle(song: Song): string {
   return n > 1 ? `${base} #${n}` : base;
 }
 
-/** 내 노래의 하트: 곡 풀 노래만. 처음 누르면 작곡 때 이름으로 Music Top 10에 올린다 */
+/** 내 노래의 하트: 곡 풀 노래와 실시간으로 만든 곡만. 처음 누르면 작곡 때 이름으로 Music Top 10에 올린다 */
 export function ownSongRef(song: Song): SongRef | undefined {
-  const pool = poolSongAt(song.audioUrl);
-  return pool && { file: pool.file, own: originalTitle(song) };
+  const known = knownSongAt(song.audioUrl);
+  return known && { file: known.file, own: originalTitle(song) };
 }
 
-/** 글·편지에 붙은 노래의 하트: 올린 노래 id가 있고 곡 풀 노래일 때만 */
+/** 글·편지에 붙은 노래의 하트: 올린 노래 id가 있고 곡 풀 노래나 실시간으로 만든 곡일 때만 */
 export function sharedSongRef(id: string | null | undefined, url: string): SongRef | undefined {
-  const pool = poolSongAt(url);
-  return id && pool ? { id, file: pool.file } : undefined;
+  const known = knownSongAt(url);
+  return id && known ? { id, file: known.file } : undefined;
 }

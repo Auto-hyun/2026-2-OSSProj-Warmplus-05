@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { CaretRightIcon, MusicNotesSimpleIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { MapButton } from '@/components/ui/RoundButton';
 import { isSharedNewcomer } from '@/lib/sharedTest';
 import { useApp } from '@/lib/storage/useApp';
 import { Composing } from './Composing';
@@ -78,7 +79,8 @@ export function CreateScreen() {
 
   return (
     <>
-      <AppBar title="노래 만들기" backHref="/create" />
+      {/* 방법을 고른 뒤부터는 공방 안쪽: 오른쪽 위 지도로 마음 마을에 바로 간다 */}
+      <AppBar title="노래 만들기" backHref="/create" right={<MapButton />} />
       <div className="space-y-4 px-4">{body}</div>
     </>
   );

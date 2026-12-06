@@ -20,6 +20,15 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener(SEEN_EVENT, onChange);
 }
 
+/** 이 노래 묶음(곡 id들을 ','로 이은 것)을 본 것으로 */
+export function markSongsSeen(key: string) {
+  if (!key || readSeen() === key) return;
+  try {
+    localStorage.setItem(SEEN_KEY, key);
+  } catch {}
+  window.dispatchEvent(new Event(SEEN_EVENT));
+}
+
 /**
  * 방금 만든 노래 (마지막 작곡 결과, 저장 전이어도). 내 기록 · 내 노래 맨 위에 보이고,
  * 아직 안 봤으면 보라색 버튼과 내 노래 칸에 빨간 점을 띄운다
@@ -32,13 +41,7 @@ export function useNewSongs(): { ids: string[]; unseen: boolean; markSeen: () =>
   return {
     ids,
     unseen: ids.length > 0 && seen !== key,
-    markSeen: () => {
-      if (!key || seen === key) return;
-      try {
-        localStorage.setItem(SEEN_KEY, key);
-      } catch {}
-      window.dispatchEvent(new Event(SEEN_EVENT));
-    },
+    markSeen: () => markSongsSeen(key),
   };
 }
 

@@ -1,3 +1,4 @@
+import { recentStyles, rememberStyle, type StylePick } from './style';
 import type { MusicMode, SongSource, TaskStatus } from './types';
 
 async function readError(res: Response, fallback: string): Promise<string> {
@@ -5,15 +6,40 @@ async function readError(res: Response, fallback: string): Promise<string> {
   return typeof body?.error === 'string' ? body.error : fallback;
 }
 
-/** 작곡 맡기기 (브라우저 → /api/songs). owned: 이미 가진 곡 주소 (같은 곡을 다시 받지 않게) */
-export async function startSong(source: SongSource, owned: string[] = []): Promise<{ taskId: string; mode: MusicMode }> {
+/** 이 기기에서 최근에 받은 스타일 카드·변주 (lib/music/style.ts). 같은 스타일이 연달아 나오지 않게 서버에 같이 보낸다 */
+const STYLES_KEY = 'omok:recent-styles';
+
+function readRecentStyles(): string[] {
+  try {
+    return recentStyles(JSON.parse(localStorage.getItem(STYLES_KEY) ?? '[]'));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 작곡 맡기기 (브라우저 → /api/songs). owned: 이미 가진 곡 주소 (같은 곡 풀 노래를 다시 받지 않게).
+ * fallback: 실시간 작곡이 실패해서 곡 풀 노래로 대신 받을 때
+ */
+export async function startSong(
+  source: SongSource,
+  owned: string[] = [],
+  options: { fallback?: boolean } = {},
+): Promise<{ taskId: string; mode: MusicMode }> {
+  const recent = readRecentStyles();
   const res = await fetch('/api/songs', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ source, exclude: owned }),
+    body: JSON.stringify({ source, exclude: owned, recent, ...(options.fallback ? { fallback: true } : {}) }),
   });
   if (!res.ok) throw new Error(await readError(res, '작곡을 맡기지 못했어요. 잠시 뒤에 다시 해 주세요.'));
-  return res.json();
+  const { taskId, mode, style } = (await res.json()) as { taskId: string; mode: MusicMode; style?: Pick<StylePick, 'card' | 'variation'> };
+  if (style) {
+    try {
+      localStorage.setItem(STYLES_KEY, JSON.stringify(rememberStyle(recent, style)));
+    } catch {}
+  }
+  return { taskId, mode };
 }
 
 /** 작곡 상태 확인. 네트워크 오류는 그대로 던진다 (다음 확인 때 다시 시도) */

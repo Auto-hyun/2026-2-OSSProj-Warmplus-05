@@ -63,7 +63,7 @@ export function Composing({ pending }: { pending: PendingSong }) {
         ‘{pending.title}’{particle(pending.title, '을/를')} 만들고 있어요
       </p>
       <p className="mt-2 text-[13px] leading-relaxed text-taupe-500">
-        {pending.mode === 'suno' ? '1~3분쯤 걸려요. 다른 탭에 다녀와도 돼요.' : '잠깐이면 돼요.'}
+        {pending.mode === 'suno' ? '1분쯤 걸려요. 다른 탭에 다녀와도 돼요.' : '잠깐이면 돼요.'}
       </p>
       <p className="mt-4 text-[13px] text-taupe-500 tabular-nums">{elapsedLabel(now - new Date(pending.startedAt).getTime())}</p>
     </div>

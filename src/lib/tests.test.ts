@@ -1,5 +1,7 @@
-import { TESTS, type PsychTest } from '@/data/tests';
+import { TESTS, type MindStats, type PsychTest } from '@/data/tests';
 import { resultFor } from './tests';
+
+const stats: MindStats = { energy: 50, drive: 50, express: 50, feel: 50, ease: 50 };
 
 const test: PsychTest = {
   id: 't',
@@ -18,8 +20,8 @@ const test: PsychTest = {
     ],
   })),
   results: [
-    { id: 'x', name: 'X', emoji: '', summary: '', description: '', traits: [], tip: '', music: { family: 'calm', style: '' } },
-    { id: 'y', name: 'Y', emoji: '', summary: '', description: '', traits: [], tip: '', music: { family: 'happy', style: '' } },
+    { id: 'x', name: 'X', emoji: '', summary: '', description: '', traits: [], tip: '', music: { family: 'calm', style: '' }, stats },
+    { id: 'y', name: 'Y', emoji: '', summary: '', description: '', traits: [], tip: '', music: { family: 'happy', style: '' }, stats },
   ],
 };
 

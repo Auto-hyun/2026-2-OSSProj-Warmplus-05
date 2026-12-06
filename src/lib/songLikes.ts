@@ -1,28 +1,29 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { poolSong, type PoolSong } from '@/lib/music/pool';
+import { knownSong, type KnownSong } from '@/lib/music/pool';
 import { currentUserId, ensureUserId } from '@/lib/supabase/browser';
 
 /**
  * Music Top 10: 작곡가가 올린 노래(Supabase shared_songs)의 좋아요. 로그인 없이 익명 계정으로도 누른다.
- * 같은 곡 풀 파일이라도 작곡가가 다르면 다른 노래다. 누가 눌렀는지는 본인만 보고, 순위에는 노래별 개수만 온다 (top_songs)
+ * 같은 곡 풀 파일이라도 작곡가가 다르면 다른 노래다 (실시간으로 만든 곡은 곡마다 파일이 따로다).
+ * 누가 눌렀는지는 본인만 보고, 순위에는 노래별 개수만 온다 (top_songs)
  */
 export const TOP_SIZE = 10;
 
 /**
- * 하트를 누를 노래. file: 곡 풀 파일 이름 (예: sad-3).
+ * 하트를 누를 노래. file: 곡 풀 파일 이름 (예: sad-3) 또는 실시간으로 만든 곡의 이름 (live-sad-{곡 id}).
  * id: 올라간 노래 (순위, 글·편지에 붙은 노래), own: 아직 안 올렸을 수 있는 내 노래의 작곡 때 이름 (처음 누를 때 이 이름으로 올린다)
  */
 export type SongRef = { file: string } & ({ id: string } | { own: string });
 
 /** 순위의 노래. title: 작곡 때 이름, maker: 작곡가의 지금 닉네임, mine: 지금 계정이 올린 노래인지 */
-export type RankedSong = { id: string; song: PoolSong; title: string; maker: string | null; likes: number; mine: boolean };
+export type RankedSong = { id: string; song: KnownSong; title: string; maker: string | null; likes: number; mine: boolean };
 
 type RankRow = { id: string; file: string; title: string; maker: string | null; likes: number; mine: boolean };
 
-/** 순위 행 중 곡 풀에 있는 곡만, 서버가 준 순서대로 (몇 곡을 보여 줄지는 화면이 정한다) */
+/** 순위 행 중 아는 곡(곡 풀 노래, 실시간으로 만든 곡)만, 서버가 준 순서대로 (몇 곡을 보여 줄지는 화면이 정한다) */
 export function toRanking(rows: RankRow[]): RankedSong[] {
   return rows.flatMap(({ file, ...row }) => {
-    const song = poolSong(file);
+    const song = knownSong(file);
     return song ? [{ ...row, song }] : [];
   });
 }

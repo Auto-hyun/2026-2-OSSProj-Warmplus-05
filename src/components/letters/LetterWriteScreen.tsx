@@ -9,7 +9,7 @@ import { AppBar } from '@/components/layout/AppBar';
 import { toast } from '@/components/ui/Toast';
 import { track } from '@/lib/events';
 import { LETTER_CONTENT_MAX, LETTER_NAME_MAX, letterPath, sendLetter, validateLetter } from '@/lib/letters';
-import { poolSongAt } from '@/lib/music/pool';
+import { knownSongAt } from '@/lib/music/pool';
 import { pickableSongs } from '@/lib/songs';
 import { useApp } from '@/lib/storage/useApp';
 import { useSupabase } from '@/lib/supabase/useSupabase';
@@ -19,13 +19,13 @@ const length = (s: string) => Array.from(s.trim()).length;
 
 const INPUT = 'h-12 w-full rounded-2xl border border-cream-line bg-surface px-4 text-base text-cocoa-900';
 
-/** 편지 쓰기: 받는 사람, 내용, 보내는 사람, 같이 보낼 노래(내 노래 중 곡 풀 노래). 보내면 그 편지 화면으로 간다. ?to=: 답장 */
+/** 편지 쓰기: 받는 사람, 내용, 보내는 사람, 같이 보낼 노래(내 노래 중 곡 풀 노래와 실시간으로 만든 곡). 보내면 그 편지 화면으로 간다. ?to=: 답장 */
 export function LetterWriteScreen() {
   const router = useRouter();
   const toParam = useSearchParams().get('to') ?? '';
   const supabase = useSupabase();
   const savedName = useApp((s) => s.profile.nickname);
-  const songs = useApp((s) => pickableSongs(s).filter((song) => poolSongAt(song.audioUrl)));
+  const songs = useApp((s) => pickableSongs(s).filter((song) => knownSongAt(song.audioUrl)));
   const [to, setTo] = useState(toParam);
   // 숨겨 두었던 이 화면에 다른 답장 상대(?to=)를 들고 다시 들어오면 받는 사람만 바꾼다
   const [lastToParam, setLastToParam] = useState(toParam);

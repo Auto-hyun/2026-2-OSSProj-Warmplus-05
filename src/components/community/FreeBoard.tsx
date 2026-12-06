@@ -15,6 +15,7 @@ import { sharedSongRef } from '@/lib/songs';
 import { currentUserId } from '@/lib/supabase/browser';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { NeedsSupabase } from './NeedsSupabase';
+import { PostActions } from './PostActions';
 import { ReportButton } from './ReportButton';
 
 type Feed = { status: 'loading' } | { status: 'error' } | { status: 'ready'; posts: FreePost[]; more: boolean };
@@ -164,6 +165,7 @@ export function FreePostCard({ post, mine, onDelete }: { post: FreePost; mine: b
           <PlayButton track={{ title: post.bgm.title, url: post.bgm.url, song: sharedSongRef(post.bgm.songId, post.bgm.url) }} size="sm" tone="soft" />
         </div>
       )}
+      <PostActions board="free_posts" postId={post.id} ownerId={post.userId} />
     </article>
   );
 }

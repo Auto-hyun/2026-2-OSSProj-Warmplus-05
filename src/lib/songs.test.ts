@@ -40,6 +40,14 @@ describe('하트를 누를 노래 (SongRef)', () => {
     expect(ownSongRef(song({ audioUrl: 'https://example.com/song.mp3' }))).toBeUndefined();
   });
 
+  it('실시간으로 만들어 저장소에 옮겨 둔 노래도 하트를 누를 수 있다 (곡 이름 live-…로 가리킨다)', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abc.supabase.co');
+    const live = song({ id: '3f2a-77b1', mode: 'suno', title: '내 힐링곡', audioUrl: 'https://abc.supabase.co/storage/v1/object/public/songs/live-sad-3f2a-77b1.mp3' });
+    expect(ownSongRef(live)).toEqual({ file: 'live-sad-3f2a-77b1', own: '우울과 외로움의 노래' });
+    expect(sharedSongRef('song-1', live.audioUrl)).toEqual({ id: 'song-1', file: 'live-sad-3f2a-77b1' });
+    vi.unstubAllEnvs();
+  });
+
   it('글·편지의 노래는 올린 노래 id가 있고 곡 풀 노래일 때만', () => {
     expect(sharedSongRef('song-1', '/samples/calm-2.mp3')).toEqual({ id: 'song-1', file: 'calm-2' });
     expect(sharedSongRef(null, '/samples/calm-2.mp3')).toBeUndefined();

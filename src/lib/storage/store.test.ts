@@ -128,6 +128,22 @@ describe('store', () => {
     expect(store.getState().outcome).toBeNull();
   });
 
+  it('기다리던 작업을 다른 작업으로 바꾼다: 실시간 작곡이 실패해 곡 풀 노래로 대신 받을 때 (제목, 재료, 맡긴 시각은 그대로)', () => {
+    const { store } = setup();
+    store.addPending({ taskId: 'live-1', title: '행복의 노래', source: words, mode: 'suno' });
+    store.swapPending('live-1', { taskId: 'sample-happy-1-1', mode: 'sample' });
+    expect(store.getState().pending).toEqual([
+      { taskId: 'sample-happy-1-1', title: '행복의 노래', source: words, mode: 'sample', startedAt: '2026-10-18T10:00:00.000Z' },
+    ]);
+    expect(store.getState().outcome).toBeNull();
+  });
+
+  it('기다리지 않는 작업은 바꾸지 않는다', () => {
+    const { store } = setup();
+    store.swapPending('live-1', { taskId: 'sample-happy-1-1', mode: 'sample' });
+    expect(store.getState().pending).toEqual([]);
+  });
+
   it('바뀐 상태를 저장하고 구독자에게 알린다', () => {
     const { adapter, store } = setup();
     const listener = vi.fn();

@@ -67,6 +67,25 @@ const fake = vi.hoisted(() => {
         },
         error: null,
       };
+    if (fn === 'admin_song_tasks')
+      return {
+        data: {
+          status: 'ok',
+          today: { total: 5, done: 2, failed: 2, composing: 1, left: 0 },
+          week: { total: 20, done: 15, failed: 3, composing: 1, left: 1 },
+          seconds: 95,
+          failures: [
+            { at: '2026-12-06T01:00:00.000Z', kind: 'words', mood: 'sad', card: 'sad-jazz', reason: 'Suno 크레딧이 부족해요. 충전한 뒤 다시 해 주세요.', detail: 'Suno 응답 코드 429' },
+            { at: '2026-12-06T00:30:00.000Z', kind: 'test', mood: 'angry', card: null, reason: '5분 안에 곡이 완성되지 않았어요.', detail: null },
+            { at: '2026-12-06T00:20:00.000Z', kind: 'words', mood: 'calm', card: null, reason: '한 사람이 10분에 6곡 넘게 만들었어요.', detail: null },
+          ],
+          recent: [
+            { at: '2026-12-06T01:10:00.000Z', kind: 'words', mood: 'joy', card: 'joy-funk', variation: 'v-duo', state: 'composing', seconds: null },
+            { at: '2026-12-06T01:05:00.000Z', kind: 'words', mood: 'calm', card: 'calm-lofi', variation: 'v-tape', state: 'done', seconds: 88 },
+          ],
+        },
+        error: null,
+      };
     return { data: { status: 'ok' }, error: null };
   });
   return { rpc, server, client: { rpc } };
@@ -140,6 +159,61 @@ describe('관리자 화면', () => {
     confirm.mockRestore();
   });
 
+  it('신고된 댓글은 댓글이라고, 어느 글에 달렸는지 보여 주고 댓글 삭제로 지운다', async () => {
+    const comment: AdminItem = {
+      board: 'comments',
+      id: 'c1',
+      nickname: '댓글러',
+      title: null,
+      topic: null,
+      parent: '시험 끝났어요',
+      content: '나쁜 댓글',
+      createdAt: '2026-12-06T01:00:00.000Z',
+      hiddenAt: '2026-12-06T02:00:00.000Z',
+      reports: [{ reason: 'content', memo: '욕이에요', createdAt: '2026-12-06T01:10:00.000Z' }],
+    };
+    fake.server.items = [comment];
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+    render(<AdminScreen />);
+    await enter('pw');
+
+    await userEvent.click(await screen.findByRole('tab', { name: '댓글 1' }));
+    const [item] = await screen.findAllByRole('article');
+    expect(item).toHaveTextContent('댓글');
+    expect(item).toHaveTextContent('달린 글: 시험 끝났어요');
+    expect(item).toHaveTextContent('부적절한 댓글 1');
+    expect(item).toHaveTextContent('“욕이에요” · 부적절한 댓글');
+    await userEvent.click(within(item).getByRole('button', { name: '댓글 삭제' }));
+    expect(confirm).toHaveBeenCalledWith('이 댓글을 지울까요? 되돌릴 수 없어요.');
+    expect(fake.rpc).toHaveBeenLastCalledWith('admin_resolve_report', {
+      p_password: 'pw',
+      p_board: 'comments',
+      p_post_id: 'c1',
+      p_action: 'delete',
+    });
+    confirm.mockRestore();
+  });
+
+  it('신고 탭은 글과 댓글로 나뉘고, 각각 몇 건인지 보인다', async () => {
+    const comment: AdminItem = { ...visible, board: 'comments', id: 'c2', title: null, topic: null, parent: '오늘 기분은?', content: '댓글 내용' };
+    fake.server.items = [hidden, comment, visible];
+    render(<AdminScreen />);
+    await enter('pw');
+
+    expect(await screen.findByRole('tab', { name: '글 2' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/처리할 신고/)).toHaveTextContent('처리할 신고 3건');
+    expect(screen.queryByText('신고가 3건 모인 글은 자동으로 가려지고 맨 위에 올라와요.')).toBeNull();
+    expect(screen.getAllByRole('article').map((a) => a.textContent)).toEqual([expect.stringContaining('가려진 글'), expect.stringContaining('보이는 글')]);
+
+    await userEvent.click(screen.getByRole('tab', { name: '댓글 1' }));
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('article')).toHaveTextContent('댓글 내용');
+
+    await userEvent.click(within(screen.getByRole('article')).getByRole('button', { name: '문제없음' }));
+    expect(await screen.findByText('처리할 댓글 신고가 없어요.')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '댓글 0' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('대시보드 탭에서 팀 기기를 뺀 이용 숫자를 본다', async () => {
     render(<AdminScreen />);
     await enter('pw');
@@ -159,6 +233,49 @@ describe('관리자 화면', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: '신고' }));
     expect(await screen.findAllByRole('article')).toHaveLength(2);
+  });
+
+  it('작곡 탭에서 실시간 작곡이 켜져 있는지, 오늘 맡긴 곡과 실패 수, 실패한 까닭을 본다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ mode: 'suno' })));
+    render(<AdminScreen />);
+    await enter('pw');
+    await screen.findAllByRole('article');
+
+    await userEvent.click(screen.getByRole('tab', { name: '작곡' }));
+    expect(fake.rpc).toHaveBeenLastCalledWith('admin_song_tasks', { p_password: 'pw' });
+    expect(await screen.findByText('실시간 작곡 켜짐')).toBeInTheDocument();
+    expect(screen.getByText('오늘 맡긴 곡').parentElement).toHaveTextContent('5');
+    expect(screen.getByText('오늘 실패').parentElement).toHaveTextContent('2');
+    // 7일 동안 끝난 18곡 중 15곡 완성
+    expect(screen.getByText('7일 성공률').parentElement).toHaveTextContent('83%');
+    expect(screen.getByText('완성까지 평균').parentElement).toHaveTextContent('1분 35초');
+
+    const failure = screen.getByText('Suno 크레딧이 부족해요. 충전한 뒤 다시 해 주세요.').closest('li')!;
+    expect(failure).toHaveTextContent('Suno 응답 코드 429');
+    expect(failure).toHaveTextContent('슬픔');
+    expect(failure).toHaveTextContent('느린 재즈 발라드');
+    // 카드가 없는 기록: 심리테스트 노래는 유형에 적힌 음악으로 만들고, 감정 단어 노래는 카드를 고르기 전에 막힌 것이다
+    expect(screen.getByText('5분 안에 곡이 완성되지 않았어요.').closest('li')).toHaveTextContent('심리테스트· 유형의 음악');
+    const limited = screen.getByText('한 사람이 10분에 6곡 넘게 만들었어요.').closest('li')!;
+    expect(limited).toHaveTextContent('감정 단어· 스타일 고르기 전');
+    expect(limited).not.toHaveTextContent('유형의 음악');
+    // 최근 작업은 스타일 카드 이름과 상태로 보인다
+    const done = screen.getByText('포근한 로파이').closest('li')!;
+    expect(done).toHaveTextContent('완성 · 1분 28초');
+    expect(screen.getByText('통통 튀는 펑크').closest('li')).toHaveTextContent('만드는 중');
+    vi.unstubAllGlobals();
+  });
+
+  it('실시간 작곡이 꺼져 있으면 작곡 탭이 곡 풀에서만 준다고 알려 준다', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ mode: 'sample' })));
+    render(<AdminScreen />);
+    await enter('pw');
+    await screen.findAllByRole('article');
+
+    await userEvent.click(screen.getByRole('tab', { name: '작곡' }));
+    expect(await screen.findByText('실시간 작곡 꺼짐')).toBeInTheDocument();
+    expect(screen.getByText(/지금은 곡 풀 노래만 줘요/)).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it('쓰는 중에 잠기면 비밀번호 화면으로 돌아간다', async () => {

@@ -111,7 +111,7 @@ function percent(n: number, total: number) {
   return total ? `${Math.round((n / total) * 100)}%` : '0%';
 }
 
-function Tile({ label, value, note }: { label: string; value: number; note?: string }) {
+export function Tile({ label, value, note }: { label: string; value: number | string; note?: string }) {
   return (
     <div className="rounded-[20px] border border-cream-line bg-surface px-3.5 py-3">
       <p className="text-xs text-taupe-500">{label}</p>
@@ -121,7 +121,7 @@ function Tile({ label, value, note }: { label: string; value: number; note?: str
   );
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+export function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-[24px] border border-cream-line bg-surface p-4">
       <h2 className="mb-3 text-sm font-bold text-cocoa-900">{title}</h2>

@@ -53,6 +53,8 @@ export type AppStore = {
   /** 작곡 완료: 곡들을 내 노래에 넣고 결과로 보여 준다 */
   completePending(taskId: string, tracks: Track[]): void;
   failPending(taskId: string, reason: string): void;
+  /** 기다리던 작업을 다른 작업으로 바꾼다: 실시간 작곡이 실패해 곡 풀 노래로 대신 받을 때 (제목·재료·맡긴 시각은 그대로) */
+  swapPending(taskId: string, next: Pick<PendingSong, 'taskId' | 'mode'>): void;
   dismissOutcome(): void;
   removeSong(id: string): void;
   /** 내 노래 이름 바꾸기 (1~30자, 앞뒤 공백 제거) */
@@ -220,6 +222,11 @@ export function createStore(adapter: StorageAdapter, clock: () => Date = () => n
     failPending(taskId, reason) {
       if (!state.pending.some((p) => p.taskId === taskId)) return;
       set({ ...state, pending: state.pending.filter((p) => p.taskId !== taskId), outcome: { error: reason } });
+    },
+
+    swapPending(taskId, next) {
+      if (!state.pending.some((p) => p.taskId === taskId)) return;
+      set({ ...state, pending: state.pending.map((p) => (p.taskId === taskId ? { ...p, taskId: next.taskId, mode: next.mode } : p)) });
     },
 
     dismissOutcome() {

@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useRef, useState, type FormEvent } from 'react';
 import { BookmarkSimpleIcon, CheckIcon, PencilSimpleIcon, SparkleIcon } from '@phosphor-icons/react';
+import { useAudio } from '@/components/audio/AudioProvider';
 import { PlayButton } from '@/components/audio/PlayButton';
 import { FAMILY_FRIEND, FRIEND_TINTS, studioArt } from '@/components/ui/FriendAvatar';
 import { toast } from '@/components/ui/Toast';
@@ -22,6 +23,7 @@ import { useStore } from '@/lib/storage/useApp';
  */
 export function SongCard({ song }: { song: Song }) {
   const store = useStore();
+  const audio = useAudio();
   const input = useRef<HTMLInputElement>(null);
   // Esc로 쓰던 이름을 버릴 때: 입력칸을 벗어나도 이름을 바꾸지 않는다
   const cancelled = useRef(false);
@@ -34,6 +36,8 @@ export function SongCard({ song }: { song: Song }) {
 
   function rename(title: string) {
     if (!store.renameSong(song.id, title).ok) toast(`노래 이름은 1~${SONG_TITLE_MAX}자로 적어 주세요.`, { tone: 'error' });
+    // 듣고 있는 노래면 구슬 플레이어 이름도 바꾼다
+    else audio.rename(song.id, title.trim());
   }
 
   /** 다 쓰면(완료 키나 다른 곳을 누르면) 이름을 바꾼다. 비웠으면 알리고 원래 이름으로 (30자 넘게는 입력칸이 받지 않는다) */
@@ -64,7 +68,7 @@ export function SongCard({ song }: { song: Song }) {
     <div className="rounded-[24px] border border-cream-line bg-surface p-4">
       <div className="relative mx-auto aspect-square w-full max-w-[260px] rounded-[20px]" style={{ backgroundColor: FRIEND_TINTS[friend] }}>
         <Image src={studioArt(friend, 'done')} alt="노래를 만든 감정 친구" fill preload sizes="260px" className="object-contain p-4" />
-        <PlayButton track={{ title: song.title, url: song.audioUrl, song: ownSongRef(song) }} size="lg" className="absolute right-3 bottom-3 shadow-md" />
+        <PlayButton track={{ title: song.title, url: song.audioUrl, song: ownSongRef(song), id: song.id }} size="lg" className="absolute right-3 bottom-3 shadow-md" />
       </div>
 
       <form onSubmit={submit} className="mt-4">

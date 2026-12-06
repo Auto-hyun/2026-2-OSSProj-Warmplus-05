@@ -7,6 +7,17 @@ import { UPSET_STYLE } from './tests/upsetStyle';
 import { LIFE_BGM } from './tests/lifeBgm';
 import { FLUFFY_FRIEND } from './tests/fluffyFriend';
 
+/** 마음 오각형의 다섯 축 (위에서 시계 방향). 결과 유형마다 축별 점수(stats)를 두고 lib/mindStats가 테스트마다 최근 결과를 평균한다 */
+export type MindAxis = 'energy' | 'drive' | 'express' | 'feel' | 'ease';
+export type MindStats = Record<MindAxis, number>;
+export const MIND_AXES: readonly { id: MindAxis; label: string }[] = [
+  { id: 'energy', label: '에너지' },
+  { id: 'drive', label: '실행력' },
+  { id: 'express', label: '표현력' },
+  { id: 'feel', label: '감수성' },
+  { id: 'ease', label: '여유' },
+];
+
 /**
  * 심리테스트: 마음 탐색 숲의 시그니처 테스트 6개. 테스트 하나가 tests/ 폴더의 파일 하나이고 여기서 합친다.
  * 새 테스트는 같은 모양으로 만들어 파일을 더하고 TESTS에 넣는다.
@@ -25,6 +36,8 @@ export type TestResult = {
   match?: { good: string; bad: string };
   /** 이 유형으로 노래를 만들 때 쓰는 음악: 감정 갈래 + 더할 느낌(Suno style) */
   music: { family: MoodFamily; style: string };
+  /** 마음 오각형 점수: 이 유형이 다섯 축에서 각각 몇 점인지 (0~100). 한 테스트 안 네 유형의 축별 평균은 같게 맞춘다 (tests.validate가 검사) */
+  stats: MindStats;
   /** 이 결과를 오늘 기분(유리병 구슬)으로도 기록할 때의 감정. 없으면 기록 안 함 */
   mood?: MoodId;
 };

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ClipboardTextIcon, MusicNotesSimpleIcon, PencilSimpleIcon, type Icon } from '@phosphor-icons/react';
 import { cn } from '@/lib/cn';
 import { AccountCard } from './AccountCard';
+import { MindPentagonCard } from './MindPentagonCard';
 import { MyPosts } from './MyPosts';
 import { MySongs } from './MySongs';
 import { MyTests } from './MyTests';
@@ -26,7 +27,7 @@ const RECORD_TABS: { value: RecordTab; label: string; Icon: Icon }[] = [
 
 /**
  * 내 기록 · 내 정보 탭. 홈·지도의 보라색 버튼이 여는 아래 시트(MeSheet)와 /me 화면이 같이 쓴다.
- * 내 기록은 내 노래 · 테스트 · 내가 쓴 글, 내 정보는 이름(프로필)과 카카오 계정
+ * 내 기록은 맨 위 내 마음 오각형 + 내 노래 · 테스트 · 내가 쓴 글, 내 정보는 이름(프로필)과 카카오 계정
  */
 export function MeTabs({ tab, onTab }: { tab: MeTab; onTab: (tab: MeTab) => void }) {
   const [recordTab, setRecordTab] = useState<RecordTab>('songs');
@@ -62,6 +63,7 @@ export function MeTabs({ tab, onTab }: { tab: MeTab; onTab: (tab: MeTab) => void
 
       {tab === 'records' ? (
         <>
+          <MindPentagonCard />
           <div role="tablist" aria-label="내 기록" className="flex rounded-[17px] border border-cream-line bg-bg p-1">
             {RECORD_TABS.map(({ value, label, Icon }) => (
               <button

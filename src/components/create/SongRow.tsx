@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { BookmarkSimpleIcon, CheckIcon, PencilSimpleIcon } from '@phosphor-icons/react';
+import { useAudio } from '@/components/audio/AudioProvider';
 import { PlayButton } from '@/components/audio/PlayButton';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
@@ -21,14 +22,21 @@ function durationLabel(seconds: number | null): string | null {
 /** 방금 만든 노래 한 줄: 재생 + 제목(연필로 이름 바꾸기) + 만든 재료·날짜 + 마이페이지에 저장 */
 export function SongRow({ song }: { song: Song }) {
   const store = useStore();
+  const audio = useAudio();
   const [editing, setEditing] = useState<string | null>(null);
   const meta = [sourceLabel(song), durationLabel(song.duration), formatDotDate(song.createdAt)].filter(Boolean).join(' · ');
 
   function saveTitle(e: FormEvent) {
     e.preventDefault();
     if (editing === null) return;
-    if (store.renameSong(song.id, editing).ok) setEditing(null);
-    else toast(`노래 이름은 1~${SONG_TITLE_MAX}자로 적어 주세요.`, { tone: 'error' });
+    const title = editing.trim();
+    // 이름을 그대로 두면 그냥 닫는다 (지금 규칙보다 긴 예전 이름도 그대로 둘 수 있게)
+    if (title === song.title) setEditing(null);
+    else if (store.renameSong(song.id, title).ok) {
+      // 듣고 있는 노래면 구슬 플레이어 이름도 바꾼다
+      audio.rename(song.id, title);
+      setEditing(null);
+    } else toast(`노래 이름은 1~${SONG_TITLE_MAX}자로 적어 주세요.`, { tone: 'error' });
   }
 
   function toggleSaved() {
@@ -46,7 +54,12 @@ export function SongRow({ song }: { song: Song }) {
             autoFocus
             value={editing}
             onChange={(e) => setEditing(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
+            onKeyDown={(e) => {
+              // Esc는 이름 바꾸기만 그만둔다 (내 기록 시트까지 닫지 않게 표시해 둔다)
+              if (e.key !== 'Escape') return;
+              e.preventDefault();
+              setEditing(null);
+            }}
             maxLength={SONG_TITLE_MAX * 2}
             className="h-10 w-full rounded-xl border border-cream-line bg-bg px-3 text-base font-bold text-cocoa-900"
           />
@@ -65,7 +78,7 @@ export function SongRow({ song }: { song: Song }) {
 
   return (
     <div className="flex items-center gap-3 rounded-[18px] border border-cream-line bg-surface p-2.5">
-      <PlayButton track={{ title: song.title, url: song.audioUrl, song: ownSongRef(song) }} tone="soft" />
+      <PlayButton track={{ title: song.title, url: song.audioUrl, song: ownSongRef(song), id: song.id }} tone="soft" />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1">
           <span className="truncate text-[15px] font-bold text-cocoa-900">{song.title}</span>

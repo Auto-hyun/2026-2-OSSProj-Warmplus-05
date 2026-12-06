@@ -1,11 +1,13 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { isMoodId } from '@/data/moods';
 import { SAMPLE_SONGS } from '@/data/samples';
+import { STYLED_SONGS } from '@/data/styledSamples';
+import { STYLE_CARDS } from '@/data/styles';
 import { getWord, WORDS } from '@/data/words';
 import { createSampleTask, getSampleTask, isSampleTaskId, ownedSampleFiles, pickSampleSong, SAMPLE_DELAY_MS, sampleCandidates } from './sample';
 
-/** 곡 파일이 어떤 감정(7가지)의 곡인지 */
-const moodOf = (file: string) => getWord(SAMPLE_SONGS.find((s) => s.file === file)!.word)!.mood;
+/** 곡 파일이 어떤 감정(7가지)의 곡인지: 스타일 카드로 만든 곡은 목록에 적힌 감정, 예전 곡은 만든 감정 단어의 감정 */
+const moodOf = (file: string) => STYLED_SONGS.find((s) => s.file === file)?.mood ?? getWord(SAMPLE_SONGS.find((s) => s.file === file)!.word)!.mood;
 
 describe('샘플 곡 목록 (data/samples.ts)', () => {
   it('감정 단어마다 7가지 감정 중 하나가 붙어 있다', () => {
@@ -13,8 +15,8 @@ describe('샘플 곡 목록 (data/samples.ts)', () => {
   });
 
   it('목록의 곡은 모두 public/samples에 있고, 목록에 없는 곡 파일은 없다', () => {
-    const listed = new Set([...SAMPLE_SONGS.map((s) => s.file), 'unease-1', 'unease-2']);
-    expect(listed.size, '같은 파일이 두 번 적혀 있다').toBe(SAMPLE_SONGS.length + 2);
+    const listed = new Set([...SAMPLE_SONGS.map((s) => s.file), ...STYLED_SONGS.map((s) => s.file), 'unease-1', 'unease-2']);
+    expect(listed.size, '같은 파일이 두 번 적혀 있다').toBe(SAMPLE_SONGS.length + STYLED_SONGS.length + 2);
     for (const file of listed) expect(existsSync(`public/samples/${file}.mp3`), file).toBe(true);
     const onDisk = readdirSync('public/samples')
       .filter((f) => f.endsWith('.mp3'))
@@ -26,6 +28,10 @@ describe('샘플 곡 목록 (data/samples.ts)', () => {
     for (const song of SAMPLE_SONGS) expect(getWord(song.word), song.file).toBeDefined();
   });
 
+  it('스타일 카드로 만든 곡(data/styledSamples.ts)은 적힌 감정의 카드로 만든 곡이다', () => {
+    for (const song of STYLED_SONGS) expect(STYLE_CARDS[song.mood]?.some((card) => card.id === song.card), song.file).toBe(true);
+  });
+
   it('감정마다 16곡씩 있다 (같은 감정을 고른 사람끼리 덜 겹치게)', () => {
     for (const mood of ['joy', 'flutter', 'calm', 'tired', 'sad', 'anxious', 'angry'] as const) {
       expect(SAMPLE_SONGS.filter((s) => getWord(s.word)!.mood === mood).length, mood).toBe(16);
@@ -34,12 +40,11 @@ describe('샘플 곡 목록 (data/samples.ts)', () => {
 });
 
 describe('sampleCandidates (작곡 재료 → 곡 후보)', () => {
-  it('감정 단어 하나: 그 단어가 속한 감정의 곡이 모두 후보', () => {
+  it('감정 단어 하나: 그 단어가 속한 감정의 곡만 후보이고, 8곡 이상이다', () => {
+    // 어느 곡이 후보인지(새 곡인지 예전 곡인지)는 sample.styled.test.ts가 본다
     const files = sampleCandidates({ kind: 'words', words: ['anger'] });
     expect(new Set(files.map(moodOf))).toEqual(new Set(['angry']));
-    // 화남·짜증·답답함으로 만든 곡이 함께 후보 (지침 곡은 아님)
-    expect(files).toEqual(expect.arrayContaining(['stress-3', 'stress-4', 'stress-5', 'stress-9']));
-    expect(files).not.toContain('stress-11');
+    expect(files.length).toBeGreaterThanOrEqual(8);
   });
 
   it('여러 감정을 섞어 고르면 가장 많이 고른 감정, 같으면 먼저 고른 단어의 감정', () => {

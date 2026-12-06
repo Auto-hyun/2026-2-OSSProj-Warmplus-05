@@ -15,7 +15,7 @@ export const ADMIN_DENIED_MESSAGE: Record<AdminDenied, string> = {
 
 export type AdminReport = { reason: string; memo: string | null; createdAt: string };
 
-/** 처리하지 않은 신고가 있는 글 하나 */
+/** 처리하지 않은 신고가 있는 글 또는 댓글 하나 */
 export type AdminItem = {
   board: ReportBoard;
   id: string;
@@ -24,6 +24,8 @@ export type AdminItem = {
   title: string | null;
   /** 오늘의 질문 글의 질문 */
   topic: string | null;
+  /** 댓글이 달린 글 (자유게시판 글 제목 또는 오늘의 질문 글 앞부분) */
+  parent?: string | null;
   content: string;
   createdAt: string;
   /** 신고가 3건 모여 자동으로 가려진 시각 */
@@ -40,7 +42,7 @@ export async function loadReportQueue(
   return data;
 }
 
-/** keep: 문제없음 (가렸던 글이면 다시 보인다) / delete: 글을 지운다 */
+/** keep: 문제없음 (가렸던 것이면 다시 보인다) / delete: 글이나 댓글을 지운다 */
 export async function resolveReport(
   supabase: SupabaseClient,
   password: string,
@@ -76,12 +78,51 @@ export async function loadDashboard(
   return data;
 }
 
-/** '부적절한 글 2 · 부적절한 닉네임 1': 많이 나온 이유부터 */
-export function summarizeReasons(reports: AdminReport[]): string {
+/** '부적절한 글 2 · 부적절한 닉네임 1': 많이 나온 이유부터 (댓글이면 '부적절한 댓글') */
+export function summarizeReasons(reports: AdminReport[], board?: ReportBoard): string {
   const counts = new Map<string, number>();
-  for (const r of reports) counts.set(reasonLabel(r.reason), (counts.get(reasonLabel(r.reason)) ?? 0) + 1);
+  for (const r of reports) counts.set(reasonLabel(r.reason, board), (counts.get(reasonLabel(r.reason, board)) ?? 0) + 1);
   return [...counts]
     .sort((a, b) => b[1] - a[1])
     .map(([label, n]) => `${label} ${n}`)
     .join(' · ');
+}
+
+type SongTaskCounts = {
+  total: number;
+  done: number;
+  failed: number;
+  composing: number;
+  /** 맡긴 지 10분이 넘도록 만드는 중: 화면을 닫아 끝을 확인하지 못한 작업 */
+  left: number;
+};
+
+/** 작곡 탭: 실시간 작곡 기록 (20261206230000_live_songs.sql). 누가 만들었는지는 기록에 없다 */
+export type AdminSongTasks = {
+  today: SongTaskCounts;
+  /** 오늘까지 7일 */
+  week: SongTaskCounts;
+  /** 최근 7일에 완성한 곡이 걸린 평균 시간(초). 완성한 곡이 없으면 null */
+  seconds: number | null;
+  /** 최근 실패 30건, 최근 것이 앞. 실패한 작곡은 곡 풀 노래로 대신 줬다 */
+  failures: { at: string; kind: 'words' | 'test'; mood: string; card: string | null; reason: string | null; detail: string | null }[];
+  /** 최근 작업 20건, 최근 것이 앞 */
+  recent: {
+    at: string;
+    kind: 'words' | 'test';
+    mood: string;
+    card: string | null;
+    variation: string | null;
+    state: 'composing' | 'done' | 'failed' | 'left';
+    seconds: number | null;
+  }[];
+};
+
+export async function loadSongTasks(
+  supabase: SupabaseClient,
+  password: string,
+): Promise<({ status: 'ok' } & AdminSongTasks) | { status: AdminDenied }> {
+  const { data, error } = await supabase.rpc('admin_song_tasks', { p_password: password });
+  if (error) throw new Error('작곡 기록을 불러오지 못했어요.');
+  return data;
 }

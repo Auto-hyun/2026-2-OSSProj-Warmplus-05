@@ -235,4 +235,26 @@ describe('Music Top 10', () => {
     expect(likeSong).toHaveBeenLastCalledWith(supabase, 'song-new');
     expect(vi.mocked(likeSong).mock.calls.filter(([, id]) => id === 'song-new')).toHaveLength(1);
   });
+
+  it('실시간으로 만든 내 노래도 내 노래 탭에 나오고, 하트를 누르면 곡 이름(live-…)으로 올린다', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abc.supabase.co');
+    store.setNickname('동글이');
+    makeSong('3f2a-77b1', '비 갠 오후', 'https://abc.supabase.co/storage/v1/object/public/songs/live-sad-3f2a-77b1.mp3');
+    search = new URLSearchParams({ view: 'mine' });
+    vi.mocked(songRanking).mockResolvedValueOnce([]);
+    vi.mocked(shareSong).mockClear();
+    vi.mocked(shareSong).mockResolvedValueOnce('song-live');
+    renderScreen();
+
+    const rows = await rowsOf('내 노래 순위');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent(/^–순위 없음비 갠 오후우울의 노래0$/);
+    // 슬픔 구슬(m5)
+    expect(rows[0].querySelector('img')!.getAttribute('src')).toContain('m5.webp');
+
+    await userEvent.click(heart('비 갠 오후'));
+    await waitFor(() => expect(heart('비 갠 오후')).toHaveAttribute('aria-pressed', 'true'));
+    expect(shareSong).toHaveBeenCalledWith(supabase, 'live-sad-3f2a-77b1', '우울의 노래', '동글이', expect.any(String));
+    vi.unstubAllEnvs();
+  });
 });

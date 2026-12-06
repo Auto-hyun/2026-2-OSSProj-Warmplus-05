@@ -25,6 +25,23 @@ export function ArtIcon({ name, className = 'size-full' }: { name: 'guide' | 'my
   );
 }
 
+/**
+ * 장소 안쪽 깊은 화면(테스트 문항·결과, 노래 만들기 단계)의 상단 오른쪽 버튼: 뒤로를 여러 번 누르지 않고 마음 마을 지도로 바로 간다.
+ * 그림과 이름은 하단 바의 지도 버튼과 같다. 한 겹만 들어온 장소 첫 화면은 뒤로 가기가 곧 지도라 두지 않는다
+ */
+export function MapButton() {
+  return (
+    <Link
+      href="/map"
+      aria-label="마음 마을 지도로 가기"
+      className="flex size-11 shrink-0 flex-col items-center justify-center rounded-2xl text-[11px] leading-none font-semibold whitespace-nowrap text-taupe-500 transition-transform active:scale-95"
+    >
+      <ArtIcon name="map" className="h-[26px] w-[36px]" />
+      <span className="mt-0.5">지도</span>
+    </Link>
+  );
+}
+
 /** 상단 왼쪽 뒤로 가기 버튼 (장소 화면은 지도로, 홈에서 들어온 화면은 홈으로) */
 export function BackButton({ href, className }: { href: string; className?: string }) {
   return (

@@ -72,6 +72,29 @@ describe('재생 구슬', () => {
     expect(screen.queryByRole('button', { name: /비 오는 밤/ })).not.toBeInTheDocument();
   });
 
+  it('실시간으로 만든 곡은 곡 이름에 담긴 감정의 구슬이 돈다 (화남: m6)', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abc.supabase.co');
+    function LiveSong() {
+      const { toggle } = useAudio();
+      const url = 'https://abc.supabase.co/storage/v1/object/public/songs/live-angry-3f2a-77b1.mp3';
+      return (
+        <button type="button" onClick={() => toggle({ title: '화가 난 날', url })}>
+          실시간 곡 틀기
+        </button>
+      );
+    }
+    render(
+      <AudioProvider>
+        <LiveSong />
+        <MiniPlayer above="tabs" />
+      </AudioProvider>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: '실시간 곡 틀기' }));
+    expect(screen.getByRole('button', { name: '화가 난 날 재생 중' }).querySelector('img')!.getAttribute('src')).toContain('m6.webp');
+    vi.unstubAllEnvs();
+  });
+
   it('펼친 채로 바깥을 누르면 다시 구슬만 남고, 끈 뒤 다음 곡도 접힌 구슬로 시작한다', async () => {
     renderPlayer();
     await userEvent.click(screen.getByRole('button', { name: '노래 틀기' }));

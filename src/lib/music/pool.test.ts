@@ -1,11 +1,12 @@
 import { SAMPLE_SONGS } from '@/data/samples';
-import { isOurSongUrl, poolSong, poolSongAt } from './pool';
+import { STYLED_SONGS } from '@/data/styledSamples';
+import { isOurSongUrl, knownSong, knownSongAt, poolSong, poolSongAt } from './pool';
 import { WORD_POOLS } from './sample';
 
 /** supabase/migrations/20261202000000_top10_letters.sql의 song 칸 규칙 */
 const DB_SONG = /^(sad|stress|happy|calm|unease)-[1-9][0-9]?$/;
 
-const FILES = [...SAMPLE_SONGS.map((s) => s.file), ...WORD_POOLS.flatMap((p) => p.files)];
+const FILES = [...SAMPLE_SONGS.map((s) => s.file), ...STYLED_SONGS.map((s) => s.file), ...WORD_POOLS.flatMap((p) => p.files)];
 
 describe('곡 풀 (Music Top 10과 편지에 보이는 곡)', () => {
   it('만든 감정 단어와, 같은 단어로 만든 곡 중 몇 번째인지로 이름을 붙인다', () => {
@@ -46,5 +47,28 @@ describe('글 배경음악으로 재생해도 되는 주소 (isOurSongUrl)', () 
     expect(isOurSongUrl('https://attacker.example/x.mp3')).toBe(false);
     expect(isOurSongUrl('https://abc.supabase.co.attacker.example/storage/v1/object/public/songs/x.mp3')).toBe(false);
     expect(isOurSongUrl('/samples/calm-99.mp3')).toBe(false);
+  });
+});
+
+describe('좋아요·순위·글·편지에서 가리키는 곡 (knownSong): 곡 풀 노래와 실시간으로 만든 곡', () => {
+  const liveUrl = 'https://abc.supabase.co/storage/v1/object/public/songs/live-flutter-3f2a-77b1.mp3';
+
+  beforeEach(() => vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abc.supabase.co'));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('곡 풀 노래는 파일 이름과 주소로 찾는다', () => {
+    expect(knownSong('sad-3')).toMatchObject({ file: 'sad-3', url: '/samples/sad-3.mp3', mood: 'sad' });
+    expect(knownSongAt('/samples/sad-3.mp3')).toMatchObject({ file: 'sad-3', url: '/samples/sad-3.mp3', mood: 'sad' });
+  });
+
+  it('실시간으로 만든 곡은 곡 이름과 저장소 주소로 찾고, 감정은 곡 이름에서 안다', () => {
+    expect(knownSong('live-flutter-3f2a-77b1')).toEqual({ file: 'live-flutter-3f2a-77b1', url: liveUrl, mood: 'flutter' });
+    expect(knownSongAt(liveUrl)).toEqual({ file: 'live-flutter-3f2a-77b1', url: liveUrl, mood: 'flutter' });
+  });
+
+  it('곡 풀에 없는 파일, 다른 사이트 주소, 저장소의 다른 파일은 모른다', () => {
+    expect(knownSong('sad-99')).toBeUndefined();
+    expect(knownSongAt('https://example.com/song.mp3')).toBeUndefined();
+    expect(knownSongAt('https://abc.supabase.co/storage/v1/object/public/songs/suno/abc.mp3')).toBeUndefined();
   });
 });

@@ -39,7 +39,8 @@ export function MeSheet({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      // 안에서 Esc로 닫은 것(내 노래 ⋮ 메뉴, 이름 바꾸기)이 있으면 그것만 닫고 시트는 둔다
+      if (e.key === 'Escape' && !e.defaultPrevented) close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -83,7 +84,8 @@ export function MeSheet({ onClose }: { onClose: () => void }) {
             aria-label="닫기"
             onClick={close}
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute top-1.5 right-3 grid size-9 place-items-center rounded-xl text-taupe-500 active:bg-black/5"
+            // 버튼 아래쪽이 목록 위에 걸쳐 있어서, 목록을 올리면 노래 카드에 가려 눌리지 않았다: 목록보다 위에 둔다
+            className="absolute top-1.5 right-3 z-10 grid size-9 place-items-center rounded-xl text-taupe-500 active:bg-black/5"
           >
             <XIcon size={20} aria-hidden />
           </button>

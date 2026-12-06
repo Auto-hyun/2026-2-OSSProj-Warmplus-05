@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { resultFor } from '@/lib/tests';
-import { TESTS } from './tests';
+import { MIND_AXES, TESTS } from './tests';
 import { FAMILIES } from './music';
 import { MOODS } from './moods';
 
@@ -65,6 +65,22 @@ describe('마음 탐색 숲 시그니처 테스트 6개', () => {
         expect(t.thumb).toBe(`/village/tests/${t.id}.webp`);
         expect(existsSync(join(process.cwd(), 'public', t.thumb))).toBe(true);
         expect(['light', 'reflect']).toContain(t.category);
+      });
+
+      it('마음 오각형 점수: 결과마다 다섯 축 모두 0~100 정수', () => {
+        for (const r of t.results) {
+          expect(Object.keys(r.stats).sort()).toEqual(MIND_AXES.map((a) => a.id).sort());
+          for (const v of Object.values(r.stats)) {
+            expect(Number.isInteger(v)).toBe(true);
+            expect(v).toBeGreaterThanOrEqual(0);
+            expect(v).toBeLessThanOrEqual(100);
+          }
+        }
+      });
+
+      it('마음 오각형 점수: 네 유형의 축별 평균이 같다 (이 테스트만으로 어느 축이 늘 높아지지 않게)', () => {
+        const means = MIND_AXES.map(({ id }) => t.results.reduce((sum, r) => sum + r.stats[id], 0) / t.results.length);
+        expect(Math.max(...means) - Math.min(...means)).toBeLessThanOrEqual(2);
       });
     });
   }

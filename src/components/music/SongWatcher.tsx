@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { toast } from '@/components/ui/Toast';
 import { particle } from '@/lib/josa';
-import { checkSong } from '@/lib/music/client';
+import { checkSong, startSong } from '@/lib/music/client';
 import { useApp, useStore } from '@/lib/storage/useApp';
 
 const POLL_MS = { sample: 2000, suno: 5000 } as const;
@@ -43,6 +43,14 @@ export function SongWatcher() {
             if (pathRef.current !== '/create') {
               toast(`오목이가 '${task.title}'${particle(task.title, '을/를')} 완성했어요!`, { action: { label: '들어 보기', href: '/create' } });
             }
+            return;
+          }
+          if (status.state === 'failed' && status.fallback) {
+            // 실시간 작곡이 실패했다: 실패로 끝내지 않고 같은 재료의 곡 풀 노래로 바꿔 이어서 기다린다.
+            // 못 받으면(아래 catch) 기다리던 작업을 그대로 두고 다음 확인 때 다시 받는다
+            const owned = store.getState().songs.map((s) => s.audioUrl);
+            const next = await startSong(task.source, owned, { fallback: true });
+            if (!stopped) store.swapPending(task.taskId, next);
             return;
           }
           if (status.state === 'failed') {

@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { getMood } from '@/data/moods';
 import { cn } from '@/lib/cn';
-import { poolSongAt, type PoolSong } from '@/lib/music/pool';
+import { knownSongAt, type KnownSong } from '@/lib/music/pool';
 import { songRanking, TOP_SIZE, type RankedSong, type SongRef } from '@/lib/songLikes';
 import { originalTitle, savedSongs } from '@/lib/songs';
 import type { Song } from '@/lib/storage/types';
@@ -37,7 +37,7 @@ const LIST_LABEL: Record<View, string> = { top: '좋아요 순위', rest: '좋�
  * 목록 한 줄. id: 올라간 노래 id (아직 안 올린 내 노래는 null), rank: 순위 (좋아요를 아직 못 받은 내 노래는 null),
  * sub: 아랫줄 (없으면 한 줄), like: 하트를 누를 노래
  */
-type Row = { id: string | null; song: PoolSong; title: string; sub: string | null; rank: number | null; likes: number; like: SongRef };
+type Row = { id: string | null; song: KnownSong; title: string; sub: string | null; rank: number | null; likes: number; like: SongRef };
 
 /** 순위 행: 작곡 때 제목과 작곡가의 지금 닉네임 */
 const rankRow = (r: RankedSong, rank: number): Row => ({
@@ -51,7 +51,7 @@ const rankRow = (r: RankedSong, rank: number): Row => ({
 });
 
 /**
- * 내 노래: 저장한 곡 중 곡 풀 노래(같은 곡은 한 줄)를 내가 붙인 이름으로, 순위가 높은 곡부터.
+ * 내 노래: 저장한 곡 중 곡 풀 노래와 실시간으로 만든 곡(같은 곡은 한 줄)을 내가 붙인 이름으로, 순위가 높은 곡부터.
  * 좋아요를 아직 못 받은 곡은 저장한 순서대로 뒤에. 아랫줄은 순위에서 보이는 이름(작곡 때 이름)이고, 내가 붙인 이름과 같으면 뺀다
  */
 function myRows(ranking: RankedSong[], songs: Song[]): Row[] {
@@ -59,7 +59,7 @@ function myRows(ranking: RankedSong[], songs: Song[]): Row[] {
   const ranked = new Map(ranking.flatMap((r, i) => (r.mine ? [[r.song.file, { r, rank: i + 1 }] as const] : [])));
   const rows = new Map<string, Row>();
   for (const saved of songs) {
-    const song = poolSongAt(saved.audioUrl);
+    const song = knownSongAt(saved.audioUrl);
     if (!song || rows.has(song.file)) continue;
     const hit = ranked.get(song.file);
     const shown = hit?.r.title ?? originalTitle(saved);

@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "samples:suno": "tsx --env-file=.env.local scripts/make-suno-samples.ts"
+    "samples:pool": "tsx --env-file=.env.local scripts/make-pool.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.2.0",

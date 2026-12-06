@@ -16,6 +16,13 @@ describe('validateLetter', () => {
     expect(validateLetter({ ...ok, from: '' })).toBe('보내는 사람을 적어 주세요.');
   });
 
+  it('실시간으로 만들어 저장소에 옮겨 둔 노래도 담는다', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abc.supabase.co');
+    const song = { title: '내 노래', url: 'https://abc.supabase.co/storage/v1/object/public/songs/live-sad-3f2a-77b1.mp3', songId: null };
+    expect(validateLetter({ ...ok, song })).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
   it('곡 풀 밖의 노래는 담지 않는다', () => {
     expect(validateLetter({ ...ok, song: { title: '외부 곡', url: 'https://example.com/a.mp3', songId: null } })).toBe('이 노래는 편지에 담을 수 없어요.');
   });
@@ -43,5 +50,18 @@ describe('readLetter', () => {
       mine: false,
     });
     expect(rpc).toHaveBeenCalledWith('read_letter', { letter_id: id });
+  });
+
+  it('받은 편지의 실시간 곡은 저장소 주소로 바꾼다', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abc.supabase.co');
+    const id = '3f2a6c1e-8b4d-4e2a-9c7f-1a2b3c4d5e6f';
+    const row = { id, to_name: '민지', from_name: '동현', content: '안녕', song: 'live-sad-3f2a-77b1', song_title: '내 노래', song_id: 'song-1', created_at: '2026-12-06T01:00:00Z', mine: true };
+    const rpc = vi.fn(async () => ({ data: [row], error: null }));
+    expect((await readLetter({ rpc } as never, id))?.song).toEqual({
+      title: '내 노래',
+      url: 'https://abc.supabase.co/storage/v1/object/public/songs/live-sad-3f2a-77b1.mp3',
+      songId: 'song-1',
+    });
+    vi.unstubAllEnvs();
   });
 });

@@ -1,5 +1,3 @@
-import { BASE_STYLE, FAMILIES } from '@/data/music';
-import { WORDS } from '@/data/words';
 import { isSongSource, songRequestFor, wordsTitle } from './prompt';
 
 describe('wordsTitle', () => {
@@ -15,13 +13,18 @@ describe('wordsTitle', () => {
 });
 
 describe('songRequestFor: 감정 단어', () => {
-  it('슬플 땐 슬픈 곡: 가라앉은 마음 갈래 스타일에 단어 느낌을 더한다', () => {
-    const req = songRequestFor({ kind: 'words', words: ['sadness', 'longing'] })!;
-    expect(req.family).toBe('sad');
-    expect(req.title).toBe('슬픔과 그리움의 노래');
-    expect(req.style.startsWith(BASE_STYLE)).toBe(true);
-    expect(req.style).toContain(FAMILIES.sad.style);
-    expect(req.style).toContain('nostalgic');
+  it('슬플 땐 슬픈 곡: 제목, 갈래, 감정과 단어마다 더할 느낌을 정한다 (뼈대는 그 감정의 스타일 카드에서 뽑는다)', () => {
+    expect(songRequestFor({ kind: 'words', words: ['sadness', 'longing'] })).toEqual({
+      title: '슬픔과 그리움의 노래',
+      family: 'sad',
+      mood: 'sad',
+      theme: null,
+      nuance: ['sorrowful', 'nostalgic, longing'],
+    });
+  });
+
+  it('갈래와 감정은 따로 본다: 지침은 복잡한 마음 갈래지만 감정은 지침', () => {
+    expect(songRequestFor({ kind: 'words', words: ['tired'] })).toMatchObject({ family: 'stress', mood: 'tired' });
   });
 
   it('스트레스엔 풀리는 곡, 행복할 땐 행복한 곡', () => {
@@ -40,19 +43,24 @@ describe('songRequestFor: 감정 단어', () => {
     expect(songRequestFor({ kind: 'words', words: ['happy', 'love', 'proud', 'peace'] })).toBeNull();
     expect(songRequestFor({ kind: 'words', words: ['happy', 'happy'] })).toBeNull();
   });
-
-  it('어떤 단어 조합이든 Suno 스타일 길이 제한(1000자) 안', () => {
-    const longest = [...WORDS].sort((a, b) => b.style.length - a.style.length).slice(0, 3);
-    expect(songRequestFor({ kind: 'words', words: longest.map((w) => w.id) })!.style.length).toBeLessThanOrEqual(1000);
-  });
 });
 
 describe('songRequestFor: 심리테스트 유형', () => {
-  it('유형의 음악으로 만든다', () => {
-    const req = songRequestFor({ kind: 'test', testId: 'stress-type', resultId: 'd' })!;
-    expect(req.title).toBe('속앓이 곱씹기형의 노래');
-    expect(req.family).toBe('sad');
-    expect(req.style).toContain('late night piano');
+  it('유형에 적힌 음악을 곡의 뼈대로 쓴다', () => {
+    expect(songRequestFor({ kind: 'test', testId: 'stress-type', resultId: 'd' })).toEqual({
+      title: '속앓이 곱씹기형의 노래',
+      family: 'sad',
+      mood: 'sad',
+      theme: 'late night piano, soft rain, gentle strings',
+      nuance: [],
+    });
+  });
+
+  it('유형에 감정이 적혀 있으면 그 감정, 없으면 갈래에 맞는 감정', () => {
+    // 마음 배터리 c = 저전력 경고 (잔잔한 마음 갈래, 감정은 지침)
+    expect(songRequestFor({ kind: 'test', testId: 'burnout-battery', resultId: 'c' })).toMatchObject({ family: 'calm', mood: 'tired' });
+    // 스트레스 반응 유형 a (복잡한 마음 갈래, 감정 없음)
+    expect(songRequestFor({ kind: 'test', testId: 'stress-type', resultId: 'a' })).toMatchObject({ family: 'stress', mood: 'anxious' });
   });
 
   it('모르는 테스트나 유형이면 null', () => {
