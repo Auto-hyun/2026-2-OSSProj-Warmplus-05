@@ -222,6 +222,20 @@ describe('내 노래 지우기', () => {
 
     expect(nowPlaying()).toBe('없음');
   });
+
+  it('노래를 지워도 남은 노래의 표지 그림은 그대로다', async () => {
+    saved('a', '첫 노래', 'sad-3');
+    saved('b', '둘째 노래', 'calm-3');
+    saved('c', '셋째 노래', 'happy-2');
+    renderSongs();
+    const cover = (title: string) => within(screen.getByRole('button', { name: `${title} 재생` }).closest('li')!).getByRole('presentation').getAttribute('src');
+    const before = [cover('첫 노래'), cover('둘째 노래')];
+
+    await userEvent.click(screen.getByRole('button', { name: '셋째 노래 더 보기' }));
+    await userEvent.click(screen.getByRole('button', { name: '지우기' }));
+
+    expect([cover('첫 노래'), cover('둘째 노래')]).toEqual(before);
+  });
 });
 
 // Next(cacheComponents)는 떠난 화면(/me)을 지우지 않고 <Activity mode="hidden">으로 숨겼다가 다시 보여 준다

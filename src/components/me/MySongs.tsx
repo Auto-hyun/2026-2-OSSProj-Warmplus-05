@@ -22,11 +22,17 @@ function durationLabel(seconds: number | null): string | null {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** 노래 썸네일 (Figma 원안 그림). 노래 순서대로 돌려 쓴다 */
+/** 노래 썸네일 (Figma 원안 그림) */
 const COVERS = ['/village/screens/cover-0.webp', '/village/screens/cover-1.webp'];
 
 /** ⋮ 아래로 메뉴를 열려면 화면 아래에 이만큼(px) 자리가 있어야 한다: 메뉴 높이와 하단 탭 바·홈 바 자리. 모자라면 위로 연다 */
 const MENU_ROOM = 240;
+
+/** 노래마다 곡 id로 정해 둔 썸네일: 순서로 고르면 노래를 저장하거나 지울 때 다른 노래 그림까지 바뀐다 */
+function coverOf(id: string): string {
+  const sum = Array.from(id).reduce((n, c) => n + c.charCodeAt(0), 0);
+  return COVERS[sum % COVERS.length];
+}
 
 /**
  * 내 노래: 맨 위에 방금 만든 노래(저장 전이어도, 저장 버튼과 함께), 그 아래 저장한 노래 (Figma 카드, 최근 것부터).
@@ -97,7 +103,7 @@ export function MySongs() {
           </li>
         ))}
       </ul>
-      <p className="px-1 text-xs text-taupe-500">저장하면 아래 내 노래에 남아요. 저장하지 않은 노래는 새 노래를 만들면 사라져요.</p>
+      <p className="px-1 text-xs text-taupe-500">저장한 노래는 계속 남고, 저장하지 않은 노래는 새 노래를 만들면 사라져요.</p>
     </section>
   );
 
@@ -134,10 +140,10 @@ export function MySongs() {
     {freshBlock}
     {freshBlock && <h3 className="px-1 text-sm font-bold text-cocoa-900">저장한 노래</h3>}
     <ul className="space-y-3">
-      {saved.map((song, i) => {
+      {saved.map((song) => {
         return (
           <li key={song.id} className="flex items-center gap-4 rounded-[18px] border border-cream-line bg-surface py-2.5 pr-1.5 pl-4">
-            <Image src={COVERS[i % COVERS.length]} alt="" width={185} height={173} className="h-[77px] w-[82px] shrink-0 rounded-xl object-cover" />
+            <Image src={coverOf(song.id)} alt="" width={185} height={173} className="h-[77px] w-[82px] shrink-0 rounded-xl object-cover" />
             {editing?.id === song.id ? (
               <form onSubmit={saveTitle} className="min-w-0 flex-1 py-1 pr-2">
                 <label className="block">
@@ -173,7 +179,6 @@ export function MySongs() {
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5">
                   <span className="truncate text-base font-bold text-cocoa-900">{song.title}</span>
-                  {song.mode === 'sample' && <span className="shrink-0 rounded-md bg-cream px-1.5 py-0.5 text-[11px] font-semibold text-taupe-500">샘플</span>}
                 </p>
                 <p className="truncate text-[13px] text-taupe-500">{sourceLabel(song)}</p>
                 <p className="mt-0.5 text-xs text-taupe-500">{durationLabel(song.duration) ?? formatDotDate(song.createdAt)}</p>
