@@ -1,5 +1,5 @@
 import { NEGATIVE_TAGS, SONG_SECONDS } from '@/data/music';
-import type { SongRequest, TaskStatus } from './types';
+import type { Track } from './types';
 
 /**
  * sunoapi.org(Suno 대행 API) 연결부. 서버에서만 쓴다 (API 키).
@@ -22,9 +22,17 @@ export class SunoError extends Error {
   constructor(
     readonly code: number,
     message: string,
+    /** Suno가 적어 준 까닭 (예: 키가 만료됨). 관리자 기록에만 남기고 화면에는 보내지 않는다 */
+    readonly detail: string | null = null,
   ) {
     super(message);
   }
+}
+
+/** 작곡 기록(관리자 화면)에 남길 오류 내용: Suno가 답한 코드와 까닭, 아니면 오류 그대로 (연결 실패·시간 초과) */
+export function errorDetail(error: unknown): string {
+  if (!(error instanceof SunoError)) return String(error);
+  return error.detail ? `Suno 응답 코드 ${error.code}: ${error.detail}` : `Suno 응답 코드 ${error.code}`;
 }
 
 type Fetch = typeof fetch;
@@ -37,12 +45,20 @@ async function call(path: string, apiKey: string, init: RequestInit, fetchImpl: 
   });
   const body = (await res.json().catch(() => null)) as { code?: number; msg?: string; data?: unknown } | null;
   const code = body?.code ?? res.status;
-  if (code !== 200) throw new SunoError(code, ERROR_REASONS[code] ?? '작곡을 맡기지 못했어요. 잠시 뒤에 다시 해 주세요.');
+  if (code !== 200) {
+    const detail = typeof body?.msg === 'string' && body.msg ? body.msg.slice(0, 200) : null;
+    throw new SunoError(code, ERROR_REASONS[code] ?? '작곡을 맡기지 못했어요. 잠시 뒤에 다시 해 주세요.', detail);
+  }
   return body?.data;
 }
 
 /** 작곡을 맡기고 작업 번호(taskId)를 받는다. 가사 없는 연주곡으로 */
-export async function createSunoTask(req: SongRequest, apiKey: string, callBackUrl: string, fetchImpl: Fetch = fetch): Promise<string> {
+export async function createSunoTask(
+  req: { title: string; style: string },
+  apiKey: string,
+  callBackUrl: string,
+  fetchImpl: Fetch = fetch,
+): Promise<string> {
   const data = await call(
     '/generate',
     apiKey,
@@ -66,7 +82,12 @@ export async function createSunoTask(req: SongRequest, apiKey: string, callBackU
   return taskId;
 }
 
+/** Suno 작업 상태. detail: 실패했을 때 관리자 기록에 남길 Suno 쪽 상태·메시지 (화면에는 보내지 않는다) */
+export type SunoStatus = { state: 'composing' } | { state: 'done'; tracks: Track[] } | { state: 'failed'; reason: string; detail: string };
+
 const IN_PROGRESS = new Set(['PENDING', 'TEXT_SUCCESS', 'FIRST_SUCCESS']);
+/** 곡을 받을 수 있는 상태. Suno는 한 번에 2곡을 만드는데 앱은 1곡만 써서, 첫 곡이 되면(FIRST_SUCCESS) 둘째를 기다리지 않는다 */
+const HAS_SONG = new Set(['FIRST_SUCCESS', 'SUCCESS', 'CALLBACK_EXCEPTION']);
 
 type RawTrack = Record<string, unknown>;
 
@@ -79,22 +100,24 @@ function readTrack(raw: RawTrack): { id: string; audioUrl: string; duration: num
 }
 
 /** 작업 조회 결과(data) → 상태. 완성된 곡은 아직 Suno 쪽 주소라 temporary */
-export function parseSunoRecord(data: unknown): TaskStatus {
+export function parseSunoRecord(data: unknown): SunoStatus {
   const record = (data ?? {}) as { status?: unknown; response?: { sunoData?: unknown } | null; errorMessage?: unknown };
   const status = typeof record.status === 'string' ? record.status : 'PENDING';
   const rawTracks = Array.isArray(record.response?.sunoData) ? (record.response.sunoData as RawTrack[]) : [];
   const tracks = rawTracks.map(readTrack).filter((t) => t !== null);
 
   // 콜백 주소에 알리기만 실패한 것(CALLBACK_EXCEPTION)은 곡이 있으면 성공으로 본다 (개발 중 localhost는 Suno가 부를 수 없다)
-  if ((status === 'SUCCESS' || status === 'CALLBACK_EXCEPTION') && tracks.length > 0) {
+  if (HAS_SONG.has(status) && tracks.length > 0) {
     return { state: 'done', tracks: tracks.map((t) => ({ ...t, temporary: true })) };
   }
   if (IN_PROGRESS.has(status)) return { state: 'composing' };
-  if (status === 'SENSITIVE_WORD_ERROR') return { state: 'failed', reason: '곡 설명에 쓸 수 없는 단어가 있었어요.' };
-  return { state: 'failed', reason: '오목이가 곡을 끝내지 못했어요. 다시 만들어 볼까요?' };
+  const message = typeof record.errorMessage === 'string' && record.errorMessage ? record.errorMessage : HAS_SONG.has(status) ? '받을 곡 주소가 없음' : null;
+  const detail = message ? `${status}: ${message}` : status;
+  if (status === 'SENSITIVE_WORD_ERROR') return { state: 'failed', reason: '곡 설명에 쓸 수 없는 단어가 있었어요.', detail };
+  return { state: 'failed', reason: '곡을 끝까지 만들지 못했어요.', detail };
 }
 
-export async function getSunoTask(taskId: string, apiKey: string, fetchImpl: Fetch = fetch): Promise<TaskStatus> {
+export async function getSunoTask(taskId: string, apiKey: string, fetchImpl: Fetch = fetch): Promise<SunoStatus> {
   const data = await call(`/generate/record-info?taskId=${encodeURIComponent(taskId)}`, apiKey, { method: 'GET' }, fetchImpl);
   return parseSunoRecord(data);
 }

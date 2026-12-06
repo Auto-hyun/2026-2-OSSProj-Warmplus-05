@@ -10,6 +10,7 @@ import type { SongSource, TaskStatus } from './types';
  * 샘플 곡 모드: 미리 만들어 둔 곡(public/samples, 목록은 data/samples.ts)에서 골라 작곡 흐름을 흉내 낸다.
  * 고른 감정 단어나 심리테스트 결과를 7가지 감정(결과에 감정이 없으면 갈래)으로 잇고, 그 안에서 1곡을 무작위로 고른다.
  * 그 사람이 이미 가진 곡은 되도록 빼고 고른다. 고른 곡은 작업 번호에 담아 서버에 따로 저장할 필요가 없다.
+ * 실시간 작곡이 켜져 있을 때는 작곡이 실패한 사람에게 대신 주는 곡이 여기서 나온다.
  */
 export const SAMPLE_DELAY_MS = 4000;
 

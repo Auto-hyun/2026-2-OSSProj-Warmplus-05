@@ -1,12 +1,9 @@
-import { BASE_STYLE, FAMILIES, type MoodFamily } from '@/data/music';
+import { MOOD_OF_FAMILY, type MoodFamily } from '@/data/music';
 import { getTest, getTestResult } from '@/data/tests';
 import { getWord, MAX_WORDS, type EmotionWord } from '@/data/words';
 import { josa } from '@/lib/josa';
+import { dominantMood } from './sample';
 import type { SongRequest, SongSource } from './types';
-
-function styleOf(family: MoodFamily, extras: string[]): string {
-  return [BASE_STYLE, FAMILIES[family].style, ...extras].join(', ');
-}
 
 /** 고른 단어 중 가장 많은 갈래. 같으면 먼저 고른 단어의 갈래 */
 function dominantFamily(words: EmotionWord[]): MoodFamily {
@@ -32,8 +29,10 @@ export function songRequestFor(source: SongSource): SongRequest | null {
     if (!result) return null;
     return {
       title: `${result.name}의 노래`,
-      style: styleOf(result.music.family, [result.music.style]),
       family: result.music.family,
+      mood: result.mood ?? MOOD_OF_FAMILY[result.music.family],
+      theme: result.music.style,
+      nuance: [],
     };
   }
 
@@ -42,11 +41,12 @@ export function songRequestFor(source: SongSource): SongRequest | null {
   const words = ids.map(getWord);
   if (words.some((w) => w === undefined)) return null;
   const picked = words as EmotionWord[];
-  const family = dominantFamily(picked);
   return {
     title: wordsTitle(picked.map((w) => w.label)),
-    style: styleOf(family, picked.map((w) => w.style)),
-    family,
+    family: dominantFamily(picked),
+    mood: dominantMood(picked.map((w) => w.mood)),
+    theme: null,
+    nuance: picked.map((w) => w.style),
   };
 }
 

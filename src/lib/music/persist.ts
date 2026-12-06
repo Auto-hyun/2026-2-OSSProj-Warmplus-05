@@ -3,7 +3,7 @@ import type { Track } from './types';
 
 /**
  * 완성된 Suno 곡을 Supabase 저장소(songs 버킷)로 옮긴다. 서버에서만 쓴다 (비밀 키).
- * Suno 쪽 파일은 2주쯤 뒤 지워지는데, 커뮤니티 배경음악은 그 뒤에도 들려야 하기 때문.
+ * Suno 쪽 파일은 2주쯤 뒤 지워지는데, 저장한 노래와 커뮤니티 배경음악은 그 뒤에도 들려야 하기 때문.
  */
 export const SONG_BUCKET = 'songs';
 
@@ -14,7 +14,7 @@ export type SongBucket = {
   getPublicUrl(path: string): { data: { publicUrl: string } };
 };
 
-/** 저장소 설정이 없으면 null (그러면 Suno 주소를 그대로 쓴다) */
+/** 저장소 설정이 없으면 null */
 export function songBucket(): SongBucket | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
@@ -23,28 +23,32 @@ export function songBucket(): SongBucket | null {
   return supabase.storage.from(SONG_BUCKET) as unknown as SongBucket;
 }
 
-const SAFE_ID = /^[A-Za-z0-9-]{1,100}$/;
+const SAFE_NAME = /^[A-Za-z0-9-]{1,120}$/;
 
-/** 옮기지 못한 곡은 Suno 주소 그대로(temporary) 둔다. 이미 옮긴 곡은 다시 받지 않는다 */
-export async function persistTracks(tracks: Track[], bucket: SongBucket | null, fetchImpl: typeof fetch = fetch): Promise<Track[]> {
-  if (!bucket) return tracks;
-  return Promise.all(
-    tracks.map(async (track) => {
-      if (!track.temporary || !SAFE_ID.test(track.id)) return track;
-      const path = `suno/${track.id}.mp3`;
-      try {
-        const { data: exists } = await bucket.exists(path);
-        if (!exists) {
-          const res = await fetchImpl(track.audioUrl, { signal: AbortSignal.timeout(60_000) });
-          if (!res.ok) throw new Error(`곡 파일을 받지 못함 (${res.status})`);
-          const { error } = await bucket.upload(path, await res.arrayBuffer(), { contentType: 'audio/mpeg', upsert: true });
-          if (error) throw error;
-        }
-        return { ...track, audioUrl: bucket.getPublicUrl(path).data.publicUrl, temporary: false };
-      } catch (error) {
-        console.error('[songs] 저장소로 옮기지 못했어요', error);
-        return track;
-      }
-    }),
-  );
+/**
+ * 완성된 Suno 곡을 저장소에 {name}.mp3로 옮기고 저장소 주소의 곡을 돌려준다. 이미 옮긴 곡은 다시 받지 않는다.
+ * 옮기지 못하면 그 까닭(error)만 돌려준다: Suno 쪽 주소는 2주쯤 뒤 사라져 저장한 노래가 끊기므로 그대로 쓰지 않는다
+ */
+export async function storeSong(
+  track: Track,
+  name: string,
+  bucket: SongBucket | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ track: Track } | { error: string }> {
+  if (!bucket) return { error: '저장소 설정이 없음' };
+  if (!SAFE_NAME.test(name)) return { error: '쓸 수 없는 파일 이름' };
+  const path = `${name}.mp3`;
+  try {
+    const { data: exists } = await bucket.exists(path);
+    if (!exists) {
+      const res = await fetchImpl(track.audioUrl, { signal: AbortSignal.timeout(60_000) });
+      if (!res.ok) throw new Error(`곡 파일을 받지 못함 (${res.status})`);
+      const { error } = await bucket.upload(path, await res.arrayBuffer(), { contentType: 'audio/mpeg', upsert: true });
+      if (error) throw error;
+    }
+    return { track: { ...track, audioUrl: bucket.getPublicUrl(path).data.publicUrl, temporary: false } };
+  } catch (error) {
+    console.error('[songs] 저장소로 옮기지 못했어요', error);
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
 }
