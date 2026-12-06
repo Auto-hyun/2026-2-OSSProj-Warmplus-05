@@ -119,6 +119,7 @@ export const STRESS_TYPE: PsychTest = {
       tip: '일정표에 "아무것도 안 하기 15분"을 진짜 일정처럼 적어 둬. 달리는 사람한테는 쉬는 것도 할 일 목록에 있어야 지켜지거든.',
       match: { good: 'c', bad: 'b' },
       music: { family: 'stress', style: 'driving drums, fast band rock, cathartic release' },
+      stats: { energy: 80, drive: 95, express: 65, feel: 35, ease: 20 },
     },
     {
       id: 'b',
@@ -136,6 +137,7 @@ export const STRESS_TYPE: PsychTest = {
       tip: '잠수하기 전에 딱 한 사람한테만 "나 며칠 조용히 충전하고 올게"라고 보내 둬. 걱정은 줄고, 혼자 있는 시간은 더 편해져.',
       match: { good: 'd', bad: 'a' },
       music: { family: 'calm', style: 'quiet room, soft ambient pads, slow and safe' },
+      stats: { energy: 35, drive: 35, express: 45, feel: 60, ease: 90 },
     },
     {
       id: 'c',
@@ -153,6 +155,7 @@ export const STRESS_TYPE: PsychTest = {
       tip: '"돈 안 드는 보상" 3개를 메모장에 적어 둬. 좋아하는 노래 크게 틀기, 따뜻한 물로 오래 샤워하기 같은 거. 배달 앱 열기 전에 이 메모를 먼저 열어 보기!',
       match: { good: 'a', bad: 'd' },
       music: { family: 'happy', style: 'bouncy funk groove, cheerful brass, treat yourself' },
+      stats: { energy: 70, drive: 50, express: 70, feel: 35, ease: 80 },
     },
     {
       id: 'd',
@@ -170,6 +173,7 @@ export const STRESS_TYPE: PsychTest = {
       tip: '자기 전에 머릿속에 맴도는 문장을 메모장에 그대로 적어 봐. 적은 건 내일의 나한테 맡기고, 오늘은 거기까지만.',
       match: { good: 'b', bad: 'c' },
       music: { family: 'sad', style: 'late night piano, soft rain, gentle strings' },
+      stats: { energy: 35, drive: 40, express: 40, feel: 90, ease: 30 },
     },
   ],
 };

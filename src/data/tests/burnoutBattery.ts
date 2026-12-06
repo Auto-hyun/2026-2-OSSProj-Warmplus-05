@@ -118,6 +118,7 @@ export const BURNOUT_BATTERY: PsychTest = {
       ],
       tip: '좋은 날의 기분을 노래 한 곡으로 남겨 둬. 배터리가 떨어지는 날 꺼내 들으면 보조배터리가 돼 줄 거야.',
       music: { family: 'happy', style: 'fully charged, bright synth, sunny morning energy' },
+      stats: { energy: 95, drive: 65, express: 60, feel: 50, ease: 60 },
       mood: 'joy',
     },
     {
@@ -134,6 +135,7 @@ export const BURNOUT_BATTERY: PsychTest = {
       ],
       tip: '이번 주에 "아무 약속 없는 저녁" 하루를 미리 비워 둬. 절전 모드일 때 한 번 쉬는 게, 방전된 뒤 일주일 쉬는 것보다 나아.',
       music: { family: 'calm', style: 'power saving mode, soft lofi, slow warm pads' },
+      stats: { energy: 70, drive: 55, express: 55, feel: 55, ease: 55 },
       mood: 'calm',
     },
     {
@@ -150,6 +152,7 @@ export const BURNOUT_BATTERY: PsychTest = {
       ],
       tip: '오늘 할 일 목록에서 하나를 과감히 지워 봐. 그리고 그 시간에 15분 낮잠이나 산책. 빨간불일 땐 "더하기"보다 "빼기"가 충전이야.',
       music: { family: 'calm', style: 'low battery, gentle recharge, slow breathing ambient' },
+      stats: { energy: 35, drive: 50, express: 55, feel: 55, ease: 50 },
       mood: 'tired',
     },
     {
@@ -166,6 +169,7 @@ export const BURNOUT_BATTERY: PsychTest = {
       ],
       tip: '오늘은 "해야 할 일" 대신 "안 해도 되는 일"을 정하는 날이야. 그리고 믿을 만한 한 사람에게 "나 요즘 좀 지쳤어" 한 줄만 보내 보자.',
       music: { family: 'sad', style: 'deep rest, warm blanket piano, very slow and tender' },
+      stats: { energy: 20, drive: 50, express: 50, feel: 60, ease: 55 },
       mood: 'tired',
     },
   ],

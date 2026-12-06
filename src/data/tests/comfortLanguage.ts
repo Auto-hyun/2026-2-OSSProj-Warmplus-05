@@ -119,6 +119,7 @@ export const COMFORT_LANGUAGE: PsychTest = {
       tip: '친한 친구한테 "나는 힘들 때 해결책보다 \'고생했다\'는 말이 제일 좋더라"라고 미리 알려 줘. 위로도 취향을 알아야 잘 줄 수 있거든.',
       match: { good: 'b', bad: 'c' },
       music: { family: 'sad', style: 'warm words, gentle piano ballad, tender strings' },
+      stats: { energy: 55, drive: 45, express: 90, feel: 70, ease: 40 },
     },
     {
       id: 'b',
@@ -135,6 +136,7 @@ export const COMFORT_LANGUAGE: PsychTest = {
       tip: '힘든 날엔 "얘기 좀 들어 줘" 대신 "그냥 같이 있을래?"라고 말해 봐. 너한테 필요한 건 대화보다 곁이라는 걸 친구도 알게 될 거야.',
       match: { good: 'a', bad: 'd' },
       music: { family: 'calm', style: 'side by side, soft acoustic guitar, cozy evening' },
+      stats: { energy: 50, drive: 40, express: 55, feel: 85, ease: 55 },
     },
     {
       id: 'c',
@@ -151,6 +153,7 @@ export const COMFORT_LANGUAGE: PsychTest = {
       tip: '고민을 털어놓을 때 처음부터 "같이 방법 좀 찾아 줘"라고 말해 봐. 상대가 공감만 하다 끝나는 일이 확 줄어들 거야.',
       match: { good: 'd', bad: 'a' },
       music: { family: 'happy', style: 'problem solved, upbeat acoustic, light and hopeful' },
+      stats: { energy: 65, drive: 90, express: 45, feel: 30, ease: 35 },
     },
     {
       id: 'd',
@@ -167,6 +170,7 @@ export const COMFORT_LANGUAGE: PsychTest = {
       tip: '친구한테 "나는 힘들면 좀 조용해지는데, 너 싫어서가 아니야"라고 미리 말해 둬. 그 한마디면 서로 오해할 일이 확 줄어.',
       match: { good: 'c', bad: 'b' },
       music: { family: 'stress', style: 'headphones on, lofi beats, rain outside, slowly unwinding' },
+      stats: { energy: 50, drive: 45, express: 30, feel: 35, ease: 90 },
     },
   ],
 };
