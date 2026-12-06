@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * 20261203120000_reports.sql 신고 · 자동 가리기 · 관리자 함수 시험. 평소 `npm test`에서는 건너뛴다.
+ * 20261203120000_reports.sql 신고 · 자동 가리기 · 관리자 함수 시험 (댓글 신고는 20261206190000_comment_reports_likes.sql). 평소 `npm test`에서는 건너뛴다.
  * 로컬 `supabase start` 뒤 (관리자 비밀번호를 시험용으로 바꾸므로 로컬 DB에서만):
  * SUPABASE_TEST_URL=http://127.0.0.1:54321 SUPABASE_TEST_KEY=<publishable key> SUPABASE_TEST_SECRET=<secret key> npx vitest run supabase/reports
  */
@@ -8,6 +8,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadReportQueue, resolveReport, type AdminItem } from '@/lib/admin';
 import { createPost, listPosts } from '@/lib/community';
 import { createFreePost, listFreePosts, listMyFreePosts } from '@/lib/freeBoard';
+import { addComment, listComments } from '@/lib/postReactions';
 import { reportPost } from '@/lib/reports';
 
 const url = process.env.SUPABASE_TEST_URL;
@@ -92,6 +93,36 @@ describe.skipIf(!url || !key || !secret)('신고와 관리자 화면 (Supabase �
     expect((await listPosts(visitor)).some((p) => p.id === post.id)).toBe(false);
     expect((await queue(visitor)).some((i) => i.id === post.id)).toBe(false);
     expect(await reportPost(reporter.client, { board: 'posts', postId: post.id, reason: 'etc' })).toBe('missing');
+  });
+
+  it('댓글도 신고한다: 3건이면 가려져 관리자 목록에 달린 글과 함께 오르고, 문제없음이면 다시 보이고, 삭제하면 지워진다', async () => {
+    const author = await anonymous();
+    const post = await createFreePost(author.client, { nickname: '글쓴이', title: '댓글 신고 시험', content: '내용' });
+    const commenter = await anonymous();
+    const comment = await addComment(commenter.client, 'free_posts', post.id, { nickname: '댓글러', content: '나쁜 댓글' }, post.userId);
+    const target = { board: 'comments', postId: comment.id } as const;
+
+    expect(await reportPost(commenter.client, { ...target, reason: 'content' })).toBe('own');
+    const reporters = [await anonymous(), await anonymous(), await anonymous()];
+    expect(await reportPost(reporters[0].client, { ...target, reason: 'content' })).toBe('reported');
+    expect(await reportPost(reporters[0].client, { ...target, reason: 'content' })).toBe('already');
+    expect(await reportPost(reporters[1].client, { ...target, reason: 'nickname' })).toBe('reported');
+    expect(await reportPost(reporters[2].client, { ...target, reason: 'spam' })).toBe('hidden');
+
+    expect((await listComments(visitor, 'free_posts', post.id)).map((c) => c.id)).not.toContain(comment.id);
+    expect((await listComments(commenter.client, 'free_posts', post.id)).map((c) => c.id)).toContain(comment.id);
+    const item = (await queue(visitor)).find((i) => i.id === comment.id);
+    expect(item).toMatchObject({ board: 'comments', nickname: '댓글러', content: '나쁜 댓글', parent: '댓글 신고 시험', title: null, hiddenAt: expect.any(String) });
+    expect(item?.reports).toHaveLength(3);
+
+    expect(await resolveReport(visitor, PASSWORD, { board: 'comments', id: comment.id }, 'keep')).toBe('ok');
+    expect((await listComments(visitor, 'free_posts', post.id)).map((c) => c.id)).toContain(comment.id);
+    expect((await queue(visitor)).some((i) => i.id === comment.id)).toBe(false);
+
+    expect(await reportPost(author.client, { ...target, reason: 'etc' })).toBe('reported');
+    expect(await resolveReport(visitor, PASSWORD, { board: 'comments', id: comment.id }, 'delete')).toBe('ok');
+    expect((await listComments(commenter.client, 'free_posts', post.id)).map((c) => c.id)).not.toContain(comment.id);
+    expect(await reportPost(author.client, { ...target, reason: 'etc' })).toBe('missing');
   });
 
   it('신고 표는 직접 읽고 쓰지 못하고, 관리자 비밀번호는 서버 키로만 정한다', async () => {

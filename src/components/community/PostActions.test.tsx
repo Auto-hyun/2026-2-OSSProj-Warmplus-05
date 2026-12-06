@@ -5,7 +5,7 @@ import type { CommentPreview, PostComment, Reaction } from '@/lib/postReactions'
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { PostActions, TICK_MS } from './PostActions';
 
-/** 지금 계정(me)만 있는 가짜 Supabase. 서버에 묻는 일은 아래 postReactions 흉내가 한다 */
+/** 지금 계정(me)만 있는 가짜 Supabase. 서버에 묻는 일은 아래 postReactions·reports 흉내가 한다 */
 const fake = vi.hoisted(() => ({
   client: {
     auth: {
@@ -18,6 +18,10 @@ vi.mock('@/lib/supabase/useSupabase', () => ({ useSupabase: () => fake.client })
 vi.mock('@/lib/nickname', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/nickname')>()),
   claimNickname: vi.fn(async () => 'ok'),
+}));
+vi.mock('@/lib/reports', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/reports')>()),
+  reportPost: vi.fn(async () => 'reported'),
 }));
 vi.mock('@/lib/postReactions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/postReactions')>()),
@@ -33,6 +37,7 @@ vi.mock('@/lib/postReactions', async (importOriginal) => ({
 
 const lib = await import('@/lib/postReactions');
 const nickname = await import('@/lib/nickname');
+const reports = await import('@/lib/reports');
 
 const reaction = (likes: number, comments: number, previews: CommentPreview[] = []): Reaction => ({ likes, comments, liked: false, previews });
 
@@ -137,7 +142,7 @@ describe('글의 좋아요·댓글', () => {
     }
   });
 
-  it('댓글 창: 글쓴이 표시, 내 댓글만 지우기, 쓴 댓글은 목록 끝과 카드 수에 바로 더해진다', async () => {
+  it('댓글 창: 글쓴이 표시, 내 댓글만 지우기·남의 댓글만 신고, 쓴 댓글은 목록 끝과 카드 수에 바로 더해진다', async () => {
     serverHas({ d1: reaction(0, 2) });
     vi.mocked(lib.listComments).mockResolvedValueOnce([comment('k1', '글주인', '고마워요', { byAuthor: true }), comment('k2', '동글이', '힘내요', { mine: true })]);
     vi.mocked(lib.addComment).mockResolvedValueOnce(comment('k3', '동글이', '저도 그래요', { mine: true }));
@@ -148,7 +153,9 @@ describe('글의 좋아요·댓글', () => {
     const rows = await within(sheet).findAllByRole('article');
     expect(within(rows[0]).getByText('글쓴이')).toBeInTheDocument();
     expect(within(rows[0]).queryByRole('button', { name: '댓글 지우기' })).toBeNull();
+    expect(within(rows[0]).getByRole('button', { name: '댓글 신고하기' })).toBeInTheDocument();
     expect(within(rows[1]).getByRole('button', { name: '댓글 지우기' })).toBeInTheDocument();
+    expect(within(rows[1]).queryByRole('button', { name: '댓글 신고하기' })).toBeNull();
 
     const send = within(sheet).getByRole('button', { name: '댓글 올리기' });
     expect(send).toBeDisabled();
@@ -175,6 +182,35 @@ describe('글의 좋아요·댓글', () => {
     expect(within(rows[1]).getByRole('button', { name: '댓글 좋아요 1개' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(within(sheet).getByRole('button', { name: '닫기' }));
     expect(tickerNow(container)).toBe('나중 둘째 댓글');
+  });
+
+  it('남의 댓글을 신고하면 댓글 신고 창이 뜨고, Esc는 신고 창만 닫는다', async () => {
+    serverHas({ r1: reaction(0, 1) });
+    vi.mocked(lib.listComments).mockResolvedValue([comment('k9', '지나가던', '별로네요')]);
+    render(
+      <>
+        <PostActions board="free_posts" postId="r1" ownerId="someone" />
+        <Toaster />
+      </>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: '댓글 1개' }));
+    const sheet = screen.getByRole('dialog', { name: '댓글' });
+
+    await userEvent.click(await within(sheet).findByRole('button', { name: '댓글 신고하기' }));
+    expect(screen.getByRole('dialog', { name: '댓글 신고하기' })).toHaveTextContent('신고한 사람은 댓글 쓴 사람에게 알리지 않아요.');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '댓글 신고하기' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: '댓글' })).toBeInTheDocument();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: '댓글 신고하기' }));
+    const report = screen.getByRole('dialog', { name: '댓글 신고하기' });
+    await userEvent.click(within(report).getByRole('radio', { name: '부적절한 댓글' }));
+    await userEvent.click(within(report).getByRole('button', { name: '신고하기' }));
+
+    expect(reports.reportPost).toHaveBeenCalledWith(fake.client, { board: 'comments', postId: 'k9', reason: 'content', memo: '' });
+    expect(await screen.findByText('신고했어요. 운영진이 확인할게요.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '댓글' })).toBeInTheDocument();
+    vi.mocked(lib.listComments).mockResolvedValue([]);
   });
 
   it('내 글이면 남이 단 댓글도 지울 수 있고, 지우면 카드 수가 줄어든다', async () => {

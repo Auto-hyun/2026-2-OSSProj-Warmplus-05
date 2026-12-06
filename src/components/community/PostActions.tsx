@@ -27,6 +27,7 @@ import { useApp } from '@/lib/storage/useApp';
 import { currentUserId } from '@/lib/supabase/browser';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { setComments, usePostReaction } from '@/lib/usePostReactions';
+import { ReportSheet } from './ReportButton';
 
 type Target = { board: PostBoard; postId: string; ownerId: string };
 
@@ -153,6 +154,7 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
   const [attempt, setAttempt] = useState(0);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [reporting, setReporting] = useState<PostComment | null>(null);
   const liking = useRef(new Set<string>());
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -172,13 +174,15 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
     };
   }, [supabase, board, postId, attempt]);
 
+  // 신고 창이 떠 있으면 Esc는 신고 창만 닫는다
   useEffect(() => {
+    if (reporting) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, reporting]);
 
   // 카드의 댓글 수와 돌아가며 보여 줄 댓글도 이 목록에 맞춘다 (다 못 불러왔으면 그대로)
   const loaded = state.status === 'ready' ? state.comments : null;
@@ -286,6 +290,7 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
               canDelete={comment.mine || (myId !== null && ownerId === myId)}
               onDelete={() => remove(comment)}
               onLike={() => like(comment)}
+              onReport={() => setReporting(comment)}
             />
           </li>
         ))}
@@ -353,25 +358,28 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
           )}
         </form>
       </div>
+      {reporting && <ReportSheet board="comments" postId={reporting.id} onClose={() => setReporting(null)} />}
     </div>,
     document.body,
   );
 }
 
 /**
- * 댓글 한 줄: 이름(글쓴이면 표시), 내용, 아래에 시간과 지우기, 오른쪽에 하트.
- * 내 댓글과 내 글에 달린 댓글은 지울 수 있다
+ * 댓글 한 줄: 이름(글쓴이면 표시), 내용, 아래에 시간과 지우기·신고, 오른쪽에 하트.
+ * 내 댓글과 내 글에 달린 댓글은 지울 수 있고, 남의 댓글은 신고할 수 있다
  */
 function CommentRow({
   comment,
   canDelete,
   onDelete,
   onLike,
+  onReport,
 }: {
   comment: PostComment;
   canDelete: boolean;
   onDelete: () => void;
   onLike: () => void;
+  onReport: () => void;
 }) {
   const friend = friendFor(comment.nickname);
   const heart = useRef<HTMLSpanElement>(null);
@@ -392,6 +400,11 @@ function CommentRow({
           {canDelete && (
             <button type="button" aria-label="댓글 지우기" onClick={onDelete} className="-my-1 py-1 font-semibold active:text-cocoa-900">
               지우기
+            </button>
+          )}
+          {!comment.mine && (
+            <button type="button" aria-label="댓글 신고하기" onClick={onReport} className="-my-1 py-1 font-semibold active:text-cocoa-900">
+              신고
             </button>
           )}
         </p>

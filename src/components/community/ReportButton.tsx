@@ -6,7 +6,7 @@ import { SirenIcon, XIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
-import { REPORT_MEMO_MAX, REPORT_REASONS, reportMessage, reportPost, type ReportBoard, type ReportReason } from '@/lib/reports';
+import { reasonLabel, REPORT_MEMO_MAX, REPORT_REASONS, reportMessage, reportPost, type ReportBoard, type ReportReason } from '@/lib/reports';
 import { currentUserId } from '@/lib/supabase/browser';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 
@@ -46,8 +46,8 @@ export function ReportButton({ board, postId, ownerId }: Target & { ownerId: str
   );
 }
 
-/** 신고 시트: 이유를 하나 고르고(필수), 자세한 내용은 적고 싶을 때만 */
-function ReportSheet({ board, postId, onClose }: Target & { onClose: () => void }) {
+/** 신고 시트: 이유를 하나 고르고(필수), 자세한 내용은 적고 싶을 때만. 댓글 신고(board 'comments')에서도 쓴다 */
+export function ReportSheet({ board, postId, onClose }: Target & { onClose: () => void }) {
   const supabase = useSupabase();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [memo, setMemo] = useState('');
@@ -65,7 +65,7 @@ function ReportSheet({ board, postId, onClose }: Target & { onClose: () => void 
     if (!supabase || !reason || sending) return;
     setSending(true);
     try {
-      toast(reportMessage(await reportPost(supabase, { board, postId, reason, memo })));
+      toast(reportMessage(await reportPost(supabase, { board, postId, reason, memo }), board));
       onClose();
     } catch (error) {
       toast(error instanceof Error ? error.message : '신고하지 못했어요.', { tone: 'error' });
@@ -75,7 +75,7 @@ function ReportSheet({ board, postId, onClose }: Target & { onClose: () => void 
 
   // 시트는 body에 띄운다. 그래도 React 이벤트는 카드 쪽으로 올라가므로, 지난 질문 창 같은 바깥 창이 눌린 줄 알고 닫히지 않게 여기서 멈춘다
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="글 신고하기" className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-5" onClick={(e) => e.stopPropagation()}>
+    <div role="dialog" aria-modal="true" aria-label={board === 'comments' ? '댓글 신고하기' : '글 신고하기'} className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-5" onClick={(e) => e.stopPropagation()}>
       <div aria-hidden onClick={onClose} className="absolute inset-0 touch-none bg-black/40" />
       <form
         onSubmit={(e) => {
@@ -87,7 +87,7 @@ function ReportSheet({ board, postId, onClose }: Target & { onClose: () => void 
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-cocoa-900">신고하기</h2>
-            <p className="mt-0.5 text-[13px] text-taupe-500">신고한 사람은 글쓴이에게 알리지 않아요.</p>
+            <p className="mt-0.5 text-[13px] text-taupe-500">신고한 사람은 {board === 'comments' ? '댓글 쓴 사람' : '글쓴이'}에게 알리지 않아요.</p>
           </div>
           <button type="button" aria-label="닫기" onClick={onClose} className="-mr-2 grid size-9 shrink-0 place-items-center rounded-xl text-taupe-500 active:bg-black/5">
             <XIcon size={20} aria-hidden />
@@ -106,7 +106,7 @@ function ReportSheet({ board, postId, onClose }: Target & { onClose: () => void 
                 )}
               >
                 <input type="radio" name="reason" value={r.value} checked={reason === r.value} onChange={() => setReason(r.value)} className="size-4 accent-leaf-600" />
-                {r.label}
+                {reasonLabel(r.value, board)}
               </label>
             ))}
           </div>

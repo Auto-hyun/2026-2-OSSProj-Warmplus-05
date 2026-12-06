@@ -70,12 +70,13 @@ export function AdminScreen() {
 
   async function resolve(item: AdminItem, action: 'keep' | 'delete') {
     if (!supabase || !password) return;
-    if (action === 'delete' && !window.confirm('이 글을 지울까요? 되돌릴 수 없어요.')) return;
+    const target = item.board === 'comments' ? '댓글' : '글';
+    if (action === 'delete' && !window.confirm(`이 ${target}을 지울까요? 되돌릴 수 없어요.`)) return;
     try {
       const status = await resolveReport(supabase, password, item, action);
       if (status !== 'ok') return lock(ADMIN_DENIED_MESSAGE[status]);
       setItems((list) => list.filter((i) => i.id !== item.id));
-      toast(action === 'delete' ? '글을 지웠어요.' : item.hiddenAt ? '글을 다시 보이게 했어요.' : '문제없음으로 처리했어요.');
+      toast(action === 'delete' ? `${target}을 지웠어요.` : item.hiddenAt ? `${target}을 다시 보이게 했어요.` : '문제없음으로 처리했어요.');
     } catch (e) {
       toast(e instanceof Error ? e.message : '처리하지 못했어요.', {
         tone: 'error',
@@ -200,14 +201,16 @@ export function AdminScreen() {
   );
 }
 
-/** 신고된 글 하나: 어디 글인지, 가려졌는지, 글 내용, 신고 이유와 적힌 내용, 처리 버튼 */
+const BOARD_LABEL: Record<AdminItem['board'], string> = { posts: '오늘의 질문', free_posts: '자유게시판', comments: '댓글' };
+
+/** 신고된 글이나 댓글 하나: 어디 것인지(댓글이면 달린 글), 가려졌는지, 내용, 신고 이유와 적힌 내용, 처리 버튼 */
 function ReportedPost({ item, onResolve }: { item: AdminItem; onResolve: (action: 'keep' | 'delete') => void }) {
   const memos = item.reports.filter((r) => r.memo);
 
   return (
     <article className="rounded-[24px] border border-cream-line bg-surface p-4">
       <p className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="rounded-md bg-cream px-1.5 py-0.5 font-semibold text-taupe-500">{item.board === 'posts' ? '오늘의 질문' : '자유게시판'}</span>
+        <span className="rounded-md bg-cream px-1.5 py-0.5 font-semibold text-taupe-500">{BOARD_LABEL[item.board]}</span>
         {item.hiddenAt ? (
           <span className="rounded-md bg-peach-200 px-1.5 py-0.5 font-semibold text-cocoa-900">자동으로 가려짐</span>
         ) : (
@@ -223,15 +226,16 @@ function ReportedPost({ item, onResolve }: { item: AdminItem; onResolve: (action
       </p>
       {item.title && <h3 className="mt-2 text-[15px] font-bold break-words text-cocoa-900">{item.title}</h3>}
       {item.topic && <p className="mt-2 text-[13px] text-taupe-500">질문: {item.topic}</p>}
+      {item.parent && <p className="mt-2 truncate text-[13px] text-taupe-500">달린 글: {item.parent}</p>}
       <p className="mt-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-cocoa-900">{item.content}</p>
 
       <div className="mt-3 rounded-2xl bg-cream px-3 py-2.5 text-[13px] text-cocoa-900">
-        <p className="font-semibold">{summarizeReasons(item.reports)}</p>
+        <p className="font-semibold">{summarizeReasons(item.reports, item.board)}</p>
         {memos.length > 0 && (
           <ul className="mt-1.5 space-y-1 text-taupe-500">
             {memos.map((r) => (
               <li key={r.createdAt + r.memo} className="break-words">
-                “{r.memo}” <span className="text-xs">· {reasonLabel(r.reason)}</span>
+                “{r.memo}” <span className="text-xs">· {reasonLabel(r.reason, item.board)}</span>
               </li>
             ))}
           </ul>
@@ -243,7 +247,7 @@ function ReportedPost({ item, onResolve }: { item: AdminItem; onResolve: (action
           {item.hiddenAt ? '다시 보이기' : '문제없음'}
         </Button>
         <Button variant="secondary" onClick={() => onResolve('delete')} className="h-11 flex-1 text-sm text-danger!">
-          글 삭제
+          {item.board === 'comments' ? '댓글 삭제' : '글 삭제'}
         </Button>
       </div>
     </article>

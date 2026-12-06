@@ -140,6 +140,40 @@ describe('관리자 화면', () => {
     confirm.mockRestore();
   });
 
+  it('신고된 댓글은 댓글이라고, 어느 글에 달렸는지 보여 주고 댓글 삭제로 지운다', async () => {
+    const comment: AdminItem = {
+      board: 'comments',
+      id: 'c1',
+      nickname: '댓글러',
+      title: null,
+      topic: null,
+      parent: '시험 끝났어요',
+      content: '나쁜 댓글',
+      createdAt: '2026-12-06T01:00:00.000Z',
+      hiddenAt: '2026-12-06T02:00:00.000Z',
+      reports: [{ reason: 'content', memo: '욕이에요', createdAt: '2026-12-06T01:10:00.000Z' }],
+    };
+    fake.server.items = [comment];
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+    render(<AdminScreen />);
+    await enter('pw');
+
+    const [item] = await screen.findAllByRole('article');
+    expect(item).toHaveTextContent('댓글');
+    expect(item).toHaveTextContent('달린 글: 시험 끝났어요');
+    expect(item).toHaveTextContent('부적절한 댓글 1');
+    expect(item).toHaveTextContent('“욕이에요” · 부적절한 댓글');
+    await userEvent.click(within(item).getByRole('button', { name: '댓글 삭제' }));
+    expect(confirm).toHaveBeenCalledWith('이 댓글을 지울까요? 되돌릴 수 없어요.');
+    expect(fake.rpc).toHaveBeenLastCalledWith('admin_resolve_report', {
+      p_password: 'pw',
+      p_board: 'comments',
+      p_post_id: 'c1',
+      p_action: 'delete',
+    });
+    confirm.mockRestore();
+  });
+
   it('대시보드 탭에서 팀 기기를 뺀 이용 숫자를 본다', async () => {
     render(<AdminScreen />);
     await enter('pw');
