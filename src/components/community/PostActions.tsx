@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { createPortal } from 'react-dom';
-import { ChatCircleIcon, HeartIcon, PaperPlaneRightIcon, TrashIcon, XIcon } from '@phosphor-icons/react';
+import { ChatCircleIcon, HeartIcon, PaperPlaneRightIcon, XIcon } from '@phosphor-icons/react';
 import { Omok } from '@/components/omok/Omok';
 import { Button } from '@/components/ui/Button';
 import { FRIEND_TINTS, FriendAvatar, friendFor } from '@/components/ui/FriendAvatar';
@@ -10,17 +10,40 @@ import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/date';
 import { claimNickname, NICKNAME_TAKEN } from '@/lib/nickname';
-import { addComment, COMMENT_LIMIT, COMMENT_MAX, deleteComment, listComments, validateComment, type PostBoard, type PostComment } from '@/lib/postReactions';
+import {
+  addComment,
+  COMMENT_LIMIT,
+  COMMENT_MAX,
+  deleteComment,
+  likeComment,
+  listComments,
+  unlikeComment,
+  validateComment,
+  type CommentPreview,
+  type PostBoard,
+  type PostComment,
+} from '@/lib/postReactions';
 import { useApp } from '@/lib/storage/useApp';
 import { currentUserId } from '@/lib/supabase/browser';
 import { useSupabase } from '@/lib/supabase/useSupabase';
-import { setCommentCount, usePostReaction } from '@/lib/usePostReactions';
+import { setComments, usePostReaction } from '@/lib/usePostReactions';
 
 type Target = { board: PostBoard; postId: string; ownerId: string };
 
 const HEART = '#e4627d';
+/** 카드의 댓글이 바뀌는 간격과, 바뀔 때 미끄러지는 시간 (룰렛처럼 천천히) */
+export const TICK_MS = 3000;
+const SLIDE_MS = 900;
 
-/** 글 카드 아래 좋아요·댓글 줄. 수가 없을 때는 '좋아요'·'댓글' 글자로 무엇을 누르는지 알려 준다 */
+const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+/** 누를 때만 하트가 살짝 커졌다 돌아온다 (움직임 줄이기 설정이면 그대로) */
+function pop(el: HTMLElement | null) {
+  if (reducedMotion()) return;
+  el?.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
+}
+
+/** 글 카드 아래 좋아요·댓글 줄. 수가 없을 때는 '좋아요'·'댓글' 글자로 무엇을 누르는지 알려 주고, 댓글 버튼 오른쪽에는 댓글이 돌아가며 보인다 */
 export function PostActions({ board, postId, ownerId }: Target) {
   const { available, reaction, toggleLike } = usePostReaction(board, postId);
   const [open, setOpen] = useState(false);
@@ -29,10 +52,7 @@ export function PostActions({ board, postId, ownerId }: Target) {
   const liked = reaction?.liked ?? false;
 
   async function like() {
-    // 누를 때만 하트가 살짝 커졌다 돌아온다 (움직임 줄이기 설정이면 그대로)
-    if (!liked && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      heart.current?.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
-    }
+    if (!liked) pop(heart.current);
     try {
       await toggleLike();
     } catch (error) {
@@ -49,7 +69,7 @@ export function PostActions({ board, postId, ownerId }: Target) {
           disabled={!reaction}
           aria-pressed={liked}
           aria-label={reaction?.likes ? `좋아요 ${reaction.likes}개` : '좋아요'}
-          className="-ml-2 inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-taupe-500 transition-colors active:bg-black/5 disabled:opacity-50"
+          className="-ml-2 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-taupe-500 transition-colors active:bg-black/5 disabled:opacity-50"
         >
           <span ref={heart} className="grid">
             <HeartIcon size={20} weight={liked ? 'fill' : 'regular'} aria-hidden style={liked ? { color: HEART } : undefined} />
@@ -62,16 +82,63 @@ export function PostActions({ board, postId, ownerId }: Target) {
           type="button"
           onClick={() => setOpen(true)}
           aria-label={reaction?.comments ? `댓글 ${reaction.comments}개` : '댓글 쓰기'}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-taupe-500 transition-colors active:bg-black/5"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-taupe-500 transition-colors active:bg-black/5"
         >
           <ChatCircleIcon size={20} aria-hidden />
           <span aria-hidden className="tabular-nums">
             {reaction?.comments ? reaction.comments : '댓글'}
           </span>
         </button>
+        {reaction && reaction.previews.length > 0 && <CommentTicker previews={reaction.previews} onOpen={() => setOpen(true)} />}
       </div>
       {open && <CommentSheet board={board} postId={postId} ownerId={ownerId} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/**
+ * 줄 오른쪽(카드 끝에서 조금 안쪽)에 붙은 댓글 한 줄 (좋아요 많은 순서, 길면 앞부분만). 누르면 댓글 창이 열린다.
+ * 여러 개면 3초마다 룰렛처럼 지금 댓글이 아래로 내려가고 다음 댓글이 위에서 내려온다 (움직임 줄이기 설정이면 바로 바뀐다).
+ * 계속 바뀌는 글이라 화면 읽기 프로그램에는 숨기고, 댓글은 댓글 버튼으로 연다
+ */
+function CommentTicker({ previews, onOpen }: { previews: CommentPreview[]; onOpen: () => void }) {
+  const [tick, setTick] = useState(0);
+  const incoming = useRef<HTMLSpanElement>(null);
+  const outgoing = useRef<HTMLSpanElement>(null);
+  const count = previews.length;
+
+  useEffect(() => {
+    if (count < 2) return;
+    const timer = setInterval(() => setTick((t) => t + 1), TICK_MS);
+    return () => clearInterval(timer);
+  }, [count]);
+
+  // 새 줄이 그려지기 전에 움직임을 건다 (그려진 뒤에 걸면 한 번 깜빡인다)
+  useLayoutEffect(() => {
+    if (tick === 0 || reducedMotion()) return;
+    const timing = { duration: SLIDE_MS, easing: 'cubic-bezier(0.45, 0, 0.55, 1)', fill: 'both' } as const;
+    incoming.current?.animate?.([{ transform: 'translateY(-100%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], timing);
+    outgoing.current?.animate?.([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(100%)', opacity: 0 }], timing);
+  }, [tick]);
+
+  const current = previews[tick % count];
+  const previous = tick > 0 && count > 1 && !reducedMotion() ? previews[(tick - 1) % count] : null;
+
+  return (
+    <button type="button" tabIndex={-1} aria-hidden onClick={onOpen} className="relative ml-3 h-9 min-w-0 flex-1 overflow-hidden text-right">
+      {previous && <TickerLine key={`out-${tick}`} ref={outgoing} preview={previous} state="out" />}
+      <TickerLine key={`in-${tick}`} ref={incoming} preview={current} state="in" />
+    </button>
+  );
+}
+
+function TickerLine({ preview, state, ref }: { preview: CommentPreview; state: 'in' | 'out'; ref: Ref<HTMLSpanElement> }) {
+  return (
+    <span ref={ref} data-ticker={state} className="absolute inset-0 flex items-center justify-end pr-4">
+      <span className="max-w-full truncate text-[13px] text-cocoa-900">
+        <span className="font-bold">{preview.nickname}</span> {preview.content}
+      </span>
+    </span>
   );
 }
 
@@ -86,6 +153,7 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
   const [attempt, setAttempt] = useState(0);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const liking = useRef(new Set<string>());
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
 
@@ -112,11 +180,11 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // 카드의 댓글 수도 이 목록에 맞춘다 (다 못 불러왔으면 그대로)
-  const count = state.status === 'ready' ? state.comments.length : null;
+  // 카드의 댓글 수와 돌아가며 보여 줄 댓글도 이 목록에 맞춘다 (다 못 불러왔으면 그대로)
+  const loaded = state.status === 'ready' ? state.comments : null;
   useEffect(() => {
-    if (count !== null && count < COMMENT_LIMIT) setCommentCount(board, postId, count);
-  }, [board, postId, count]);
+    if (loaded && loaded.length < COMMENT_LIMIT) setComments(board, postId, loaded);
+  }, [board, postId, loaded]);
 
   // 쓰는 칸은 내용에 맞춰 네 줄까지 늘어난다
   useEffect(() => {
@@ -126,8 +194,12 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
     el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
   }, [text]);
 
-  const comments = state.status === 'ready' ? state.comments : [];
+  const comments = loaded ?? [];
   const valid = Boolean(nickname) && validateComment(text) === null;
+
+  function update(change: (list: PostComment[]) => PostComment[]) {
+    setState((s) => (s.status === 'ready' ? { status: 'ready', comments: change(s.comments) } : s));
+  }
 
   async function submit() {
     if (!supabase || !nickname || !valid || sending || state.status !== 'ready') return;
@@ -138,10 +210,8 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
         toast(NICKNAME_TAKEN, { tone: 'error' });
         return;
       }
-      const comment = await addComment(supabase, board, postId, { nickname, content: text });
-      // 처음 쓰는 게스트는 이때 익명 계정이 생긴다
-      setMyId(comment.userId);
-      setState((s) => (s.status === 'ready' ? { status: 'ready', comments: [...s.comments, comment] } : s));
+      const comment = await addComment(supabase, board, postId, { nickname, content: text }, ownerId);
+      update((list) => [...list, comment]);
       setText('');
       requestAnimationFrame(() => list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }));
     } catch (error) {
@@ -152,12 +222,31 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
   }
 
   async function remove(comment: PostComment) {
-    if (!supabase || state.status !== 'ready' || !window.confirm('이 댓글을 지울까요?')) return;
+    if (!supabase || !window.confirm('이 댓글을 지울까요?')) return;
     try {
       await deleteComment(supabase, comment.id);
-      setState((s) => (s.status === 'ready' ? { status: 'ready', comments: s.comments.filter((c) => c.id !== comment.id) } : s));
+      update((list) => list.filter((c) => c.id !== comment.id));
     } catch (error) {
       toast(error instanceof Error ? error.message : '댓글을 지우지 못했어요.', { tone: 'error' });
+    }
+  }
+
+  /** 댓글 하트: 누르자마자 바꾸고, 서버에서 실패하면 되돌린다 */
+  async function like(comment: PostComment) {
+    if (!supabase || liking.current.has(comment.id)) return;
+    const on = !comment.liked;
+    const set = (want: boolean) =>
+      update((list) => list.map((c) => (c.id === comment.id && c.liked !== want ? { ...c, liked: want, likes: Math.max(0, c.likes + (want ? 1 : -1)) } : c)));
+    liking.current.add(comment.id);
+    set(on);
+    try {
+      if (on) await likeComment(supabase, comment.id);
+      else await unlikeComment(supabase, comment.id);
+    } catch (error) {
+      set(!on);
+      toast(error instanceof Error ? error.message : '좋아요를 누르지 못했어요.', { tone: 'error' });
+    } finally {
+      liking.current.delete(comment.id);
     }
   }
 
@@ -189,10 +278,15 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
     );
   else
     body = (
-      <ul className="space-y-4 py-2">
+      <ul className="space-y-4 py-3">
         {comments.map((comment) => (
           <li key={comment.id}>
-            <CommentRow comment={comment} byOwner={comment.userId === ownerId} canDelete={myId !== null && (comment.userId === myId || ownerId === myId)} onDelete={() => remove(comment)} />
+            <CommentRow
+              comment={comment}
+              canDelete={comment.mine || (myId !== null && ownerId === myId)}
+              onDelete={() => remove(comment)}
+              onLike={() => like(comment)}
+            />
           </li>
         ))}
       </ul>
@@ -205,7 +299,7 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
       <div className="relative flex h-[min(78dvh,640px)] w-full max-w-[480px] flex-col rounded-t-[28px] bg-bg motion-safe:animate-[omok-pop_0.22s_ease-out] sm:rounded-[28px]">
         <header className="flex items-center justify-between gap-3 border-b border-cream-line px-5 pt-4 pb-3">
           <h2 className="text-lg font-bold text-cocoa-900">
-            댓글 {state.status === 'ready' && comments.length > 0 && <span className="text-taupe-500 tabular-nums">{comments.length}</span>}
+            댓글 {comments.length > 0 && <span className="text-taupe-500 tabular-nums">{comments.length}</span>}
           </h2>
           <button type="button" aria-label="닫기" onClick={onClose} className="-mr-2 grid size-9 shrink-0 place-items-center rounded-xl text-taupe-500 active:bg-black/5">
             <XIcon size={20} aria-hidden />
@@ -264,9 +358,24 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
   );
 }
 
-/** 댓글 한 줄: 이름(글쓴이면 표시)·시간, 내용. 내 댓글과 내 글에 달린 댓글은 지울 수 있다 */
-function CommentRow({ comment, byOwner, canDelete, onDelete }: { comment: PostComment; byOwner: boolean; canDelete: boolean; onDelete: () => void }) {
+/**
+ * 댓글 한 줄: 이름(글쓴이면 표시), 내용, 아래에 시간과 지우기, 오른쪽에 하트.
+ * 내 댓글과 내 글에 달린 댓글은 지울 수 있다
+ */
+function CommentRow({
+  comment,
+  canDelete,
+  onDelete,
+  onLike,
+}: {
+  comment: PostComment;
+  canDelete: boolean;
+  onDelete: () => void;
+  onLike: () => void;
+}) {
   const friend = friendFor(comment.nickname);
+  const heart = useRef<HTMLSpanElement>(null);
+
   return (
     <article className="flex gap-3">
       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full" style={{ background: FRIEND_TINTS[friend] }}>
@@ -275,18 +384,33 @@ function CommentRow({ comment, byOwner, canDelete, onDelete }: { comment: PostCo
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-[13px]">
           <span className="truncate font-bold text-cocoa-900">{comment.nickname}</span>
-          {byOwner && <span className="shrink-0 rounded-md bg-leaf-600/15 px-1.5 py-0.5 text-[11px] font-semibold text-leaf-600">글쓴이</span>}
-          <time dateTime={comment.createdAt} className="shrink-0 text-xs text-taupe-500">
-            {timeAgo(comment.createdAt)}
-          </time>
+          {comment.byAuthor && <span className="shrink-0 rounded-md bg-leaf-600/15 px-1.5 py-0.5 text-[11px] font-semibold text-leaf-600">글쓴이</span>}
         </p>
         <p className="mt-0.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-cocoa-900">{comment.content}</p>
+        <p className="mt-1 flex items-center gap-3 text-xs text-taupe-500">
+          <time dateTime={comment.createdAt}>{timeAgo(comment.createdAt)}</time>
+          {canDelete && (
+            <button type="button" aria-label="댓글 지우기" onClick={onDelete} className="-my-1 py-1 font-semibold active:text-cocoa-900">
+              지우기
+            </button>
+          )}
+        </p>
       </div>
-      {canDelete && (
-        <button type="button" aria-label="댓글 지우기" onClick={onDelete} className="-mr-2 grid size-8 shrink-0 place-items-center rounded-full text-taupe-500 active:bg-black/5">
-          <TrashIcon size={16} aria-hidden />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => {
+          if (!comment.liked) pop(heart.current);
+          onLike();
+        }}
+        aria-pressed={comment.liked}
+        aria-label={comment.likes ? `댓글 좋아요 ${comment.likes}개` : '댓글 좋아요'}
+        className="-mr-2 flex w-9 shrink-0 flex-col items-center gap-0.5 self-start rounded-xl pt-1 pb-1 text-taupe-500 active:bg-black/5"
+      >
+        <span ref={heart} className="grid">
+          <HeartIcon size={16} weight={comment.liked ? 'fill' : 'regular'} aria-hidden style={comment.liked ? { color: HEART } : undefined} />
+        </span>
+        {comment.likes > 0 && <span className="text-[11px] tabular-nums">{comment.likes}</span>}
+      </button>
     </article>
   );
 }

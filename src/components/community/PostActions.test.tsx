@@ -1,9 +1,9 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Toaster } from '@/components/ui/Toast';
-import type { PostComment, Reaction } from '@/lib/postReactions';
+import type { CommentPreview, PostComment, Reaction } from '@/lib/postReactions';
 import { getBrowserStore } from '@/lib/storage/useApp';
-import { PostActions } from './PostActions';
+import { PostActions, TICK_MS } from './PostActions';
 
 /** 지금 계정(me)만 있는 가짜 Supabase. 서버에 묻는 일은 아래 postReactions 흉내가 한다 */
 const fake = vi.hoisted(() => ({
@@ -27,17 +27,28 @@ vi.mock('@/lib/postReactions', async (importOriginal) => ({
   listComments: vi.fn(async () => []),
   addComment: vi.fn(),
   deleteComment: vi.fn(async () => {}),
+  likeComment: vi.fn(async () => {}),
+  unlikeComment: vi.fn(async () => {}),
 }));
 
 const lib = await import('@/lib/postReactions');
 const nickname = await import('@/lib/nickname');
+
+const reaction = (likes: number, comments: number, previews: CommentPreview[] = []): Reaction => ({ likes, comments, liked: false, previews });
 
 /** 글마다 서버가 돌려줄 수 */
 function serverHas(reactions: Record<string, Reaction>) {
   vi.mocked(lib.fetchReactions).mockImplementation(async (_s, _board, ids) => new Map(ids.flatMap((id) => (reactions[id] ? [[id, reactions[id]]] : []))));
 }
 
-const comment = (id: string, userId: string, nickname: string, content: string): PostComment => ({ id, userId, nickname, content, createdAt: new Date().toISOString() });
+let minute = 0;
+function comment(id: string, nickname: string, content: string, more: Partial<PostComment> = {}): PostComment {
+  minute += 1;
+  return { id, nickname, content, createdAt: new Date(Date.UTC(2026, 11, 6, 0, minute)).toISOString(), likes: 0, liked: false, mine: false, byAuthor: false, ...more };
+}
+
+/** 카드 댓글 줄에서 지금 보이는(들어오는) 댓글 */
+const tickerNow = (container: HTMLElement) => container.querySelector('[data-ticker="in"]')?.textContent;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -46,7 +57,7 @@ beforeEach(() => {
 
 describe('글의 좋아요·댓글', () => {
   it('수가 없으면 글자로, 있으면 수로 보여 준다. 같은 차례의 카드들은 한 번에 묻는다', async () => {
-    serverHas({ a1: { likes: 0, comments: 0, liked: false }, a2: { likes: 3, comments: 2, liked: false } });
+    serverHas({ a1: reaction(0, 0), a2: reaction(3, 2) });
     render(
       <>
         <PostActions board="free_posts" postId="a1" ownerId="someone" />
@@ -62,7 +73,7 @@ describe('글의 좋아요·댓글', () => {
   });
 
   it('하트는 누르자마자 바뀌고, 다시 누르면 취소된다', async () => {
-    serverHas({ b1: { likes: 1, comments: 0, liked: false } });
+    serverHas({ b1: reaction(1, 0) });
     render(<PostActions board="posts" postId="b1" ownerId="someone" />);
 
     await userEvent.click(await screen.findByRole('button', { name: '좋아요 1개' }));
@@ -76,7 +87,7 @@ describe('글의 좋아요·댓글', () => {
   });
 
   it('서버에서 실패하면 하트를 되돌리고 알려 준다', async () => {
-    serverHas({ c1: { likes: 0, comments: 0, liked: false } });
+    serverHas({ c1: reaction(0, 0) });
     vi.mocked(lib.likePost).mockRejectedValueOnce(new Error('지워진 글이에요.'));
     render(
       <>
@@ -89,10 +100,47 @@ describe('글의 좋아요·댓글', () => {
     expect(screen.getByRole('button', { name: '좋아요' })).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('댓글 버튼 오른쪽에 댓글이 하나씩 보이고, 3초마다 다음 댓글로 바뀐다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serverHas({ t1: reaction(0, 2, [{ id: 'k1', nickname: '새벽감성', content: '고생했어요' }, { id: 'k2', nickname: '구름빵', content: '푹 쉬어요' }]) });
+      const { container } = render(<PostActions board="free_posts" postId="t1" ownerId="someone" />);
+      await waitFor(() => expect(tickerNow(container)).toBe('새벽감성 고생했어요'));
+
+      act(() => vi.advanceTimersByTime(TICK_MS));
+      expect(tickerNow(container)).toBe('구름빵 푹 쉬어요');
+      // 나가는 댓글은 아래로 내려가며 사라진다
+      expect(container.querySelector('[data-ticker="out"]')).toHaveTextContent('새벽감성 고생했어요');
+
+      act(() => vi.advanceTimersByTime(TICK_MS));
+      expect(tickerNow(container)).toBe('새벽감성 고생했어요');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('댓글이 하나면 바뀌지 않고, 없으면 줄도 없다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serverHas({ u1: reaction(0, 1, [{ id: 'k1', nickname: '토끼풀', content: '좋아요' }]), u2: reaction(0, 0) });
+      const { container } = render(
+        <>
+          <PostActions board="posts" postId="u1" ownerId="someone" />
+          <PostActions board="posts" postId="u2" ownerId="someone" />
+        </>,
+      );
+      await waitFor(() => expect(tickerNow(container)).toBe('토끼풀 좋아요'));
+      act(() => vi.advanceTimersByTime(TICK_MS * 2));
+      expect(container.querySelectorAll('[data-ticker]')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('댓글 창: 글쓴이 표시, 내 댓글만 지우기, 쓴 댓글은 목록 끝과 카드 수에 바로 더해진다', async () => {
-    serverHas({ d1: { likes: 0, comments: 2, liked: false } });
-    vi.mocked(lib.listComments).mockResolvedValueOnce([comment('k1', 'owner', '글주인', '고마워요'), comment('k2', 'me', '동글이', '힘내요')]);
-    vi.mocked(lib.addComment).mockResolvedValueOnce(comment('k3', 'me', '동글이', '저도 그래요'));
+    serverHas({ d1: reaction(0, 2) });
+    vi.mocked(lib.listComments).mockResolvedValueOnce([comment('k1', '글주인', '고마워요', { byAuthor: true }), comment('k2', '동글이', '힘내요', { mine: true })]);
+    vi.mocked(lib.addComment).mockResolvedValueOnce(comment('k3', '동글이', '저도 그래요', { mine: true }));
     render(<PostActions board="free_posts" postId="d1" ownerId="owner" />);
 
     await userEvent.click(await screen.findByRole('button', { name: '댓글 2개' }));
@@ -107,15 +155,31 @@ describe('글의 좋아요·댓글', () => {
     await userEvent.type(within(sheet).getByRole('textbox', { name: '댓글 쓰기' }), '  저도 그래요 ');
     await userEvent.click(send);
 
-    expect(lib.addComment).toHaveBeenCalledWith(fake.client, 'free_posts', 'd1', { nickname: '동글이', content: '  저도 그래요 ' });
+    expect(lib.addComment).toHaveBeenCalledWith(fake.client, 'free_posts', 'd1', { nickname: '동글이', content: '  저도 그래요 ' }, 'owner');
     expect(await within(sheet).findByText('저도 그래요')).toBeInTheDocument();
     expect(within(sheet).getByRole('textbox', { name: '댓글 쓰기' })).toHaveValue('');
     expect(screen.getByRole('button', { name: '댓글 3개' })).toBeInTheDocument();
   });
 
+  it('댓글 하트를 누르면 바로 수가 늘고, 카드에 보이는 댓글이 좋아요 많은 순서로 바뀐다', async () => {
+    serverHas({ h1: reaction(0, 2, [{ id: 'k1', nickname: '먼저', content: '첫 댓글' }, { id: 'k2', nickname: '나중', content: '둘째 댓글' }]) });
+    vi.mocked(lib.listComments).mockResolvedValueOnce([comment('k1', '먼저', '첫 댓글'), comment('k2', '나중', '둘째 댓글')]);
+    const { container } = render(<PostActions board="posts" postId="h1" ownerId="someone" />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '댓글 2개' }));
+    const sheet = screen.getByRole('dialog', { name: '댓글' });
+    const rows = await within(sheet).findAllByRole('article');
+    await userEvent.click(within(rows[1]).getByRole('button', { name: '댓글 좋아요' }));
+
+    expect(lib.likeComment).toHaveBeenCalledWith(fake.client, 'k2');
+    expect(within(rows[1]).getByRole('button', { name: '댓글 좋아요 1개' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(sheet).getByRole('button', { name: '닫기' }));
+    expect(tickerNow(container)).toBe('나중 둘째 댓글');
+  });
+
   it('내 글이면 남이 단 댓글도 지울 수 있고, 지우면 카드 수가 줄어든다', async () => {
-    serverHas({ e1: { likes: 0, comments: 1, liked: false } });
-    vi.mocked(lib.listComments).mockResolvedValueOnce([comment('m1', 'someone', '지나가던', '별로네요')]);
+    serverHas({ e1: reaction(0, 1) });
+    vi.mocked(lib.listComments).mockResolvedValueOnce([comment('m1', '지나가던', '별로네요')]);
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<PostActions board="posts" postId="e1" ownerId="me" />);
 
@@ -129,7 +193,7 @@ describe('글의 좋아요·댓글', () => {
   });
 
   it('다른 사람이 쓰는 이름이면 올리지 않는다', async () => {
-    serverHas({ f1: { likes: 0, comments: 0, liked: false } });
+    serverHas({ f1: reaction(0, 0) });
     vi.mocked(nickname.claimNickname).mockResolvedValueOnce('taken');
     render(
       <>
@@ -148,7 +212,7 @@ describe('글의 좋아요·댓글', () => {
   });
 
   it('댓글 창을 눌러도 바깥 창(지난 질문·내 기록)이 눌린 것으로 번지지 않는다', async () => {
-    serverHas({ g1: { likes: 0, comments: 0, liked: false } });
+    serverHas({ g1: reaction(0, 0) });
     const outside = vi.fn();
     render(
       <div onClick={outside}>
@@ -167,5 +231,20 @@ describe('댓글 확인', () => {
     expect(lib.validateComment('   ')).toBe('댓글을 적어 주세요.');
     expect(lib.validateComment('가'.repeat(lib.COMMENT_MAX))).toBeNull();
     expect(lib.validateComment('가'.repeat(lib.COMMENT_MAX + 1))).toBe(`댓글은 ${lib.COMMENT_MAX}자까지예요.`);
+  });
+
+  it('카드에 보일 댓글은 좋아요 많은 순서, 같으면 먼저 쓴 순서로 5개까지, 앞부분 80자만', () => {
+    const list = [
+      comment('a', '가', '하나'),
+      comment('b', '나', '둘', { likes: 2 }),
+      comment('c', '다', '셋', { likes: 2 }),
+      comment('d', '라', '넷'),
+      comment('e', '마', '다섯', { likes: 1 }),
+      comment('f', '바', '여섯'),
+      comment('g', '사', '긴'.repeat(100)),
+    ];
+    const previews = lib.previewsOf(list);
+    expect(previews.map((p) => p.id)).toEqual(['b', 'c', 'e', 'a', 'd']);
+    expect(lib.previewsOf([list[6]])[0].content).toHaveLength(80);
   });
 });

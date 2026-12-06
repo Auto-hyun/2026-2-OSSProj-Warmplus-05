@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchReactions, likePost, unlikePost, type PostBoard, type Reaction } from '@/lib/postReactions';
+import { fetchReactions, likePost, previewsOf, unlikePost, type PostBoard, type PostComment, type Reaction } from '@/lib/postReactions';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 
 /**
@@ -125,11 +125,11 @@ async function toggle(supabase: SupabaseClient, board: PostBoard, id: string): P
   }
 }
 
-/** 댓글 창에서 댓글을 불러오거나 쓰고 지운 뒤: 카드의 댓글 수를 맞춘다 */
-export function setCommentCount(board: PostBoard, id: string, count: number) {
+/** 댓글 창에서 댓글을 다 불러오거나 쓰고 지우고 좋아요한 뒤: 카드의 댓글 수와 돌아가며 보여 줄 댓글을 맞춘다 */
+export function setComments(board: PostBoard, id: string, comments: PostComment[]) {
   const key = keyOf(board, id);
   touched.set(key, ++clock);
-  patch(key, (r) => ({ ...r, comments: count }));
+  patch(key, (r) => ({ ...r, comments: comments.length, previews: previewsOf(comments) }));
 }
 
 /** 글 하나의 좋아요·댓글 수. 화면에 나올 때마다 서버에 새로 묻는다 (그동안은 전에 받은 수) */
