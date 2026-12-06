@@ -5,6 +5,7 @@ import type { Post } from '@/lib/community';
 import { timeAgo } from '@/lib/date';
 import { isOurSongUrl } from '@/lib/music/pool';
 import { sharedSongRef } from '@/lib/songs';
+import { PostActions } from './PostActions';
 
 /** 커뮤니티 글 한 개 (Figma 카드): 이름·시간, 오목이가 건넨 주제, 내용, 배경음악 */
 export function PostCard({ post, right }: { post: Post; right?: ReactNode }) {
@@ -44,6 +45,7 @@ export function PostCard({ post, right }: { post: Post; right?: ReactNode }) {
           <PlayButton track={{ title: post.bgm.title, url: post.bgm.url, song: sharedSongRef(post.bgm.songId, post.bgm.url) }} size="sm" tone="line" />
         </div>
       )}
+      <PostActions board="posts" postId={post.id} ownerId={post.userId} />
     </article>
   );
 }
