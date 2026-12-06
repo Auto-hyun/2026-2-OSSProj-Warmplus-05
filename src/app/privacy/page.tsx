@@ -43,6 +43,11 @@ const STORED: { when: string; what: string; where: string }[] = [
     where: '서버(Supabase)에 저장하고, 편지 링크를 받은 사람만 볼 수 있어요.',
   },
   {
+    when: '노래를 그 자리에서 작곡할 때',
+    what: '고른 감정 단어나 심리테스트 유형으로 지은 곡 제목과 음악 스타일 설명',
+    where: '작곡 서비스(sunoapi.org)에 보내 곡을 만들고, 완성한 곡 파일과 작곡 기록(성공·실패)은 서버(Supabase)에 저장해요. 누가 만들었는지는 보내지도, 작곡 기록에 남기지도 않아요.',
+  },
+  {
     when: '노래에 좋아요를 누를 때',
     what: '좋아요한 노래, 누른 사람을 구분하는 계정 번호',
     where: '서버(Supabase)에 저장해요. Music Top 10에는 노래별 좋아요 수만 보여요.',
@@ -65,10 +70,11 @@ const STORED: { when: string; what: string; where: string }[] = [
 ];
 
 const PROCESSORS: { name: string; job: string; place: string }[] = [
-  { name: 'Supabase', job: '커뮤니티 글과 댓글, 편지, 좋아요와 올린 노래, 닉네임 명단, 계정 기록, 이용 통계 저장', place: '일본(도쿄)' },
+  { name: 'Supabase', job: '커뮤니티 글과 댓글, 편지, 좋아요와 올린 노래, 그 자리에서 작곡한 곡 파일과 작곡 기록, 닉네임 명단, 계정 기록, 이용 통계 저장', place: '일본(도쿄)' },
   { name: 'Vercel', job: '웹 서비스 운영', place: '미국 등' },
   { name: 'Google', job: '방문 통계 (Google Analytics)', place: '미국 등' },
   { name: 'Anthropic', job: '오목이 대화의 답 만들기 (Claude API)', place: '미국' },
+  { name: 'sunoapi', job: '노래 작곡 (sunoapi.org, 곡 제목과 음악 스타일 설명만 보내요)', place: '미국' },
   { name: '카카오', job: '카카오 로그인', place: '대한민국' },
 ];
 
@@ -140,6 +146,7 @@ export default function PrivacyPage() {
             <li>좋아요: 취소할 때까지</li>
             <li>댓글: 직접 지우거나 글이 지워질 때까지</li>
             <li>올린 노래와 작곡가 이름: 서비스를 운영하는 동안 보관하고, 운영이 끝나면 지워요</li>
+            <li>그 자리에서 작곡한 곡 파일과 작곡 기록: 서비스를 운영하는 동안 보관하고, 운영이 끝나면 지워요</li>
             <li>닉네임 명단: 이미 올린 글의 이름과 겹치지 않게, 이름을 바꿔도 서비스를 운영하는 동안 보관하고 운영이 끝나면 지워요</li>
             <li>이용 통계: 서비스를 운영하는 동안 보관하고, 운영이 끝나면 지워요</li>
             <li>브라우저에 저장된 기록: 브라우저 데이터를 지우면 사라져요</li>
