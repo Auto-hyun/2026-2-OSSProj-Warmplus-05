@@ -2,6 +2,8 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AudioProvider, useAudio } from '@/components/audio/AudioProvider';
 import { Outcome } from '@/components/create/Outcome';
+import { toast } from '@/components/ui/Toast';
+import { SONG_TITLE_MAX } from '@/lib/storage/store';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { MeButton } from './MeButton';
 import { MySongs } from './MySongs';
@@ -11,6 +13,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
 }));
 vi.mock('@/lib/supabase/useSupabase', () => ({ useSupabase: () => null }));
+vi.mock('@/components/ui/Toast', () => ({ toast: vi.fn() }));
 
 const store = getBrowserStore();
 
@@ -51,6 +54,7 @@ beforeEach(() => {
   for (const song of store.getState().songs) store.removeSong(song.id);
   store.dismissOutcome();
   localStorage.removeItem('omok:new-songs-seen');
+  vi.mocked(toast).mockClear();
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
@@ -163,6 +167,32 @@ describe('내 노래 이름 바꾸기', () => {
     await userEvent.type(name, '아침 산책{Enter}');
 
     expect(nowPlaying()).toBe('아침 산책');
+  });
+
+  it('이름을 그대로 두고 저장하면 알림 없이 닫는다 (지금 규칙보다 긴 예전 이름도)', async () => {
+    const long = '가'.repeat(SONG_TITLE_MAX + 5);
+    saved('a', long, 'sad-3');
+    renderSongs();
+
+    await userEvent.click(screen.getByRole('button', { name: `${long} 더 보기` }));
+    await userEvent.click(screen.getByRole('button', { name: '이름 바꾸기' }));
+    await userEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(toast).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox', { name: '노래 이름' })).not.toBeInTheDocument();
+    expect(store.getState().songs[0].title).toBe(long);
+  });
+
+  it('방금 만든 노래도 이름을 그대로 두고 저장하면 알림 없이 닫는다', async () => {
+    const long = '나'.repeat(SONG_TITLE_MAX + 5);
+    compose('f', long, 'calm-3');
+    renderSongs();
+
+    await userEvent.click(screen.getByRole('button', { name: `${long} 이름 바꾸기` }));
+    await userEvent.click(screen.getByRole('button', { name: '이름 저장' }));
+
+    expect(toast).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox', { name: '노래 이름' })).not.toBeInTheDocument();
   });
 });
 

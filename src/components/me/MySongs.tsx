@@ -85,7 +85,9 @@ export function MySongs() {
     e.preventDefault();
     if (!editing) return;
     const title = editing.title.trim();
-    if (store.renameSong(editing.id, title).ok) {
+    // 이름을 그대로 두면 그냥 닫는다 (지금 규칙보다 긴 예전 이름도 그대로 둘 수 있게)
+    if (title === songs?.find((s) => s.id === editing.id)?.title) setEditing(null);
+    else if (store.renameSong(editing.id, title).ok) {
       // 듣고 있는 노래면 구슬 플레이어 이름도 바꾼다
       audio.rename(editing.id, title);
       setEditing(null);

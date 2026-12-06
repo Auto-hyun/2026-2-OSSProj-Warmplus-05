@@ -30,7 +30,9 @@ export function SongRow({ song }: { song: Song }) {
     e.preventDefault();
     if (editing === null) return;
     const title = editing.trim();
-    if (store.renameSong(song.id, title).ok) {
+    // 이름을 그대로 두면 그냥 닫는다 (지금 규칙보다 긴 예전 이름도 그대로 둘 수 있게)
+    if (title === song.title) setEditing(null);
+    else if (store.renameSong(song.id, title).ok) {
       // 듣고 있는 노래면 구슬 플레이어 이름도 바꾼다
       audio.rename(song.id, title);
       setEditing(null);
