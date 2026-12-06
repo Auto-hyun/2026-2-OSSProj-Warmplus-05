@@ -171,32 +171,62 @@ export function AdminScreen() {
                 {dashboard ? <AdminDashboardView data={dashboard} /> : !error && <p className="py-12 text-center text-sm text-taupe-500">불러오는 중…</p>}
               </>
             ) : (
-              <>
-                <p className="pt-2 text-[15px] font-bold text-cocoa-900">
-                  처리할 신고 <span className="text-leaf-600">{items.length}</span>건
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-taupe-500">신고가 3건 모인 글은 자동으로 가려지고 맨 위에 올라와요.</p>
-                {error && (
-                  <p role="alert" className="mt-2 text-sm text-danger">
-                    {error}
-                  </p>
-                )}
-                {items.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-taupe-500">처리할 신고가 없어요.</p>
-                ) : (
-                  <ul className="mt-4 space-y-3">
-                    {items.map((item) => (
-                      <li key={item.id}>
-                        <ReportedPost item={item} onResolve={(action) => resolve(item, action)} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
+              <ReportQueue items={items} error={error} onResolve={resolve} />
             )}
           </>
         )}
       </div>
+    </>
+  );
+}
+
+/** 신고 탭: 처리할 신고 수, 글·댓글 하위 탭(각각 몇 건인지), 고른 쪽의 신고 목록 (가려진 것이 먼저) */
+function ReportQueue({ items, error, onResolve }: { items: AdminItem[]; error: string | null; onResolve: (item: AdminItem, action: 'keep' | 'delete') => void }) {
+  const [kind, setKind] = useState<'posts' | 'comments'>('posts');
+  const posts = items.filter((i) => i.board !== 'comments');
+  const comments = items.filter((i) => i.board === 'comments');
+  const shown = kind === 'posts' ? posts : comments;
+
+  return (
+    <>
+      <p className="pt-2 text-[15px] font-bold text-cocoa-900">
+        처리할 신고 <span className="text-leaf-600">{items.length}</span>건
+      </p>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <div role="tablist" aria-label="신고 종류" className="mt-3 flex gap-1">
+        {(
+          [
+            ['posts', '글', posts.length],
+            ['comments', '댓글', comments.length],
+          ] as const
+        ).map(([id, label, count]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={kind === id}
+            onClick={() => setKind(id)}
+            className={`h-9 rounded-full px-4 text-sm font-semibold ${kind === id ? 'bg-leaf-600/15 text-leaf-600' : 'text-taupe-500 active:bg-black/5'}`}
+          >
+            {label} <span className="tabular-nums">{count}</span>
+          </button>
+        ))}
+      </div>
+      {shown.length === 0 ? (
+        <p className="py-12 text-center text-sm text-taupe-500">처리할 {kind === 'posts' ? '글' : '댓글'} 신고가 없어요.</p>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {shown.map((item) => (
+            <li key={item.id}>
+              <ReportedPost item={item} onResolve={(action) => onResolve(item, action)} />
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

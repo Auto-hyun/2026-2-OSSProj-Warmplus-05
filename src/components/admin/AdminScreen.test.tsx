@@ -158,6 +158,7 @@ describe('관리자 화면', () => {
     render(<AdminScreen />);
     await enter('pw');
 
+    await userEvent.click(await screen.findByRole('tab', { name: '댓글 1' }));
     const [item] = await screen.findAllByRole('article');
     expect(item).toHaveTextContent('댓글');
     expect(item).toHaveTextContent('달린 글: 시험 끝났어요');
@@ -172,6 +173,26 @@ describe('관리자 화면', () => {
       p_action: 'delete',
     });
     confirm.mockRestore();
+  });
+
+  it('신고 탭은 글과 댓글로 나뉘고, 각각 몇 건인지 보인다', async () => {
+    const comment: AdminItem = { ...visible, board: 'comments', id: 'c2', title: null, topic: null, parent: '오늘 기분은?', content: '댓글 내용' };
+    fake.server.items = [hidden, comment, visible];
+    render(<AdminScreen />);
+    await enter('pw');
+
+    expect(await screen.findByRole('tab', { name: '글 2' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/처리할 신고/)).toHaveTextContent('처리할 신고 3건');
+    expect(screen.queryByText('신고가 3건 모인 글은 자동으로 가려지고 맨 위에 올라와요.')).toBeNull();
+    expect(screen.getAllByRole('article').map((a) => a.textContent)).toEqual([expect.stringContaining('가려진 글'), expect.stringContaining('보이는 글')]);
+
+    await userEvent.click(screen.getByRole('tab', { name: '댓글 1' }));
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('article')).toHaveTextContent('댓글 내용');
+
+    await userEvent.click(within(screen.getByRole('article')).getByRole('button', { name: '문제없음' }));
+    expect(await screen.findByText('처리할 댓글 신고가 없어요.')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '댓글 0' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('대시보드 탭에서 팀 기기를 뺀 이용 숫자를 본다', async () => {
