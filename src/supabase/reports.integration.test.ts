@@ -5,9 +5,10 @@
  * SUPABASE_TEST_URL=http://127.0.0.1:54321 SUPABASE_TEST_KEY=<publishable key> SUPABASE_TEST_SECRET=<secret key> npx vitest run supabase/reports
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { loadReportQueue, resolveReport, type AdminItem } from '@/lib/admin';
+import { loadReportQueue, loadSongTasks, resolveReport, type AdminItem, type AdminSongTasks } from '@/lib/admin';
 import { createPost, listPosts } from '@/lib/community';
 import { createFreePost, listFreePosts, listMyFreePosts } from '@/lib/freeBoard';
+import { songLog } from '@/lib/music/taskLog';
 import { addComment, listComments } from '@/lib/postReactions';
 import { reportPost } from '@/lib/reports';
 
@@ -142,5 +143,99 @@ describe.skipIf(!url || !key || !secret)('신고와 관리자 화면 (Supabase �
 
     await team.rpc('admin_set_password', { p_password: PASSWORD });
     expect((await loadReportQueue(visitor, PASSWORD)).status).toBe('ok');
+  });
+});
+
+/**
+ * 20261206230000_live_songs.sql의 작곡 기록(song_tasks)과 관리자 화면 작곡 탭 시험.
+ * 관리자 비밀번호의 틀린 횟수·잠금은 DB에 하나뿐이라, 비밀번호를 쓰는 시험은 이 파일에 모아 차례로 돌린다 (파일끼리는 동시에 돈다)
+ */
+describe.skipIf(!url || !key || !secret)('작곡 기록과 관리자 화면의 작곡 탭 (Supabase 연결)', () => {
+  // 건너뛸 때도 describe 본문은 실행되므로, 연결은 시험 직전에 만든다
+  let team: SupabaseClient;
+  let visitor: SupabaseClient;
+  const sad = { kind: 'words' as const, mood: 'sad' as const, card: 'sad-jazz', variation: 'v-duo', style: 'instrumental, no vocals, blue slow jazz ballad' };
+
+  async function tasks(): Promise<AdminSongTasks> {
+    const result = await loadSongTasks(visitor, PASSWORD);
+    if (result.status !== 'ok') throw new Error(`작곡 기록을 열지 못함: ${result.status}`);
+    return result;
+  }
+
+  beforeAll(async () => {
+    team = newClient(secret!);
+    visitor = newClient();
+    const { error } = await team.rpc('admin_set_password', { p_password: PASSWORD });
+    if (error) throw error;
+  });
+  beforeEach(() => {
+    // 서버(작곡 API)가 쓰는 설정
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', url!);
+    vi.stubEnv('SUPABASE_SECRET_KEY', secret!);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('서버가 남긴 기록이 관리자 화면에 보인다: 오늘 맡긴 수, 완성·실패 수, 실패한 까닭', async () => {
+    const run = crypto.randomUUID();
+    const before = await tasks();
+    const log = songLog();
+
+    await log.started({ ...sad, taskId: `${run}-ok` });
+    await log.done(`${run}-ok`);
+    await log.started({ ...sad, taskId: `${run}-bad` });
+    await log.failed(`${run}-bad`, '곡을 끝까지 만들지 못했어요.', `GENERATE_AUDIO_FAILED ${run}`);
+    await log.rejected({ ...sad, kind: 'test', mood: 'angry', card: null, reason: 'Suno 크레딧이 부족해요. 충전한 뒤 다시 해 주세요.', detail: `Suno 응답 코드 429 ${run}` });
+    await log.started({ ...sad, taskId: `${run}-wait` });
+
+    const after = await tasks();
+    expect(after.today.total - before.today.total).toBe(4);
+    expect(after.today.done - before.today.done).toBe(1);
+    expect(after.today.failed - before.today.failed).toBe(2);
+    expect(after.today.composing - before.today.composing).toBe(1);
+    expect(after.week.total - before.week.total).toBe(4);
+
+    const mine = after.failures.filter((f) => f.detail?.endsWith(run));
+    expect(mine).toEqual([
+      { at: expect.any(String), kind: 'test', mood: 'angry', card: null, reason: 'Suno 크레딧이 부족해요. 충전한 뒤 다시 해 주세요.', detail: `Suno 응답 코드 429 ${run}` },
+      { at: expect.any(String), kind: 'words', mood: 'sad', card: 'sad-jazz', reason: '곡을 끝까지 만들지 못했어요.', detail: `GENERATE_AUDIO_FAILED ${run}` },
+    ]);
+    // 최근 작업: 가장 최근 것이 앞 (방금 맡겨 만드는 중인 것)
+    expect(after.recent[0]).toMatchObject({ kind: 'words', mood: 'sad', card: 'sad-jazz', variation: 'v-duo', state: 'composing', seconds: null });
+  });
+
+  it('이미 곡을 준 작업은 뒤늦은 실패 확인이 덮어쓰지 않는다', async () => {
+    const taskId = `${crypto.randomUUID()}-late`;
+    const log = songLog();
+    await log.started({ ...sad, taskId });
+    await log.done(taskId);
+    await log.failed(taskId, '5분 안에 곡이 완성되지 않았어요.', null);
+
+    const { data } = await team.from('song_tasks').select('status, reason').eq('task_id', taskId);
+    expect(data).toEqual([{ status: 'done', reason: null }]);
+  });
+
+  it('맡긴 지 10분이 넘도록 만드는 중인 작업은 끝을 확인하지 못한 것(left)으로 센다', async () => {
+    const taskId = `${crypto.randomUUID()}-left`;
+    const before = await tasks();
+    const { error } = await team.from('song_tasks').insert({ ...sad, task_id: taskId, status: 'composing', created_at: new Date(Date.now() - 11 * 60_000).toISOString() });
+    expect(error).toBeNull();
+
+    const after = await tasks();
+    expect(after.week.left - before.week.left).toBe(1);
+    expect(after.week.composing - before.week.composing).toBe(0);
+  });
+
+  it('방문자는 작곡 기록을 읽거나 쓸 수 없다', async () => {
+    const guest = newClient();
+    await guest.auth.signInAnonymously();
+    for (const client of [visitor, guest]) {
+      const read = await client.from('song_tasks').select('id').limit(1);
+      expect(read.error !== null || read.data?.length === 0).toBe(true);
+      expect((await client.from('song_tasks').insert({ ...sad, status: 'done' })).error).not.toBeNull();
+    }
+  });
+
+  it('비밀번호가 틀리면 작곡 기록을 주지 않는다', async () => {
+    expect(await loadSongTasks(visitor, 'nope')).toEqual({ status: 'wrong' });
   });
 });

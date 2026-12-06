@@ -87,3 +87,42 @@ export function summarizeReasons(reports: AdminReport[], board?: ReportBoard): s
     .map(([label, n]) => `${label} ${n}`)
     .join(' · ');
 }
+
+type SongTaskCounts = {
+  total: number;
+  done: number;
+  failed: number;
+  composing: number;
+  /** 맡긴 지 10분이 넘도록 만드는 중: 화면을 닫아 끝을 확인하지 못한 작업 */
+  left: number;
+};
+
+/** 작곡 탭: 실시간 작곡 기록 (20261206230000_live_songs.sql). 누가 만들었는지는 기록에 없다 */
+export type AdminSongTasks = {
+  today: SongTaskCounts;
+  /** 오늘까지 7일 */
+  week: SongTaskCounts;
+  /** 최근 7일에 완성한 곡이 걸린 평균 시간(초). 완성한 곡이 없으면 null */
+  seconds: number | null;
+  /** 최근 실패 30건, 최근 것이 앞. 실패한 작곡은 곡 풀 노래로 대신 줬다 */
+  failures: { at: string; kind: 'words' | 'test'; mood: string; card: string | null; reason: string | null; detail: string | null }[];
+  /** 최근 작업 20건, 최근 것이 앞 */
+  recent: {
+    at: string;
+    kind: 'words' | 'test';
+    mood: string;
+    card: string | null;
+    variation: string | null;
+    state: 'composing' | 'done' | 'failed' | 'left';
+    seconds: number | null;
+  }[];
+};
+
+export async function loadSongTasks(
+  supabase: SupabaseClient,
+  password: string,
+): Promise<({ status: 'ok' } & AdminSongTasks) | { status: AdminDenied }> {
+  const { data, error } = await supabase.rpc('admin_song_tasks', { p_password: password });
+  if (error) throw new Error('작곡 기록을 불러오지 못했어요.');
+  return data;
+}

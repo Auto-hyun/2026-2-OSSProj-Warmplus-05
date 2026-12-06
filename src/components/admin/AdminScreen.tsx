@@ -5,16 +5,29 @@ import { ArrowClockwiseIcon, LockSimpleIcon } from '@phosphor-icons/react';
 import { AppBar } from '@/components/layout/AppBar';
 import { Button } from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
-import { ADMIN_DENIED_MESSAGE, loadDashboard, loadReportQueue, resolveReport, summarizeReasons, type AdminDashboard, type AdminItem } from '@/lib/admin';
+import {
+  ADMIN_DENIED_MESSAGE,
+  loadDashboard,
+  loadReportQueue,
+  loadSongTasks,
+  resolveReport,
+  summarizeReasons,
+  type AdminDashboard,
+  type AdminItem,
+  type AdminSongTasks,
+} from '@/lib/admin';
 import { timeAgo } from '@/lib/date';
+import type { MusicMode } from '@/lib/music/types';
 import { reasonLabel } from '@/lib/reports';
 import { useSupabase } from '@/lib/supabase/useSupabase';
 import { AdminDashboardView } from './AdminDashboardView';
+import { AdminSongsView } from './AdminSongsView';
 
 /**
  * 숨은 관리자 화면: 마음 마을 왼쪽 위 나무 아래 큰 돌을 세 번 누르면 온다.
  * 비밀번호를 넣으면 신고가 들어온 글을 보고 '문제없음'(가렸던 글은 다시 보임) 또는 '글 삭제'로 처리한다.
  * 대시보드 탭에서는 이용 기록(events)을 모은 숫자를 본다 (팀 기기는 뺌).
+ * 작곡 탭에서는 실시간 작곡이 켜져 있는지와 성공·실패 기록, 실패한 까닭을 본다.
  * 비밀번호는 서버가 매번 확인하고, 화면에서는 메모리에만 둔다 (새로고침하거나 잠그면 다시 넣는다)
  */
 export function AdminScreen() {
@@ -24,13 +37,15 @@ export function AdminScreen() {
   const [items, setItems] = useState<AdminItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<'reports' | 'dashboard'>('reports');
+  const [tab, setTab] = useState<'reports' | 'dashboard' | 'songs'>('reports');
   const [dashboard, setDashboard] = useState<AdminDashboard | null>(null);
+  const [songs, setSongs] = useState<{ tasks: AdminSongTasks; mode: MusicMode | null } | null>(null);
 
   function lock(message: string | null = null) {
     setPassword(null);
     setItems([]);
     setDashboard(null);
+    setSongs(null);
     setError(message);
   }
 
@@ -68,6 +83,27 @@ export function AdminScreen() {
     }
   }
 
+  async function openSongs(pass: string) {
+    if (!supabase || busy) return;
+    setTab('songs');
+    setBusy(true);
+    setError(null);
+    try {
+      // 지금 서버가 실시간 작곡을 하는지는 작곡 API가 안다. 알아내지 못해도 기록은 보여 준다
+      const mode = fetch('/api/songs')
+        .then((res) => res.json())
+        .then((body: { mode?: MusicMode }) => body.mode ?? null)
+        .catch(() => null);
+      const result = await loadSongTasks(supabase, pass);
+      if (result.status === 'ok') setSongs({ tasks: result, mode: await mode });
+      else lock(ADMIN_DENIED_MESSAGE[result.status]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '작곡 기록을 불러오지 못했어요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function resolve(item: AdminItem, action: 'keep' | 'delete') {
     if (!supabase || !password) return;
     const target = item.board === 'comments' ? '댓글' : '글';
@@ -95,7 +131,7 @@ export function AdminScreen() {
               <button
                 type="button"
                 aria-label="새로고침"
-                onClick={() => (tab === 'dashboard' ? openDashboard(password) : load(password))}
+                onClick={() => (tab === 'dashboard' ? openDashboard(password) : tab === 'songs' ? openSongs(password) : load(password))}
                 disabled={busy}
                 className="grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5"
               >
@@ -147,6 +183,7 @@ export function AdminScreen() {
                 [
                   ['reports', '신고'],
                   ['dashboard', '대시보드'],
+                  ['songs', '작곡'],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -154,7 +191,11 @@ export function AdminScreen() {
                   type="button"
                   role="tab"
                   aria-selected={tab === id}
-                  onClick={() => (id === 'dashboard' ? (dashboard ? setTab(id) : openDashboard(password)) : setTab(id))}
+                  onClick={() => {
+                    if (id === 'dashboard' && !dashboard) void openDashboard(password);
+                    else if (id === 'songs' && !songs) void openSongs(password);
+                    else setTab(id);
+                  }}
                   className={`h-10 flex-1 rounded-full text-sm font-semibold ${tab === id ? 'bg-leaf-600 text-white' : 'text-taupe-500'}`}
                 >
                   {label}
@@ -169,6 +210,19 @@ export function AdminScreen() {
                   </p>
                 )}
                 {dashboard ? <AdminDashboardView data={dashboard} /> : !error && <p className="py-12 text-center text-sm text-taupe-500">불러오는 중…</p>}
+              </>
+            ) : tab === 'songs' ? (
+              <>
+                {error && (
+                  <p role="alert" className="mt-2 text-sm text-danger">
+                    {error}
+                  </p>
+                )}
+                {songs ? (
+                  <AdminSongsView data={songs.tasks} mode={songs.mode} />
+                ) : (
+                  !error && <p className="py-12 text-center text-sm text-taupe-500">불러오는 중…</p>
+                )}
               </>
             ) : (
               <ReportQueue items={items} error={error} onResolve={resolve} />
