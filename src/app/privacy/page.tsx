@@ -28,6 +28,16 @@ const STORED: { when: string; what: string; where: string }[] = [
     where: '서버(Supabase)에 저장하고 운영진만 봐요. 신고가 여럿 모인 글은 운영진이 확인할 때까지 가려져요. 누가 신고했는지는 글쓴이에게 알리지 않아요.',
   },
   {
+    when: '커뮤니티 글에 댓글을 쓸 때',
+    what: '닉네임, 댓글 내용, 쓴 사람을 구분하는 계정 번호',
+    where: '서버(Supabase)에 저장하고, 누구나 볼 수 있어요. 글쓴이는 자기 글에 달린 댓글을 지울 수 있어요.',
+  },
+  {
+    when: '커뮤니티 글에 좋아요를 누를 때',
+    what: '좋아요한 글, 누른 사람을 구분하는 계정 번호',
+    where: '서버(Supabase)에 저장해요. 글에는 좋아요 수만 보이고, 누가 눌렀는지는 보이지 않아요.',
+  },
+  {
     when: '편지를 보낼 때',
     what: '받는 사람·보내는 사람 이름, 편지 내용, 같이 보낸 노래, 보낸 사람을 구분하는 계정 번호',
     where: '서버(Supabase)에 저장하고, 편지 링크를 받은 사람만 볼 수 있어요.',
@@ -55,7 +65,7 @@ const STORED: { when: string; what: string; where: string }[] = [
 ];
 
 const PROCESSORS: { name: string; job: string; place: string }[] = [
-  { name: 'Supabase', job: '커뮤니티 글, 편지, 좋아요와 올린 노래, 닉네임 명단, 계정 기록, 이용 통계 저장', place: '일본(도쿄)' },
+  { name: 'Supabase', job: '커뮤니티 글과 댓글, 편지, 좋아요와 올린 노래, 닉네임 명단, 계정 기록, 이용 통계 저장', place: '일본(도쿄)' },
   { name: 'Vercel', job: '웹 서비스 운영', place: '미국 등' },
   { name: 'Google', job: '방문 통계 (Google Analytics)', place: '미국 등' },
   { name: 'Anthropic', job: '오목이 대화의 답 만들기 (Claude API)', place: '미국' },
@@ -128,6 +138,7 @@ export default function PrivacyPage() {
             <li>커뮤니티 글, 보낸 편지: 직접 지울 때까지</li>
             <li>신고 기록: 신고한 글이 지워질 때까지</li>
             <li>좋아요: 취소할 때까지</li>
+            <li>댓글: 직접 지우거나 글이 지워질 때까지</li>
             <li>올린 노래와 작곡가 이름: 서비스를 운영하는 동안 보관하고, 운영이 끝나면 지워요</li>
             <li>닉네임 명단: 이미 올린 글의 이름과 겹치지 않게, 이름을 바꿔도 서비스를 운영하는 동안 보관하고 운영이 끝나면 지워요</li>
             <li>이용 통계: 서비스를 운영하는 동안 보관하고, 운영이 끝나면 지워요</li>
@@ -141,6 +152,7 @@ export default function PrivacyPage() {
             <li>쓴 글은 홈 오른쪽 위 &lsquo;내 기록&rsquo;의 &lsquo;내가 쓴 글&rsquo;에서 하나씩 지울 수 있어요.</li>
             <li>보낸 편지는 온기 우체국의 &lsquo;보낸 편지&rsquo;에서 지울 수 있고, 지우면 링크로도 볼 수 없어요.</li>
             <li>좋아요는 하트를 다시 누르면 취소돼요.</li>
+            <li>댓글은 댓글 창에서 내 댓글 옆 휴지통을 눌러 지울 수 있어요.</li>
             <li>카카오 계정 연결 끊기나 탈퇴는 아래로 문의해 주세요.</li>
           </ul>
         </Section>
