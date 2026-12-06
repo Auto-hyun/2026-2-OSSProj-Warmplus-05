@@ -217,7 +217,8 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
       const comment = await addComment(supabase, board, postId, { nickname, content: text }, ownerId);
       update((list) => [...list, comment]);
       setText('');
-      requestAnimationFrame(() => list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }));
+      // 새 댓글이 보이게 목록 끝으로 (scrollTo가 없는 환경이면 건너뛴다)
+      requestAnimationFrame(() => list.current?.scrollTo?.({ top: list.current.scrollHeight, behavior: 'smooth' }));
     } catch (error) {
       toast(error instanceof Error ? error.message : '댓글을 올리지 못했어요.', { tone: 'error' });
     } finally {
