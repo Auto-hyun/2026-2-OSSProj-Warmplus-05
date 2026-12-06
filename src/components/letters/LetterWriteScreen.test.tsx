@@ -73,6 +73,24 @@ describe('편지 쓰기', () => {
     expect(screen.getByLabelText('내용')).toHaveValue('');
   });
 
+  it('실시간으로 만든 노래도 같이 보낼 노래로 고를 수 있다', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abc.supabase.co');
+    const url = 'https://abc.supabase.co/storage/v1/object/public/songs/live-sad-3f2a-77b1.mp3';
+    store.addPending({ taskId: 'live-1', title: '우울의 노래', source: { kind: 'words', words: ['gloom'] }, mode: 'suno' });
+    store.completePending('live-1', [{ id: '3f2a-77b1', audioUrl: url, duration: 120, temporary: false }]);
+    store.setSongSaved('3f2a-77b1', true);
+    renderScreen();
+
+    await userEvent.type(screen.getByLabelText('받는 사람'), '민지');
+    await userEvent.type(screen.getByLabelText('내용'), '안녕');
+    await userEvent.type(screen.getByLabelText('보내는 사람'), '동현');
+    await userEvent.click(screen.getByRole('radio', { name: /우울의 노래/ }));
+    await userEvent.click(screen.getByRole('button', { name: '보내기' }));
+
+    await waitFor(() => expect(sendLetter).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ song: { title: '우울의 노래', url, songId: 'song-1' } })));
+    vi.unstubAllEnvs();
+  });
+
   it('만든 노래가 없으면 노래 없이 보낸다', async () => {
     renderScreen();
     await userEvent.type(screen.getByLabelText('받는 사람'), '민지');

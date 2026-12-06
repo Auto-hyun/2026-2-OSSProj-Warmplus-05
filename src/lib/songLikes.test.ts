@@ -18,6 +18,21 @@ describe('Music Top 10 순위 (toRanking)', () => {
     ]);
   });
 
+  it('실시간으로 만든 곡도 순위에 든다: 저장소 주소와 곡 이름에 담긴 감정을 붙인다', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://abc.supabase.co');
+    expect(toRanking([row('live-angry-3f2a-77b1', { likes: 3 })])).toEqual([
+      {
+        id: 'id-live-angry-3f2a-77b1',
+        song: { file: 'live-angry-3f2a-77b1', url: 'https://abc.supabase.co/storage/v1/object/public/songs/live-angry-3f2a-77b1.mp3', mood: 'angry' },
+        title: '우울과 외로움의 노래',
+        maker: '달빛토끼',
+        likes: 3,
+        mine: false,
+      },
+    ]);
+    vi.unstubAllEnvs();
+  });
+
   it('곡 풀에 없는 곡은 빼고, 몇 곡을 보여 줄지는 화면에 맡긴다', () => {
     const rows = [row('sad-99', { likes: 9 }), ...Array.from({ length: 12 }, (_, i) => row(`happy-${i + 1}`, { likes: 5 }))];
     const ranking = toRanking(rows);

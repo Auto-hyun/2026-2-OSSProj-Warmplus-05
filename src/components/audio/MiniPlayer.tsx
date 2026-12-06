@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { hidesTabBar } from '@/components/layout/TabBar';
 import { getMood } from '@/data/moods';
 import { cn } from '@/lib/cn';
-import { poolSongAt } from '@/lib/music/pool';
+import { knownSongAt } from '@/lib/music/pool';
 import { useAudio, type PlayableTrack } from './AudioProvider';
 import { LikeButton } from './LikeButton';
 import { PlayButton } from './PlayButton';
@@ -34,7 +34,7 @@ const TRASH_RADIUS = 48;
 
 type Drag = { startX: number; startY: number; dx: number; dy: number; moved: boolean; overTrash: boolean };
 
-/** 곡 감정 색 구슬 (곡 풀 밖의 곡은 평온 구슬). 재생 중에는 천천히 돌고, 멈추면 그 자리에 선다 */
+/** 곡 감정 색 구슬: 곡 풀 노래와 실시간으로 만든 곡은 그 감정, 그 밖의 곡은 평온 구슬. 재생 중에는 천천히 돌고, 멈추면 그 자리에 선다 */
 function MarblePlayer({ track, overTabs }: { track: PlayableTrack; overTabs: boolean }) {
   const { playing, stop } = useAudio();
   const [open, setOpen] = useState(false);
@@ -47,7 +47,7 @@ function MarblePlayer({ track, overTabs }: { track: PlayableTrack; overTabs: boo
   const justDragged = useRef(false);
   // 놓은 순간 구슬이 있던 화면 위치: 가장자리로 붙을 때 그 자리에서 미끄러져 가게
   const releasedAt = useRef<DOMRect | null>(null);
-  const pool = poolSongAt(track.url);
+  const pool = knownSongAt(track.url);
   const left = spot.side === 'left';
 
   // 펼친 채로 바깥을 누르면 다시 구슬만

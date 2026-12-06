@@ -1,6 +1,7 @@
 import type { MoodId } from '@/data/moods';
 import { SAMPLE_SONGS } from '@/data/samples';
 import { getWord, type EmotionWord } from '@/data/words';
+import { liveSongAt, liveSongOf } from './live';
 import { wordsTitle } from './prompt';
 import { dominantMood, SAMPLE_URL, WORD_POOLS } from './sample';
 
@@ -34,6 +35,22 @@ export function poolSong(file: string): PoolSong | undefined {
 export function poolSongAt(url: string): PoolSong | undefined {
   const file = SAMPLE_URL.exec(url)?.[1];
   return file ? POOL.get(file) : undefined;
+}
+
+/**
+ * 좋아요·순위·글·편지에서 가리킬 수 있는 곡: 곡 풀 노래이거나, 실시간으로 만들어 저장소에 옮겨 둔 곡 (lib/music/live.ts).
+ * file이 서버(shared_songs.file, letters.song)에 남는 값이다: 곡 풀은 'sad-3', 실시간 곡은 'live-sad-{곡 id}'
+ */
+export type KnownSong = { file: string; url: string; mood: MoodId };
+
+/** 서버에 남은 값(file)으로 찾기. 모르는 곡이면 undefined */
+export function knownSong(file: string): KnownSong | undefined {
+  return POOL.get(file) ?? liveSongOf(file);
+}
+
+/** 곡 주소로 찾기. 곡 풀도 저장소의 실시간 곡도 아니면 undefined */
+export function knownSongAt(url: string): KnownSong | undefined {
+  return poolSongAt(url) ?? liveSongAt(url);
 }
 
 /**

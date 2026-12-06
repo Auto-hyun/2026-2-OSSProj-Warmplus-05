@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { poolSong, poolSongAt } from '@/lib/music/pool';
+import { knownSong, knownSongAt } from '@/lib/music/pool';
 import { currentUserId, ensureUserId } from '@/lib/supabase/browser';
 
 /**
@@ -55,12 +55,12 @@ export function validateLetter(letter: NewLetter): string | null {
   if (length(letter.content) > LETTER_CONTENT_MAX) return `내용은 ${LETTER_CONTENT_MAX}자까지예요.`;
   if (length(letter.from) < 1) return '보내는 사람을 적어 주세요.';
   if (length(letter.from) > LETTER_NAME_MAX) return `보내는 사람은 ${LETTER_NAME_MAX}자까지예요.`;
-  if (letter.song && !poolSongAt(letter.song.url)) return '이 노래는 편지에 담을 수 없어요.';
+  if (letter.song && !knownSongAt(letter.song.url)) return '이 노래는 편지에 담을 수 없어요.';
   return null;
 }
 
 function toLetter(row: LetterRow): Letter {
-  const song = row.song && row.song_title ? poolSong(row.song) : undefined;
+  const song = row.song && row.song_title ? knownSong(row.song) : undefined;
   return {
     id: row.id,
     to: row.to_name,
@@ -82,7 +82,7 @@ export async function sendLetter(supabase: SupabaseClient, letter: NewLetter): P
       to_name: letter.to.trim(),
       from_name: letter.from.trim(),
       content: letter.content.trim(),
-      song: letter.song ? poolSongAt(letter.song.url)!.file : null,
+      song: letter.song ? knownSongAt(letter.song.url)!.file : null,
       song_title: letter.song ? Array.from(letter.song.title.trim()).slice(0, SONG_TITLE_MAX).join('') : null,
       song_id: letter.song?.songId ?? null,
     })
