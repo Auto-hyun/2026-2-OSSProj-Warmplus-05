@@ -1,5 +1,6 @@
 import { createLiveTask } from '@/lib/music/live';
 import { musicMode } from '@/lib/music/mode';
+import { songBucket, STORAGE_STOP_BYTES, storedBytes } from '@/lib/music/persist';
 import { isSongSource, songRequestFor } from '@/lib/music/prompt';
 import { createSampleTask, ownedSampleFiles, pickSampleSong, SAMPLE_DELAY_MS, sampleCandidates } from '@/lib/music/sample';
 import { pickStyle, recentStyles } from '@/lib/music/style';
@@ -43,6 +44,20 @@ export async function POST(request: Request) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
   if (!allow(ip)) {
     await log.rejected({ ...info, card: null, variation: null, style: null, reason: '한 사람이 10분에 6곡 넘게 만들었어요.', detail: null });
+    return fromPool();
+  }
+
+  const used = await storedBytes(songBucket());
+  if (used !== null && used >= STORAGE_STOP_BYTES) {
+    const mb = (bytes: number) => `${Math.round(bytes / 1_000_000)}MB`;
+    await log.rejected({
+      ...info,
+      card: null,
+      variation: null,
+      style: null,
+      reason: `저장 공간이 ${mb(STORAGE_STOP_BYTES)}까지 차서 실시간 작곡을 멈췄어요.`,
+      detail: `지금 ${mb(used)} 사용 중 (무료 요금제 1GB)`,
+    });
     return fromPool();
   }
 

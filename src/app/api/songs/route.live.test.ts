@@ -12,7 +12,13 @@ const log = vi.hoisted(() => ({
   failed: vi.fn(async () => {}),
 }));
 /** Supabase 저장소(songs 버킷) 대신 */
-const storage = vi.hoisted(() => ({ uploadError: null as Error | null, uploaded: [] as string[] }));
+const storage = vi.hoisted(() => ({
+  uploadError: null as Error | null,
+  uploaded: [] as string[],
+  /** 이미 쌓인 파일들 (크기만) */
+  files: [] as { metadata: { size: number } }[],
+  listError: null as Error | null,
+}));
 
 vi.mock('@/lib/music/taskLog', () => ({ songLog: () => log }));
 vi.mock('@/lib/music/persist', async (importOriginal) => {
@@ -23,6 +29,8 @@ vi.mock('@/lib/music/persist', async (importOriginal) => {
       return { error: storage.uploadError };
     },
     getPublicUrl: (path) => ({ data: { publicUrl: `https://abc.supabase.co/storage/v1/object/public/songs/${path}` } }),
+    list: async (_prefix, { limit, offset }) =>
+      storage.listError ? { data: null, error: storage.listError } : { data: storage.files.slice(offset, offset + limit), error: null },
   };
   return { ...(await importOriginal<typeof import('@/lib/music/persist')>()), songBucket: () => bucket };
 });
@@ -76,7 +84,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(fakeFetch));
   vi.spyOn(console, 'error').mockImplementation(() => {});
   Object.assign(suno, { create: { code: 200, msg: 'success', data: { taskId: 'task-1' } }, record: { status: 'PENDING' }, down: false, sent: [] });
-  Object.assign(storage, { uploadError: null, uploaded: [] });
+  Object.assign(storage, { uploadError: null, uploaded: [], files: [], listError: null });
   Object.values(log).forEach((fn) => fn.mockClear());
 });
 afterEach(() => {
@@ -157,6 +165,35 @@ describe('실시간 작곡 맡기기 (POST /api/songs)', () => {
     expect(seventh.mode).toBe('sample');
     expect(suno.sent).toHaveLength(6);
     expect(log.rejected).toHaveBeenCalledWith(expect.objectContaining({ kind: 'words', mood: 'sad', reason: '한 사람이 10분에 6곡 넘게 만들었어요.' }));
+  });
+
+  it('저장소가 900MB까지 차면 Suno에 맡기지 않고 곡 풀 노래를 주고 기록한다 (무료 1GB를 넘기면 프로젝트 전체가 막힐 수 있다)', async () => {
+    storage.files = [{ metadata: { size: 600_000_000 } }, { metadata: { size: 300_000_000 } }];
+
+    const body = await (await post({ source: sadness })).json();
+
+    expect(body.mode).toBe('sample');
+    expect(suno.sent).toEqual([]);
+    expect(log.rejected).toHaveBeenCalledWith({
+      kind: 'words',
+      mood: 'sad',
+      card: null,
+      variation: null,
+      style: null,
+      reason: '저장 공간이 900MB까지 차서 실시간 작곡을 멈췄어요.',
+      detail: '지금 900MB 사용 중 (무료 요금제 1GB)',
+    });
+  });
+
+  it('900MB 아래면 그대로 Suno에 맡긴다', async () => {
+    storage.files = [{ metadata: { size: 899_999_999 } }];
+    expect((await (await post({ source: sadness })).json()).mode).toBe('suno');
+  });
+
+  it('저장소 크기를 읽지 못해도 작곡은 막지 않는다', async () => {
+    storage.listError = new Error('storage down');
+    expect((await (await post({ source: sadness })).json()).mode).toBe('suno');
+    expect(log.rejected).not.toHaveBeenCalled();
   });
 
   it('곡 풀 노래로 대신 받겠다고 하면(fallback) Suno에 맡기지 않고, 기다리지 않아도 되는 곡 풀 노래를 준다', async () => {

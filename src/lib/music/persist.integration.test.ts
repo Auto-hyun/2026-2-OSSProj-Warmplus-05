@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { songBucket, storeSong } from './persist';
+import { songBucket, storedBytes, storeSong } from './persist';
 
 const url = process.env.SUPABASE_TEST_URL;
 const secret = process.env.SUPABASE_TEST_SECRET;
@@ -40,5 +40,19 @@ describe.skipIf(!url || !secret)('storeSong (Supabase 저장소)', () => {
     } finally {
       server.close();
     }
+  });
+
+  it('storedBytes: 곡을 하나 올리면 그 파일 크기만큼 늘어난다 (실제 목록이 파일마다 크기를 준다)', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', url!);
+    vi.stubEnv('SUPABASE_SECRET_KEY', secret!);
+    const bucket = songBucket()!;
+    const mp3 = readFileSync('public/samples/calm-2.mp3');
+
+    const before = await storedBytes(bucket);
+    expect(before).toEqual(expect.any(Number));
+    const { error } = await bucket.upload(`live-calm-test-${Date.now()}.mp3`, new Uint8Array(mp3).buffer, { contentType: 'audio/mpeg', upsert: true });
+    expect(error).toBeNull();
+
+    expect(await storedBytes(bucket)).toBe(before! + mp3.length);
   });
 });

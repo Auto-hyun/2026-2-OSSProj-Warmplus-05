@@ -21,7 +21,7 @@
 | `reports` | 이야기 광장 신고: 오늘의 질문(`post_id`) 또는 자유게시판(`free_post_id`) 글, 또는 댓글(`comment_id`), 이유(부적절한 닉네임·부적절한 글·광고·도배·개인정보 노출·기타), 적은 내용(선택), 관리자가 '문제없음'으로 처리한 시각(`resolved_at`). 한 사람이 한 글·댓글에 한 번. 처리하지 않은 신고가 3건 모이면 그 글·댓글의 `hidden_at`을 채워 쓴 사람 말고는 못 보게 가림 | 직접 읽고 쓰지 못함. `report_post(게시판, 글 id, 이유, 내용)`로만 신고 (댓글은 게시판 `comments`, 댓글 id). 숨은 관리자 화면(`/admin`, 지도 왼쪽 위 큰 돌을 세 번)은 `admin_report_queue(비밀번호)`로 보고 `admin_resolve_report(비밀번호, 게시판, 글 id, keep/delete)`로 처리. 신고한 사람은 관리자 화면에도 나오지 않음 |
 | `private.admin_settings`, `private.admin_failures` | 관리자 비밀번호 해시(bcrypt)와 틀린 시각. 10분 안에 5번 틀리면 10분 동안 맞는 비밀번호도 막음 | API로 열리지 않는 스키마. 팀이 SQL Editor에서 `select admin_set_password('비밀번호');`로 정하고 바꿈 (잠김도 풀림) |
 
-저장소(Storage) `songs` 버킷에는 실시간으로 만든 곡 파일(`live-{감정}-{Suno 곡 id}.mp3`)을 둔다: Suno 쪽 곡 주소는 두 주쯤 뒤에 사라져서 작곡 API가 완성곡을 받아 옮긴다. 주소를 아는 누구나 듣고, 서버(비밀 키)만 올린다. 곡 풀 노래는 저장소가 아니라 앱에 든 파일(`src/public/samples/`)이다.
+저장소(Storage) `songs` 버킷에는 실시간으로 만든 곡 파일(`live-{감정}-{Suno 곡 id}.mp3`)을 둔다: Suno 쪽 곡 주소는 두 주쯤 뒤에 사라져서 작곡 API가 완성곡을 받아 옮긴다. 주소를 아는 누구나 듣고, 서버(비밀 키)만 올린다. 곡 풀 노래는 저장소가 아니라 앱에 든 파일(`src/public/samples/`)이다. 무료 요금제 저장 공간이 1GB라서, 이 버킷이 900MB까지 차면 작곡 API가 실시간 작곡을 멈추고 곡 풀 노래만 준다 (작곡 탭에 까닭이 남음).
 
 오목이 대화와 오목이 메모는 서버에 저장하지 않는다 (기기에만). 카카오 회원 기록을 언제 어떻게 맞추는지는 `kakao-login.md`의 '기록 맞추기'. 사용자에게 보여 주는 안내는 `/privacy`(`src/app/privacy/page.tsx`)이고, 저장하는 데이터가 바뀌면 같이 고친다.
 
