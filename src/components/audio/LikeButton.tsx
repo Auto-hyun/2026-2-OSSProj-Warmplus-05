@@ -3,6 +3,7 @@
 import { HeartIcon } from '@phosphor-icons/react';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
+import { isSharedNewcomer } from '@/lib/sharedTest';
 import type { SongRef } from '@/lib/songLikes';
 import { useSongLikes } from '@/lib/useSongLikes';
 
@@ -21,6 +22,11 @@ export function LikeButton({ song, title, count }: Props) {
   const on = likes.liked(song);
 
   async function toggle() {
+    // 공유 링크·게스트로 온 사람: 좋아요는 카카오로 로그인하고
+    if (isSharedNewcomer()) {
+      toast('좋아요는 카카오로 로그인하고 누를 수 있어요.');
+      return;
+    }
     try {
       await likes.toggle(song);
     } catch (error) {

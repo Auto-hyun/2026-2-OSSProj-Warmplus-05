@@ -410,10 +410,18 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
         <ResultDetails test={test} result={result} />
       </Body>
       {/* 아래 고정 버튼(또는 재생 구슬) 자리만큼 비워서, 끝까지 내리면 다시 하기·그림 저장이 가려지지 않는다 */}
-      <div aria-hidden className={bottom === 'start' ? 'h-[112px]' : 'h-[84px]'} />
+      <div aria-hidden className={bottom === 'start' ? 'h-[124px]' : 'h-[84px]'} />
       {/* 결과를 읽는 동안 늘 화면 아래에 보이는 버튼 */}
       {bottom && (
-        <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[480px] bg-gradient-to-t from-bg via-bg/95 to-bg/0 px-6 pt-5 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+        <div
+          className={cn(
+            'fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[480px] px-6 pb-[calc(env(safe-area-inset-bottom)+16px)]',
+            // 안내 문구가 있는 카카오 로그인 자리는 뒤 글씨와 겹치지 않게 바탕을 채우고, 그 위로만 흐리게 이어 준다
+            bottom === 'start'
+              ? 'bg-bg pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-bg before:to-bg/0'
+              : 'bg-gradient-to-t from-bg via-bg/95 to-bg/0 pt-5',
+          )}
+        >
           {bottom === 'make' ? (
             <button type="button" onClick={makeSong} className={primary}>
               이 유형으로 노래 만들기

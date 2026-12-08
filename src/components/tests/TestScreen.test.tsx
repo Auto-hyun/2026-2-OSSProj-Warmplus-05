@@ -364,6 +364,10 @@ describe('심리테스트: 결과와 함께 나오는 노래', () => {
     act(() => vi.advanceTimersByTime(700));
     expect(screen.getByText('더 많은 심리테스트는 로그인하고 만나 볼 수 있어요')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '카카오 로그인' })).toBeInTheDocument();
+
+    // 노래 저장은 로그인하고: 눌러도 저장하지 않는다
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(store.getState().songs.find((s) => s.saved)).toBeUndefined();
   });
 
   it('카카오로 처음 가입해 하는 첫 테스트는 노래까지 받은 뒤 아래 버튼으로 홈에 간다', async () => {

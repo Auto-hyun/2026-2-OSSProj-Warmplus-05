@@ -14,6 +14,7 @@ import { track } from '@/lib/events';
 import { songRequestFor } from '@/lib/music/prompt';
 import type { MusicMode, SongSource } from '@/lib/music/types';
 import { canShareSong } from '@/lib/sharedSong';
+import { isSharedNewcomer } from '@/lib/sharedTest';
 import { ownSongRef } from '@/lib/songs';
 import type { PendingSong, Song } from '@/lib/storage/types';
 import { useStore } from '@/lib/storage/useApp';
@@ -149,6 +150,11 @@ export function ResultSong({ song }: { song: Song }) {
   const shareable = canShareSong(song);
 
   function toggleSaved() {
+    // 공유 링크·게스트로 온 사람: 저장은 카카오로 로그인하고 (아래 카카오 로그인 버튼)
+    if (isSharedNewcomer()) {
+      toast('노래 저장은 카카오로 로그인하고 할 수 있어요.');
+      return;
+    }
     store.setSongSaved(song.id, !song.saved);
     if (!song.saved) track('song_save');
     toast(song.saved ? '저장을 취소했어요.' : '내 기록의 내 노래에 저장했어요!');
