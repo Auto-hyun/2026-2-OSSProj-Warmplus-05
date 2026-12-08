@@ -37,12 +37,8 @@ const PICKS = 3;
 const CANDIDATES = 9;
 
 /** 감정 친구들 그림: 홈과 같은 크기 기준이라 홈에서 받은 그림을 다시 쓴다 */
-/**
- * 첫 화면 배경 그림(1170x2532 아이폰 화면 비율)과, 그 맨 위 색(가운데·오른쪽 평균, 벽 위 서까래).
- * 사파리는 화면 맨 위 상태 표시줄 자리에는 웹 그림이 닿지 않고 위 가장자리 고정 요소의 바탕색으로 칠한다. 그 색을 그림 맨 위와 맞춰
- * 상태 표시줄 띠가 그림과 따로 떠 보이지 않게 하고, 그 아래로 그림에 서서히 녹인다 (Frame의 art)
- */
-const LOGIN_ART = { src: '/village/screens/login-bg-v2.webp', width: 1170, height: 2532, top: '#cc8143' };
+/** 첫 화면 배경 그림 (1170x2532 아이폰 화면 비율) */
+const LOGIN_ART = { src: '/village/screens/login-bg-v2.webp', width: 1170, height: 2532 };
 
 const FRIENDS = { src: '/village/friends.webp', width: 900, height: 625, sizes: '(max-width: 480px) 65vw, 312px' };
 
@@ -352,29 +348,18 @@ function Frame({ label, art, children }: { label: string; art?: typeof LOGIN_ART
       aria-modal="true"
       aria-label={label}
       className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-bg motion-safe:animate-[omok-fade_0.2s_ease-out]"
-      // 그림이 있으면 틀 바탕색도 그림 맨 위 색으로: 사파리가 상태 표시줄 자리를 이 색으로 칠한다
-      style={art ? { backgroundColor: art.top } : undefined}
     >
       {art && (
-        <>
-          <Image
-            src={art.src}
-            alt=""
-            width={art.width}
-            height={art.height}
-            preload
-            sizes="100vw"
-            draggable={false}
-            className="pointer-events-none fixed inset-0 -z-10 h-full w-full object-cover object-top select-none"
-          />
-          {/* 위 가장자리 띠(사파리가 색을 읽는 얇은 요소는 10px 넘어야 한다)와, 그 아래로 그림에 녹는 흐려지는 띠 */}
-          <span aria-hidden className="pointer-events-none fixed inset-x-0 top-0 h-3" style={{ backgroundColor: art.top }} />
-          <span
-            aria-hidden
-            className="pointer-events-none fixed inset-x-0 top-3 h-24"
-            style={{ background: `linear-gradient(${art.top}, ${art.top}00)` }}
-          />
-        </>
+        <Image
+          src={art.src}
+          alt=""
+          width={art.width}
+          height={art.height}
+          preload
+          sizes="100vw"
+          draggable={false}
+          className="pointer-events-none fixed inset-0 -z-10 h-full w-full object-cover object-top select-none"
+        />
       )}
       <div className="mx-auto flex min-h-full max-w-[480px] flex-col px-6 pt-[calc(env(safe-area-inset-top)+32px)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
         {children}
