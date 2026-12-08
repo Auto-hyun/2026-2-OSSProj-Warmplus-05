@@ -24,8 +24,8 @@ export const COMFORT_LANGUAGE: PsychTest = {
     {
       text: '울적한 날 밤, 친구한테 카톡이 왔다. 제일 반가운 메시지는?',
       choices: [
-        { label: '"너 좋아하는 거 기프티콘 보냈다"', type: 'c' },
-        { label: '"필요하면 언제든 연락해"', type: 'd' },
+        { label: '"그 일 내가 알아봤는데, 이렇게 하면 될 것 같아"', type: 'c' },
+        { label: '"답장 안 해도 돼, 푹 쉬어"', type: 'd' },
         { label: '"오늘 많이 힘들었지? 너 진짜 잘 버티고 있어"', type: 'a' },
         { label: '"지금 나와! 집 앞이야"', type: 'b' },
       ],
@@ -54,7 +54,7 @@ export const COMFORT_LANGUAGE: PsychTest = {
         { label: '누군가 써 준 손편지 속 한 문장', type: 'a' },
         { label: '내가 못 하던 걸 대신 해결해 준 사람', type: 'c' },
         { label: '아무 말 없이 옆에 앉아 있던 친구', type: 'b' },
-        { label: '아무것도 묻지 않고 기다려 준 사람', type: 'd' },
+        { label: '내가 먼저 말할 때까지 연락 없이 기다려 준 사람', type: 'd' },
       ],
     },
     {
@@ -62,7 +62,7 @@ export const COMFORT_LANGUAGE: PsychTest = {
       choices: [
         { label: '찾아와서 옆에 있어 주는 사람', type: 'b' },
         { label: '푹 자게 조용히 해 주는 사람', type: 'd' },
-        { label: '약이랑 죽을 문 앞에 두고 가는 사람', type: 'c' },
+        { label: '병원 예약하고 약까지 챙겨 주는 사람', type: 'c' },
         { label: '"많이 아파? 무리하지 마" 걱정해 주는 사람', type: 'a' },
       ],
     },

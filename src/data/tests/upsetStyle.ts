@@ -14,7 +14,7 @@ export const UPSET_STYLE: PsychTest = {
     {
       text: '친구가 약속에 30분 늦었는데 사과가 대충이다. 나는?',
       choices: [
-        { label: '"괜찮아" 하고 넘긴다. 근데 마음속 메모장에 적힌다', type: 'b' },
+        { label: '"괜찮아" 하고 넘기는데, 이런 게 쌓이면 언젠가 터진다', type: 'b' },
         { label: '말은 안 하는데 그날 리액션이 확 줄어든다', type: 'c' },
         { label: '"30분은 좀 아니지~" 웃으면서 바로 말한다', type: 'a' },
         { label: '그냥 넘기고, 다음 약속을 덜 잡게 된다', type: 'd' },
@@ -53,7 +53,7 @@ export const UPSET_STYLE: PsychTest = {
         { label: '티를 냈는데 상대가 끝까지 모를 때', type: 'c' },
         { label: '오래 가진 않는다. 그냥 마음이 조금 멀어질 뿐', type: 'd' },
         { label: '참다가 터뜨린 뒤, 내가 너무했나 싶을 때', type: 'b' },
-        { label: '말할 타이밍을 놓쳤을 때', type: 'a' },
+        { label: '말했는데 상대가 대수롭지 않게 넘길 때', type: 'a' },
       ],
     },
     {

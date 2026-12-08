@@ -42,8 +42,8 @@ export const LIFE_BGM: PsychTest = {
     {
       text: '내 플레이리스트에 제목을 붙인다면?',
       choices: [
-        { label: '〈출근길 기분 업 ☀️〉', type: 'a' },
-        { label: '〈볼륨 최대 금지곡〉', type: 'd' },
+        { label: '〈등굣길 기분 업 ☀️〉', type: 'a' },
+        { label: '〈무조건 볼륨 최대〉', type: 'd' },
         { label: '〈새벽 2시의 생각들〉', type: 'c' },
         { label: '〈일요일 오후 세 시〉', type: 'b' },
       ],
@@ -71,7 +71,7 @@ export const LIFE_BGM: PsychTest = {
       choices: [
         { label: '일기 쓰거나 지난 사진 넘겨 보기', type: 'c' },
         { label: '향초 켜고 조용히 차 마시기', type: 'b' },
-        { label: '게임이나 운동으로 땀 빼기', type: 'd' },
+        { label: '운동으로 땀 빼거나 게임 한 판 불태우기', type: 'd' },
         { label: '친구랑 영상통화 하면서 노래 따라 부르기', type: 'a' },
       ],
     },
@@ -80,7 +80,7 @@ export const LIFE_BGM: PsychTest = {
       choices: [
         { label: '최대. 세상 소리가 안 들리게', type: 'd' },
         { label: '배경처럼 작게', type: 'b' },
-        { label: '기분 따라 오르락내리락', type: 'a' },
+        { label: '신나게 흥얼거릴 만큼 적당히 크게', type: 'a' },
         { label: '가사가 또렷이 들릴 만큼', type: 'c' },
       ],
     },
@@ -88,7 +88,7 @@ export const LIFE_BGM: PsychTest = {
       text: '친구들이 말하는 나의 분위기는?',
       choices: [
         { label: '"너 은근 감성 있다"', type: 'c' },
-        { label: '"너 에너지 미쳤다"', type: 'd' },
+        { label: '"너 하나에 꽂히면 아무도 못 말려"', type: 'd' },
         { label: '"너랑 있으면 편해"', type: 'b' },
         { label: '"너 있으면 분위기 산다"', type: 'a' },
       ],
@@ -99,7 +99,7 @@ export const LIFE_BGM: PsychTest = {
         { label: '내일이 기대되는 밝은 엔딩곡', type: 'a' },
         { label: '쿠키 영상까지 다 보게 만드는 여운 긴 곡', type: 'c' },
         { label: '"다음 편에 계속" 같은 강렬한 곡', type: 'd' },
-        { label: '깔끔하게 잔잔한 곡', type: 'b' },
+        { label: '하루를 툭 내려놓게 하는 편안한 곡', type: 'b' },
       ],
     },
   ],

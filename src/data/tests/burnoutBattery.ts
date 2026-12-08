@@ -79,7 +79,7 @@ export const BURNOUT_BATTERY: PsychTest = {
       text: '하루 중 제일 행복한 순간은?',
       choices: [
         { label: '잘 모르겠다. 딱히 없는 것 같다', type: 'd' },
-        { label: '폰 보면서 아무 생각 안 할 때', type: 'c' },
+        { label: '폰 보다 보면 하루가 끝나 있다', type: 'c' },
         { label: '하루 곳곳에 행복 포인트가 있다', type: 'a' },
         { label: '저녁에 씻고 누웠을 때', type: 'b' },
       ],
