@@ -33,9 +33,9 @@ const MAP_STEPS: TourStep[] = [
 
 /** 음악 공방 음표: 나오는 자리(공방 그림 기준 %), 흘러가는 거리(옆 drift, 위 rise), 색, 시작 시각. 하나씩 번갈아 나와 살짝씩 흘러나온다 */
 const WORKSHOP_NOTES = [
-  { char: '♪', left: '76%', top: '54%', drift: '18px', rise: '-52px', color: '#ec6f98', delay: '0s' },
-  { char: '♫', left: '50%', top: '12%', drift: '-14px', rise: '-44px', color: '#9466dd', delay: '1.2s' },
-  { char: '♬', left: '66%', top: '44%', drift: '8px', rise: '-62px', color: '#eda01e', delay: '2.4s' },
+  { char: '♪', left: '80%', top: '52%', drift: '18px', rise: '-52px', color: '#ec6f98', delay: '0s' },
+  { char: '♫', left: '48%', top: '4%', drift: '-14px', rise: '-44px', color: '#9466dd', delay: '1.2s' },
+  { char: '♬', left: '68%', top: '36%', drift: '8px', rise: '-62px', color: '#eda01e', delay: '2.4s' },
 ];
 
 function WorkshopNotes() {
@@ -55,8 +55,8 @@ function WorkshopNotes() {
   );
 }
 
-/** 숨은 관리자 입구: 왼쪽 위 나무 아래 큰 돌(지도 배경 village-map-v3 기준 px). 보이지도 않고 안내하지도 않는다 */
-const STONE = { x: 60, y: 550, w: 105, h: 112 };
+/** 숨은 관리자 입구: 왼쪽 위 나무 아래 큰 돌(지도 배경 village-map-v4 기준 px). 보이지도 않고 안내하지도 않는다 */
+const STONE = { x: 60, y: 180, w: 105, h: 112 };
 /** 이 간격(ms) 안에 이어서 세 번 눌러야 한다 (천천히 누르면 처음부터 다시 센다) */
 const STONE_TAP_GAP = 600;
 
@@ -153,12 +153,12 @@ export function MapScreen() {
 
       {/* 지도: 아래 여백 위에 붙여 폭에 맞추되, 화면이 짧으면 위 하늘을 잘라 내고 그래도 모자라면 작아진다 (MAP_BOX_STYLE) */}
       <nav aria-label="마음 마을 장소" className="absolute left-1/2 isolate -translate-x-1/2" style={MAP_BOX_STYLE}>
-        <Image src="/village/village-map-v3.webp" alt="" fill preload sizes="480px" draggable={false} className="no-save -z-10 object-cover" />
+        <Image src="/village/village-map-v4.webp" alt="" fill preload sizes="480px" draggable={false} className="no-save -z-10 object-cover" />
         {/* 지도 아래 여백: 그림 아랫부분을 거울처럼 뒤집어 이어 붙여 바닥(개울·풀)이 끊기지 않게 한다 (전환 화면에도 같은 것이 있다) */}
         <span aria-hidden className="absolute inset-x-0 top-full -z-10 overflow-hidden" style={{ height: MAP_BOTTOM }}>
           <span className="absolute top-0 left-0 w-full -scale-y-100" style={{ aspectRatio: MAP_BOX_STYLE.aspectRatio }}>
             {/* 첫 화면에 보이고 위 지도 그림과 같은 주소라 lazy면 Next가 지도 그림을 LCP 경고로 잘못 본다 */}
-            <Image src="/village/village-map-v3.webp" alt="" fill loading="eager" sizes="480px" draggable={false} className="no-save object-cover" />
+            <Image src="/village/village-map-v4.webp" alt="" fill loading="eager" sizes="480px" draggable={false} className="no-save object-cover" />
           </span>
         </span>
 
@@ -180,7 +180,7 @@ export function MapScreen() {
                   style={{ animationDelay: `${0.05 + i * 0.08}s` }}
                 />
                 {/* 우리 서비스의 중심인 음악 공방: 음표가 살짝씩 흘러나온다 */}
-                {p.src === 'workshop' && <WorkshopNotes />}
+                {p.src === 'workshop-v2' && <WorkshopNotes />}
                 {/* 이름표(나무 간판): 그림 아래쪽 가운데에 살짝 겹친다 */}
                 <span
                   className={cn(
