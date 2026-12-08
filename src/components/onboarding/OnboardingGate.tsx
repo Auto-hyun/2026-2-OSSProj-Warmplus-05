@@ -58,9 +58,8 @@ export function OnboardingGate() {
   const phase = useSyncExternalStore(subscribeGate, getGatePhase, () => 'checking' as const);
   const onboarded = useSyncExternalStore(noopSubscribe, readOnboarded, () => null);
   const [entrant, setEntrant] = useState<Entrant | null>(null);
-  const [anonymous, setAnonymous] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  // 공유 링크로 온 테스트와 그 결과로 맡긴 노래 화면은 첫 화면 없이 (카카오 로그인은 노래 완성 화면의 '홈으로 들어가기'에서, components/create/Outcome)
+  // 공유 링크로 온 테스트와 그 결과로 맡긴 노래 화면은 첫 화면 없이 (카카오 로그인은 결과·노래 아래 카카오 로그인 버튼에서, components/onboarding/EnterHomeButton)
   const sharedTest = useSyncExternalStore(noopSubscribe, () => isSharedOpenPath(pathname), () => false);
 
   useEffect(() => {
@@ -87,7 +86,6 @@ export function OnboardingGate() {
           setGatePhase('done');
           return;
         }
-        setAnonymous(Boolean(user?.is_anonymous));
         setGatePhase('login');
         // 첫 화면에서 카카오 로그인을 하다 취소·실패하고 돌아왔으면 알린다. 첫 화면이 뜨지 않으면(내 정보에서 로그인) 계정 카드가 알린다
         finishKakaoLogin(client).then((result) => {
@@ -233,14 +231,6 @@ export function OnboardingGate() {
             <KakaoSymbol />
             카카오 로그인
           </button>
-          <p className="mt-2 text-center text-xs text-taupe-500">
-            로그인하면{' '}
-            <Link href="/privacy" className="underline underline-offset-2">
-              개인정보 처리방침
-            </Link>
-            에 따라 기록을 계정에 저장해요.
-          </p>
-          {anonymous && <p className="mt-1 text-center text-xs text-taupe-500">로그인 전에 이 기기에서 쓴 글은 카카오 계정으로 옮겨지지 않아요.</p>}
           <button
             type="button"
             onClick={tryAsGuest}
@@ -248,7 +238,10 @@ export function OnboardingGate() {
           >
             게스트로 체험하기
           </button>
-          <p className="mt-2 text-center text-xs text-taupe-500">게스트는 내 인생 BGM 장르 테스트와 노래 만들기를 해 볼 수 있어요.</p>
+          {/* 버튼 두 개만 두고, 그 아래에 개인정보 처리방침 */}
+          <Link href="/privacy" className="mx-auto mt-4 block w-fit px-2 py-1 text-xs text-taupe-500 underline underline-offset-2">
+            개인정보 처리방침
+          </Link>
         </div>
       ) : (
         // 로그인을 확인하는 동안: 버튼 자리만 비워 둔다

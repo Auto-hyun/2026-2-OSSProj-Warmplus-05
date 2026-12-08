@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
 import { ShareNetworkIcon } from '@phosphor-icons/react';
 import { OmokTalk } from '@/components/omok/OmokTalk';
@@ -95,12 +94,8 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
         </button>
       )}
       {newcomer ? (
-        <div className="flex flex-col items-center gap-3">
-          <p className="text-sm text-taupe-500">홈은 카카오로 로그인하면 들어갈 수 있어요</p>
-          <EnterHomeButton className="flex h-[52px] w-full items-center justify-center rounded-full bg-leaf-600 text-base font-semibold text-white active:brightness-95 disabled:opacity-60" />
-          <Link href="/tests" className="text-sm text-taupe-500 underline underline-offset-2">
-            다른 테스트도 해 보기 ›
-          </Link>
+        <div className="flex flex-col items-center">
+          <EnterHomeButton />
         </div>
       ) : (
       <div className="flex flex-col gap-2">

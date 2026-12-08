@@ -25,7 +25,6 @@ type User = { id: string; is_anonymous: boolean; identities?: { provider: string
 type AuthCallback = (event: string, session: { user: User } | null) => void;
 
 const KAKAO_USER: User = { id: 'u1', is_anonymous: false, identities: [{ provider: 'kakao', identity_data: { name: '포근한 하루' } }] };
-const NOT_MOVED = '로그인 전에 이 기기에서 쓴 글은 카카오 계정으로 옮겨지지 않아요.';
 
 /** 닉네임 명단에서 다른 사람이 맡은 이름: 이름 목록, 또는 서버에 보낸 이름 가운데 고르는 함수 */
 type Taken = string[] | ((sent: string[]) => string[]);
@@ -75,6 +74,7 @@ describe('첫 화면: 카카오 로그인 · 게스트 체험 · 닉네임', () 
 
     expect(await screen.findByRole('button', { name: '카카오 로그인' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '게스트로 체험하기' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('href', '/privacy');
     expect(getGatePhase()).toBe('login');
   });
 
@@ -327,13 +327,6 @@ describe('첫 화면: 카카오 로그인 · 게스트 체험 · 닉네임', () 
     render(<OnboardingGate />);
 
     expect(await screen.findByText('카카오 로그인을 취소했어요.')).toBeInTheDocument();
-  });
-
-  it('익명으로 글을 쓴 적이 있으면 글이 카카오 계정으로 옮겨지지 않는다고 알린다', async () => {
-    fakeSupabase({ id: 'a1', is_anonymous: true, identities: [] });
-    render(<OnboardingGate />);
-
-    expect(await screen.findByText(NOT_MOVED)).toBeInTheDocument();
   });
 
   it('Supabase 설정이 없으면(로컬 개발) 첫 화면 없이 바로 들어간다', async () => {

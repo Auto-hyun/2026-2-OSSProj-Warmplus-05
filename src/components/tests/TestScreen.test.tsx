@@ -185,26 +185,45 @@ describe('심리테스트: 이전·다음 문항 버튼과 진행 바', () => {
   });
 });
 
-// 숲 → 테스트 → 문항 → 결과로 깊이 들어와도 뒤로를 여러 번 누르지 않고 마음 마을로 바로 간다
-describe('심리테스트: 마음 마을 지도 버튼', () => {
+// 전에 이 테스트를 했으면 시작 화면에 지난 결과: 노래를 새로 만들지 않고 그 결과 화면(결과와 노래)으로 간다
+describe('심리테스트: 지난 결과', () => {
+  afterEach(() => sessionStorage.clear());
+
+  it('지난 결과 확인하기를 누르면 그 결과 화면으로 간다', () => {
+    const last = test.results[0];
+    store.saveTestResult(test.id, last.id);
+    render(<TestScreen testId={test.id} />);
+    expect(screen.getByText('지난번 결과')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '지난 결과 확인하기' })).toHaveAttribute('href', `/tests/${test.id}?result=${last.id}`);
+    expect(screen.queryByRole('button', { name: '이 결과로 노래 만들기' })).not.toBeInTheDocument();
+  });
+
+  it('공유 링크·게스트로 온 사람에겐 지난 결과를 보여 주지 않는다', () => {
+    store.saveTestResult(test.id, test.results[0].id);
+    sessionStorage.setItem('omok:shared-test', test.id);
+    render(<TestScreen testId={test.id} />);
+    expect(screen.queryByText('지난번 결과')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '지난 결과 확인하기' })).not.toBeInTheDocument();
+  });
+});
+
+// 테스트에 집중하게 오른쪽 위 지도 버튼은 두지 않는다 (게스트 체험도 테스트 화면만 쓴다)
+describe('심리테스트: 지도 버튼 없음', () => {
   afterEach(() => {
     search = '';
   });
 
-  const mapLink = () => screen.getByRole('link', { name: '마음 마을 지도로 가기' });
-
-  it('시작 화면과 문항 화면 오른쪽 위에 있다', () => {
-    render(<TestScreen testId={test.id} />);
-    expect(mapLink()).toHaveAttribute('href', '/map');
+  it('시작·문항·결과 화면 어디에도 지도 버튼이 없다', () => {
+    const { unmount } = render(<TestScreen testId={test.id} />);
+    expect(screen.queryByRole('link', { name: '마음 마을 지도로 가기' })).not.toBeInTheDocument();
     answerUntil(0);
-    expect(mapLink()).toHaveAttribute('href', '/map');
-  });
+    expect(screen.queryByRole('link', { name: '마음 마을 지도로 가기' })).not.toBeInTheDocument();
+    unmount();
 
-  it('결과 화면에도 있다', () => {
     search = `result=${test.results[0].id}`;
     render(<TestScreen testId={test.id} />);
     expect(screen.getByRole('button', { name: '이 유형으로 노래 만들기' })).toBeInTheDocument();
-    expect(mapLink()).toHaveAttribute('href', '/map');
+    expect(screen.queryByRole('link', { name: '마음 마을 지도로 가기' })).not.toBeInTheDocument();
   });
 });
 
@@ -337,14 +356,14 @@ describe('심리테스트: 결과와 함께 나오는 노래', () => {
     expect(nowPlaying()).toHaveTextContent(title);
   });
 
-  it('공유 링크로 처음 온 사람은 로그인 없이 결과와 노래를 받고, 아래 버튼으로 홈에 들어간다 (카카오 로그인 안내)', async () => {
+  it('공유 링크로 처음 온 사람은 로그인 없이 결과와 노래를 받고, 아래 카카오 로그인 버튼으로 홈에 들어간다', async () => {
     // 공유 링크로 이 탭에 와서 테스트를 했고, 아직 앱을 시작하지 않았다 (lib/sharedTest)
     sessionStorage.setItem('omok:shared-test', test.id);
     await finishTest();
     act(() => store.completePending('task-1', [track('live-1')]));
     act(() => vi.advanceTimersByTime(700));
-    expect(screen.getByText('홈은 카카오로 로그인하면 들어갈 수 있어요')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '홈으로 들어가기' })).toBeInTheDocument();
+    expect(screen.getByText('더 많은 심리테스트는 로그인하고 만나 볼 수 있어요')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '카카오 로그인' })).toBeInTheDocument();
   });
 
   it('카카오로 처음 가입해 하는 첫 테스트는 노래까지 받은 뒤 아래 버튼으로 홈에 간다', async () => {

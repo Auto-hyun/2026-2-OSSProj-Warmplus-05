@@ -8,7 +8,7 @@ import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, DownloadSimple
 import { getTest, getTestResult, type PsychTest, type TestResult } from '@/data/tests';
 import { useAudio } from '@/components/audio/AudioProvider';
 import { MiniPlayer } from '@/components/audio/MiniPlayer';
-import { requestSong, SONG_VIEW, useCompose, useStartingSong } from '@/components/create/useCompose';
+import { requestSong, SONG_VIEW, useStartingSong } from '@/components/create/useCompose';
 import { toast } from '@/components/ui/Toast';
 import type { SongSource } from '@/lib/music/types';
 import { endFirstTest, isFirstTest, isSharedNewcomer } from '@/lib/sharedTest';
@@ -17,7 +17,6 @@ import { saveResultCard } from './resultCard';
 import { ResultSong, ResultSongComposing, SongWait } from './ResultSong';
 import { EnterHomeButton } from '@/components/onboarding/EnterHomeButton';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
-import { MapButton } from '@/components/ui/RoundButton';
 import { cn } from '@/lib/cn';
 import { track } from '@/lib/events';
 import { resultFor } from '@/lib/tests';
@@ -39,7 +38,7 @@ export function TestScreen({ testId }: { testId: string }) {
   return result ? <ResultView key={result.id} test={test} result={result} /> : <Runner key={resultId ?? 'new'} test={test} />;
 }
 
-/** 상단 바: 왼쪽 뒤로, 가운데 제목, 오른쪽 마음 마을 지도 (숲 → 테스트 → 문항 → 결과로 깊이 들어와 있어서) */
+/** 상단 바: 왼쪽 뒤로, 가운데 제목 (오른쪽은 제목이 가운데 오게 비워 둔다) */
 function TestHeader({ title, back }: { title: string; back: string | (() => void) }) {
   const className = 'grid size-11 place-items-center rounded-full text-cocoa-900 active:bg-black/5';
   const icon = <ArrowLeftIcon size={24} aria-hidden />;
@@ -56,7 +55,7 @@ function TestHeader({ title, back }: { title: string; back: string | (() => void
           </button>
         )}
         <h1 className="truncate text-center text-[17px] font-bold text-cocoa-900">{title}</h1>
-        <MapButton />
+        <span aria-hidden />
       </div>
     </header>
   );
@@ -82,8 +81,9 @@ function Runner({ test }: { test: PsychTest }) {
   const [answers, setAnswers] = useState<number[]>([]);
   // 이 테스트를 전에 했으면 가장 최근 결과 (기록은 최근 것이 앞)
   const lastRecord = useApp((s) => s.tests.find((r) => r.testId === test.id) ?? null);
-  const { busy, compose } = useCompose();
-  const last = lastRecord ? getTestResult(test, lastRecord.resultId) : undefined;
+  // 공유 링크·게스트로 온 사람에겐 지난 결과를 보여 주지 않는다 (체험은 테스트 한 번)
+  const newcomer = useSyncExternalStore(noopSubscribe, isSharedNewcomer, () => false);
+  const last = lastRecord && !newcomer ? getTestResult(test, lastRecord.resultId) : undefined;
   // 넘어가는 중 연타 방지
   const pending = useRef(false);
   // 고른 뒤 다음 문항으로 넘기는 타이머: 뒤로 가거나 화면을 떠나면(Next가 숨겨 둔다) 취소해야 넘어간 문항·결과 저장이 되살아나지 않는다
@@ -115,7 +115,7 @@ function Runner({ test }: { test: PsychTest }) {
             <p className={`mt-5 rounded-full ${BEIGE} px-4 py-1.5 text-[13px] font-semibold text-taupe-500`}>
               {test.questions.length}문항 · {test.minutes}분
             </p>
-            {/* 전에 이 테스트를 했으면: 지난 결과와, 그 결과로 노래 만들기 (음악 공방의 '심리테스트로 만들기'는 이 숲으로 온다) */}
+            {/* 전에 이 테스트를 했으면: 지난 결과와, 그 결과 화면(결과와 노래)으로 가는 버튼 */}
             {last && (
               <div className="mt-6 w-full max-w-[320px] rounded-2xl border border-cream-line bg-surface p-4 text-left">
                 <p className="text-xs font-semibold text-taupe-500">지난번 결과</p>
@@ -128,14 +128,9 @@ function Runner({ test }: { test: PsychTest }) {
                     <span className="block text-[13px] leading-snug break-keep text-taupe-500">{last.summary}</span>
                   </span>
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => compose({ kind: 'test', testId: test.id, resultId: last.id })}
-                  disabled={busy}
-                  className={cn(secondary, 'mt-3 h-10 text-sm')}
-                >
-                  {busy ? '오목이에게 부탁하는 중…' : '이 결과로 노래 만들기'}
-                </button>
+                <Link href={`/tests/${test.id}?result=${last.id}`} className={cn(secondary, 'mt-3 h-10 text-sm')}>
+                  지난 결과 확인하기
+                </Link>
               </div>
             )}
           </div>
@@ -429,10 +424,7 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
             </Link>
           ) : (
             // 공유 링크로 처음 온 사람: 결과와 노래는 로그인 없이 보고, 홈은 카카오로 로그인하고 들어간다 (돌아오면 닉네임과 사용 안내)
-            <>
-              <p className="mb-2 text-center text-sm text-taupe-500">홈은 카카오로 로그인하면 들어갈 수 있어요</p>
-              <EnterHomeButton className={primary} />
-            </>
+            <EnterHomeButton />
           )}
         </div>
       )}
