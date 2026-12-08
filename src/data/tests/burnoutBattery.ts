@@ -31,7 +31,7 @@ export const BURNOUT_BATTERY: PsychTest = {
       ],
     },
     {
-      text: '요즘 좋아하던 취미(게임·드라마·운동)는?',
+      text: '원래 좋아하던 취미(게임·드라마·운동), 요즘은?',
       choices: [
         { label: '시간 가는 줄 모르고 한다', type: 'a' },
         { label: '할 시간은 있는데 시작할 기운이 없다', type: 'c' },
