@@ -24,7 +24,6 @@ const SIGN_STYLE: CSSProperties = {
 
 /** 지도 안내 순서: 처음 지도에 오면 장소마다 밝게 비추며 하나씩 알려 준다 */
 const MAP_STEPS: TourStep[] = [
-  { target: 'a[href="/tests"]', title: '마음 탐색 숲', desc: '재미있는 테스트로 내 마음을 알아봐요.' },
   { target: 'a[href="/create"]', title: '음악 공방', desc: '내 마음과 테스트 결과로 노래를 만들어요.' },
   { target: 'a[href="/community"]', title: '이야기 광장', desc: '만든 노래와 함께 이야기를 나눠요.' },
   { target: 'a[href="/top10"]', title: 'Music Top 10', desc: '좋아요를 많이 받은 노래를 들어요.' },
