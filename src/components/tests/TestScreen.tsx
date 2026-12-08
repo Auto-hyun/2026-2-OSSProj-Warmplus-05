@@ -3,12 +3,18 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
 import { getTest, getTestResult, type PsychTest, type TestResult } from '@/data/tests';
-import { useCompose } from '@/components/create/useCompose';
+import { useAudio } from '@/components/audio/AudioProvider';
+import { MiniPlayer } from '@/components/audio/MiniPlayer';
+import { requestSong, SONG_VIEW, useCompose, useStartingSong } from '@/components/create/useCompose';
 import { toast } from '@/components/ui/Toast';
+import type { SongSource } from '@/lib/music/types';
+import { isSharedNewcomer } from '@/lib/sharedTest';
+import { ownSongRef } from '@/lib/songs';
 import { saveResultCard } from './resultCard';
+import { ResultSong, ResultSongComposing, SongWait } from './ResultSong';
 import { SharedSignup } from './SharedSignup';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 import { MapButton } from '@/components/ui/RoundButton';
@@ -30,7 +36,7 @@ export function TestScreen({ testId }: { testId: string }) {
   const resultId = useSearchParams().get('result');
   const result = resultId ? getTestResult(test, resultId) : undefined;
 
-  return result ? <ResultView test={test} result={result} /> : <Runner key={resultId ?? 'new'} test={test} />;
+  return result ? <ResultView key={result.id} test={test} result={result} /> : <Runner key={resultId ?? 'new'} test={test} />;
 }
 
 /** 상단 바: 왼쪽 뒤로, 가운데 제목, 오른쪽 마음 마을 지도 (숲 → 테스트 → 문항 → 결과로 깊이 들어와 있어서) */
@@ -69,6 +75,7 @@ function Body({ children, footer, align = 'center' }: { children: ReactNode; foo
 function Runner({ test }: { test: PsychTest }) {
   const router = useRouter();
   const store = useStore();
+  const audio = useAudio();
   const [started, setStarted] = useState(false);
   // 지금 보는 문항과 문항마다 고른 선택지 번호. 이전 문항으로 돌아가도 뒤 문항의 답은 남아서 '다음 문항'으로 다시 갈 수 있다
   const [index, setIndex] = useState(0);
@@ -150,6 +157,9 @@ function Runner({ test }: { test: PsychTest }) {
     const saved = all.map((choice, qi) => ({ q: test.questions[qi].text, a: test.questions[qi].choices[choice].label }));
     store.saveTestResult(test.id, result.id, result.mood, saved);
     track('test_complete', { testId: test.id, resultId: result.id, ...(result.mood ? { mood: result.mood } : {}) });
+    // 결과와 함께 들을 노래를 바로 맡긴다: 결과 화면이 노래가 다 될 때까지 기다림 화면을 보여 준다.
+    // 다른 노래를 만들고 있으면 맡기지 않는다 (먼저 맡긴 노래 결과가 사라져서). 결과 화면의 '이 유형으로 노래 만들기'가 그 노래로 데려간다
+    if (store.getState().pending.length === 0) void requestSong(store, { kind: 'test', testId: test.id, resultId: result.id });
     router.replace(`/tests/${test.id}?result=${result.id}`);
   }
 
@@ -168,6 +178,8 @@ function Runner({ test }: { test: PsychTest }) {
   /** 선택지를 누르면 잠깐 선택 표시를 보여 주고 바로 다음 문항(마지막이면 결과)으로 */
   function pick(i: number) {
     if (pending.current) return;
+    // 마지막 답: 노래가 다 되면 저절로 나오게, 누르는 지금 소리를 풀어 둔다 (아이폰)
+    if (index === total - 1) audio.unlock();
     pending.current = true;
     const all = [...answers];
     all[index] = i;
@@ -192,6 +204,7 @@ function Runner({ test }: { test: PsychTest }) {
   /** 답해 둔 문항에서 다음 문항으로 (마지막 문항이면 결과 보기) */
   function next() {
     if (chosen === undefined) return;
+    if (index === total - 1) audio.unlock();
     cancelAdvance();
     forward(answers);
   }
@@ -279,10 +292,51 @@ function Runner({ test }: { test: PsychTest }) {
   );
 }
 
+/** 이 결과로 만든(만드는) 노래인지 */
+const fromResult = (source: SongSource | null | undefined, test: PsychTest, result: TestResult) =>
+  source?.kind === 'test' && source.testId === test.id && source.resultId === result.id;
+
+const noopSubscribe = () => () => {};
+
 function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
-  // 누르면 바로 이 결과로 작곡을 맡기고 '노래 만드는 중'으로
-  const { busy, compose } = useCompose();
+  const router = useRouter();
+  const store = useStore();
+  const audio = useAudio();
   const [saving, setSaving] = useState(false);
+  const source: SongSource = { kind: 'test', testId: test.id, resultId: result.id };
+  // 이 결과로 만드는 중인 노래(맡기는 중 → 기다리는 작업)와, 이 결과로 만든 가장 최근 노래 (전에 저장한 노래일 수도 있다)
+  const starting = useStartingSong();
+  const pending = useApp((s) => s.pending.find((p) => fromResult(p.source, test, result))) ?? null;
+  const song = useApp((s) => s.songs.find((x) => fromResult(x.source, test, result))) ?? null;
+  const composing = fromResult(starting, test, result) || pending !== null;
+  // 노래가 다 될 때까지는 결과 대신 기다림 화면. '결과 먼저 보기'를 누르면 결과와 함께 노래 카드에 진행도만
+  const [waiting, setWaiting] = useState(false);
+  const [skipped, setSkipped] = useState(false);
+  if (composing && !waiting && !skipped) setWaiting(true);
+  // 만드는 걸 지켜본 노래는 다 되면 한 번 저절로 튼다. before: 만들기 전부터 있던 이 결과의 노래 (그 노래는 틀지 않는다)
+  const [watch, setWatch] = useState<{ before: string | null } | null>(null);
+  if (composing && !watch) setWatch({ before: song?.id ?? null });
+  const fresh = !composing && watch && song && song.id !== watch.before ? song : null;
+  const played = useRef<string | null>(null);
+  useEffect(() => {
+    if (!fresh || waiting || played.current === fresh.id) return;
+    played.current = fresh.id;
+    audio.autoplay({ title: fresh.title, url: fresh.audioUrl, song: ownSongRef(fresh), id: fresh.id });
+  }, [fresh, waiting, audio]);
+  // 아래 고정 버튼: 노래가 없으면 노래 만들기. 공유 링크로 처음 온 사람은 노래까지 받은 뒤 앱 시작하기 (전에는 공방 완성 화면에 있던 버튼)
+  const newcomer = useSyncExternalStore(noopSubscribe, isSharedNewcomer, () => false);
+  const bottom = composing ? null : !song ? 'make' : newcomer ? 'start' : null;
+
+  /** 노래가 없는 결과(지난 결과 다시 보기 등): 이 자리에서 맡기고 다 될 때까지 기다린다. 다른 노래를 만들고 있으면 공방의 그 노래로 */
+  function makeSong() {
+    audio.unlock();
+    if (store.getState().pending.length > 0) {
+      router.push(SONG_VIEW);
+      return;
+    }
+    setSkipped(false);
+    void requestSong(store, source);
+  }
 
   async function save() {
     if (saving) return;
@@ -302,10 +356,25 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
       <TestHeader title={test.title} back="/tests" />
       {/* 공유 링크로 와서 처음 하는 사람은 결과 전에 카카오 가입 */}
       <SharedSignup>
+      {waiting ? (
+        <SongWait
+          source={source}
+          result={result}
+          pending={pending}
+          done={!composing}
+          ready={fresh !== null}
+          onReveal={() => setWaiting(false)}
+          onSkip={() => {
+            setSkipped(true);
+            setWaiting(false);
+          }}
+        />
+      ) : (
+      <>
       <Body
         footer={
           <>
-            {/* 테스트 다시 하기 + 결과 그림 저장(동그라미). 공유는 노래를 만든 뒤 완성 화면에서 (결과 카드와 노래를 함께) */}
+            {/* 테스트 다시 하기 + 결과 그림 저장(동그라미). 공유는 노래 카드에서 (결과와 노래를 함께) */}
             <div className="flex gap-2">
               <Link href={`/tests/${test.id}`} className={cn(secondary, 'h-[52px] flex-1')}>
                 테스트 다시 하기
@@ -340,17 +409,33 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
           <p className="mt-2 text-base leading-snug font-bold break-keep text-cocoa-900">{result.summary}</p>
         </div>
 
+        {/* 결과와 함께 나온 노래: 유형 바로 아래에 (결과 먼저 보기를 눌렀으면 다 될 때까지 진행도) */}
+        {composing ? <ResultSongComposing source={source} pending={pending} /> : song && <ResultSong song={song} />}
+
         <ResultDetails test={test} result={result} />
       </Body>
-      {/* 아래 고정 버튼 자리만큼 비운다 */}
+      {/* 아래 고정 버튼(또는 재생 구슬) 자리만큼 비워서, 끝까지 내리면 다시 하기·그림 저장이 가려지지 않는다 */}
       <div aria-hidden className="h-[84px]" />
-      {/* 이 유형으로 노래 만들기: 결과를 읽는 동안 늘 화면 아래에 보인다 */}
-      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[480px] bg-gradient-to-t from-bg via-bg/95 to-bg/0 px-6 pt-5 pb-[calc(env(safe-area-inset-bottom)+16px)]">
-        <button type="button" onClick={() => compose({ kind: 'test', testId: test.id, resultId: result.id })} disabled={busy} className={primary}>
-          {busy ? '오목이에게 부탁하는 중…' : '이 유형으로 노래 만들기'}
-        </button>
-      </div>
+      {/* 결과를 읽는 동안 늘 화면 아래에 보이는 버튼 */}
+      {bottom && (
+        <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[480px] bg-gradient-to-t from-bg via-bg/95 to-bg/0 px-6 pt-5 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+          {bottom === 'make' ? (
+            <button type="button" onClick={makeSong} className={primary}>
+              이 유형으로 노래 만들기
+            </button>
+          ) : (
+            // 홈에서 닉네임을 정하고 사용 안내가 이어진다
+            <Link href="/" className={primary}>
+              온사이드 아웃 시작하기
+            </Link>
+          )}
+        </div>
+      )}
+      </>
+      )}
       </SharedSignup>
+      {/* 저절로 나온 노래를 결과를 읽다가도 멈출 수 있게 재생 구슬: 맨 아래 구석에 (아래 고정 버튼이 있으면 그 위로 띄운다) */}
+      <MiniPlayer above={bottom ? 'tabs' : 'bottom'} />
     </>
   );
 }

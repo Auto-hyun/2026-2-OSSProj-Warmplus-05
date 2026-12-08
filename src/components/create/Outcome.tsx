@@ -18,8 +18,8 @@ import { SongCard } from './SongCard';
 
 const noopSubscribe = () => () => {};
 
-/** 테스트 결과로 만든 노래를 링크로 보낸다: 받은 사람은 결과 카드를 보며 이 노래를 듣고, 같은 테스트를 해 볼 수 있다 (/song) */
-async function shareSong(song: Song) {
+/** 테스트 결과로 만든 노래를 링크로 보낸다: 받은 사람은 결과 카드를 보며 이 노래를 듣고, 같은 테스트를 해 볼 수 있다 (/song). 테스트 결과 화면의 노래 카드도 쓴다 */
+export async function shareSong(song: Song) {
   const url = sharedSongUrl(window.location.origin, song);
   if (!url || song.source.kind !== 'test') return;
   const test = getTest(song.source.testId);

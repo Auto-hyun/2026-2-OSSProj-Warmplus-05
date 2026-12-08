@@ -12,7 +12,7 @@ const HOME_STEPS: TourStep[] = [
   { target: 'a[aria-label="감정 친구들과 대화하기"]', title: '오목이와 대화', desc: '감정 친구들을 누르면 오목이와 이야기할 수 있어요.' },
   { target: 'button[aria-label="오늘의 오하아사 쪽지 열기"]', title: '오늘의 오하아사', desc: '쪽지를 열면 오늘의 운세를 볼 수 있어요.' },
   { target: 'button[aria-label="내 기록과 내 정보"]', title: '내 기록 · 내 정보', desc: '만든 노래, 테스트 결과, 내가 쓴 글을 보고 이름과 카카오 계정도 여기서 관리해요.' },
-  { target: 'nav[aria-label="주요 메뉴"] a img', title: '마음 마을 지도', desc: '지도로 나가면 마음 탐색 숲, 음악 공방, 이야기 광장이 있어요.' },
+  { target: 'nav[aria-label="주요 메뉴"] a img', title: '마음 마을 지도', desc: '지도로 나가면 음악 공방, 이야기 광장이 있어요.' },
 ];
 
 /**

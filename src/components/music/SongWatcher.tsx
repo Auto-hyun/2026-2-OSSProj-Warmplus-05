@@ -5,11 +5,23 @@ import { useEffect, useRef } from 'react';
 import { toast } from '@/components/ui/Toast';
 import { particle } from '@/lib/josa';
 import { checkSong, startSong } from '@/lib/music/client';
+import type { SongSource } from '@/lib/music/types';
 import { useApp, useStore } from '@/lib/storage/useApp';
 
 const POLL_MS = { sample: 2000, suno: 5000 } as const;
 /** 이만큼 지나도 안 끝나면 멈춘다 */
 const GIVE_UP_MS = 10 * 60_000;
+
+/** 완성된 노래가 보이는 곳: 심리테스트로 만든 노래는 그 결과 화면 (결과와 함께 보인다), 감정 단어로 만든 노래는 노래 만들기 탭 */
+function songPlace(source: SongSource): string {
+  return source.kind === 'test' ? `/tests/${source.testId}?result=${source.resultId}` : '/create';
+}
+
+/** 지금 그 노래가 보이는 화면에 있는지 (노래 만들기 탭, 또는 그 테스트 결과 화면) */
+function showingSong(source: SongSource, pathname: string): boolean {
+  if (pathname === '/create') return true;
+  return source.kind === 'test' && pathname === `/tests/${source.testId}` && new URLSearchParams(window.location.search).get('result') === source.resultId;
+}
 
 /**
  * 작곡을 맡겨 둔 곡이 끝났는지 주기적으로 확인한다. 화면을 옮기거나 새로고침해도
@@ -39,9 +51,9 @@ export function SongWatcher() {
           if (stopped) return;
           if (status.state === 'done') {
             store.completePending(task.taskId, status.tracks);
-            // 노래 만들기 탭에 있으면 결과가 바로 보이니 알림은 다른 화면에 있을 때만
-            if (pathRef.current !== '/create') {
-              toast(`오목이가 '${task.title}'${particle(task.title, '을/를')} 완성했어요!`, { action: { label: '들어 보기', href: '/create' } });
+            // 노래가 보이는 화면에 있으면 바로 보이니 알림은 다른 화면에 있을 때만
+            if (!showingSong(task.source, pathRef.current)) {
+              toast(`오목이가 '${task.title}'${particle(task.title, '을/를')} 완성했어요!`, { action: { label: '들어 보기', href: songPlace(task.source) } });
             }
             return;
           }

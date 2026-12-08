@@ -38,6 +38,15 @@ describe('마음 마을 지도', () => {
     expect(screen.getByRole('link', { name: 'Music Top 10' })).toHaveAttribute('href', '/top10');
   });
 
+  it('마음 탐색 숲은 지도에 없다 (테스트 화면은 음악 공방의 심리테스트로 만들기 등에서 들어간다)', () => {
+    localStorage.setItem(TOUR_KEYS.map, '1');
+    render(<MapScreen />);
+
+    expect(document.querySelector('a[href="/tests"]')).toBeNull();
+    expect(screen.queryByText('마음 탐색 숲')).toBeNull();
+    expect(screen.getByRole('link', { name: '음악 공방' })).toHaveAttribute('href', '/create');
+  });
+
   it('처음 지도 안내는 단계마다 비출 곳을 찾고, 준비 중인 곳은 안내하지 않는다', async () => {
     vi.useFakeTimers();
     setGatePhase('done');
@@ -56,6 +65,7 @@ describe('마음 마을 지도', () => {
     }
 
     expect(titles).not.toContain('온기 우체국');
+    expect(titles).not.toContain('마음 탐색 숲');
     expect(titles).toContain('Music Top 10');
     expect(titles.at(-1)).toBe('내 기록 · 내 정보');
   });

@@ -39,8 +39,9 @@ export type Place = {
 
 export const PLACES: Place[] = [
   { name: '오목이네', href: '/', src: 'house', size: [600, 646], at: { x: 290, y: 425, w: 320 } },
-  { name: '마음 탐색 숲', href: '/tests', src: 'test-forest', size: [600, 596], at: { x: 620, y: 715, w: 305 } },
-  { name: '음악 공방', href: '/create', src: 'workshop', size: [600, 534], at: { x: 285, y: 935, w: 380 } },
+  // 마음 탐색 숲(/tests)은 음악 공방의 '심리테스트로 만들기'로 가는 화면과 같아 겹치므로 지도에서 뺐다. 음악 공방은 숲이 있던 오른쪽(2시 방향)으로 옮겨
+  // 오목이네(가운데) → 공방(오른쪽) → 광장(왼쪽) → Top 10(오른쪽) → 우체국(왼쪽)이 지그재그로 이어지고, 아래쪽 길이 공방 앞에서 시작한다
+  { name: '음악 공방', href: '/create', src: 'workshop', size: [600, 534], at: { x: 490, y: 850, w: 380 } },
   { name: '이야기 광장', href: '/community', src: 'plaza', size: [600, 532], at: { x: 40, y: 1255, w: 325 } },
   { name: 'Music Top 10', href: '/top10', src: 'stage', size: [600, 522], at: { x: 595, y: 1320, w: 295 } },
   { name: '온기 우체국', src: 'post-office', size: [600, 496], at: { x: 55, y: 1645, w: 345 } },
