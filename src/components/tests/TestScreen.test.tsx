@@ -1,18 +1,56 @@
-import { Activity, act } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { Activity, act, type ReactElement, type ReactNode } from 'react';
+import { fireEvent, render as renderUi, screen } from '@testing-library/react';
+import { AudioProvider, useAudio } from '@/components/audio/AudioProvider';
 import { TESTS } from '@/data/tests';
+import { startSong } from '@/lib/music/client';
 import { getBrowserStore } from '@/lib/storage/useApp';
+import { resultFor } from '@/lib/tests';
 import { TestScreen } from './TestScreen';
 
 const replace = vi.fn();
+const push = vi.fn();
 /** 주소의 ?뒤 (결과 다시 보기는 result=) */
 let search = '';
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace, back: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace, back: vi.fn(), push }),
   useSearchParams: () => new URLSearchParams(search),
   usePathname: () => '/tests/x',
 }));
 vi.mock('@/lib/events', () => ({ track: vi.fn() }));
+vi.mock('@/lib/music/client', () => ({ startSong: vi.fn(), checkSong: vi.fn() }));
+
+/** 지금 재생 중인 노래 이름 (구슬 플레이어에 보이는 이름) */
+function NowPlaying() {
+  const { current } = useAudio();
+  return <output aria-label="재생 중인 노래">{current?.title ?? '없음'}</output>;
+}
+
+/** 앱처럼 재생기 안에 띄운다 (결과가 뜨면 노래가 저절로 나온다) */
+function Player({ children }: { children: ReactNode }) {
+  return (
+    <AudioProvider>
+      {children}
+      <NowPlaying />
+    </AudioProvider>
+  );
+}
+const render = (ui: ReactElement) => renderUi(ui, { wrapper: Player });
+
+const store = getBrowserStore();
+
+beforeEach(() => {
+  // jsdom에는 소리가 없다: 재생·멈춤·불러오기는 된 것으로 친다
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.mocked(startSong).mockReset().mockResolvedValue({ taskId: 'task-1', mode: 'suno' });
+  push.mockClear();
+  // 앞 테스트가 맡긴 작곡과 만든 노래를 치운다
+  for (const left of store.getState().pending) store.failPending(left.taskId, '');
+  store.dismissOutcome();
+  store.clearRecords();
+});
+afterEach(() => vi.restoreAllMocks());
 
 const test = TESTS[0];
 const choices = () => screen.getAllByRole('radio');
@@ -167,5 +205,152 @@ describe('심리테스트: 마음 마을 지도 버튼', () => {
     render(<TestScreen testId={test.id} />);
     expect(screen.getByRole('button', { name: '이 유형으로 노래 만들기' })).toBeInTheDocument();
     expect(mapLink()).toHaveAttribute('href', '/map');
+  });
+});
+
+// 마지막 답을 고르면 노래를 바로 맡기고, 노래가 다 될 때까지 결과 속 모습과 진행도를 보여 준 뒤 결과와 노래를 함께 띄워 저절로 튼다
+describe('심리테스트: 결과와 함께 나오는 노래', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    replace.mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    search = '';
+    sessionStorage.clear();
+  });
+
+  // 모든 문항에 첫 번째 답을 고르면 나오는 결과
+  const result = resultFor(test, test.questions.map(() => 0));
+  const source = { kind: 'test' as const, testId: test.id, resultId: result.id };
+  const track = (id: string) => ({ id, audioUrl: '/samples/happy-3.mp3', duration: null, temporary: false });
+  const title = `${result.name}의 노래`;
+  const percent = () => screen.getByRole('progressbar', { name: '노래 만드는 중' }).getAttribute('aria-valuenow');
+  const resultHeading = () => screen.queryByRole('heading', { level: 2, name: new RegExp(result.name) });
+  const nowPlaying = () => screen.getByRole('status', { name: '재생 중인 노래' });
+
+  /** 첫 번째 답으로 끝까지 답하고, 앱처럼 결과 주소로 옮긴다 */
+  async function finishTest() {
+    const view = render(<TestScreen testId={test.id} />);
+    answerUntil(test.questions.length - 1);
+    fireEvent.click(choices()[0]);
+    act(() => vi.advanceTimersByTime(200));
+    // 작곡 맡기기 (서버 답)
+    await act(async () => {});
+    search = String(replace.mock.calls.at(-1)?.[0]).split('?')[1];
+    view.rerender(<TestScreen testId={test.id} />);
+  }
+
+  it('마지막 답을 고르면 노래를 맡기고, 결과 대신 결과 속 모습을 한 줄씩 바꿔 보여 주며 진행도가 오른다', async () => {
+    await finishTest();
+    expect(startSong).toHaveBeenCalledWith(source, []);
+    expect(store.getState().pending).toEqual([expect.objectContaining({ source, title })]);
+    expect(screen.getByRole('heading', { name: '결과에 어울리는 노래를 만들고 있어요' })).toBeInTheDocument();
+    expect(resultHeading()).toBeNull();
+    expect(screen.getByText(result.traits[0])).toBeInTheDocument();
+    expect(percent()).toBe('0');
+
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.getByText(result.traits[1])).toBeInTheDocument();
+    // 실시간 작곡은 보통 45초: 10초면 40%쯤
+    act(() => vi.advanceTimersByTime(7000));
+    expect(Number(percent())).toBeGreaterThan(30);
+    expect(Number(percent())).toBeLessThan(50);
+  });
+
+  it('노래가 다 되면 100%를 잠깐 보여 주고, 결과와 노래가 함께 뜨면서 저절로 나온다', async () => {
+    await finishTest();
+    act(() => store.completePending('task-1', [track('live-1')]));
+    expect(percent()).toBe('100');
+    expect(resultHeading()).toBeNull();
+
+    act(() => vi.advanceTimersByTime(700));
+    expect(resultHeading()).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '이 유형으로 만든 노래' })).toHaveTextContent(title);
+    expect(nowPlaying()).toHaveTextContent(title);
+    // 노래가 있으니 아래 '노래 만들기' 버튼은 없다
+    expect(screen.queryByRole('button', { name: '이 유형으로 노래 만들기' })).toBeNull();
+  });
+
+  it('30초가 지나면 결과 먼저 보기가 나오고, 누르면 결과와 진행도를 보여 주다가 다 되면 노래가 저절로 나온다', async () => {
+    await finishTest();
+    const skip = screen.getByRole('button', { name: '결과 먼저 보기', hidden: true });
+    expect(skip).toHaveClass('invisible');
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(skip).not.toHaveClass('invisible');
+
+    fireEvent.click(skip);
+    expect(resultHeading()).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '노래 만드는 중' })).toBeInTheDocument();
+    expect(nowPlaying()).toHaveTextContent('없음');
+
+    act(() => store.completePending('task-1', [track('live-1')]));
+    expect(screen.getByRole('region', { name: '이 유형으로 만든 노래' })).toBeInTheDocument();
+    expect(nowPlaying()).toHaveTextContent(title);
+  });
+
+  it('작곡이 노래 없이 끝나면 결과만 보여 주고, 전에 저장한 같은 유형의 노래를 대신 틀지 않는다', async () => {
+    store.addPending({ taskId: 'old', title: '지난번 노래', source, mode: 'sample' });
+    store.completePending('old', [track('old-song')]);
+    store.setSongSaved('old-song', true);
+
+    await finishTest();
+    expect(screen.getByRole('heading', { name: '결과에 어울리는 노래를 만들고 있어요' })).toBeInTheDocument();
+    act(() => store.failPending('task-1', '작곡이 너무 오래 걸려서 멈췄어요.'));
+    act(() => vi.advanceTimersByTime(0));
+    expect(resultHeading()).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '이 유형으로 만든 노래' })).toHaveTextContent('지난번 노래');
+    expect(nowPlaying()).toHaveTextContent('없음');
+  });
+
+  it('다른 노래를 만들고 있으면 새로 맡기지 않고 결과를 바로 보여 준다', async () => {
+    store.addPending({ taskId: 'words-1', title: '행복의 노래', source: { kind: 'words', words: ['happy'] }, mode: 'sample' });
+    await finishTest();
+    expect(startSong).not.toHaveBeenCalled();
+    expect(resultHeading()).toBeInTheDocument();
+    // 노래 만들기를 누르면 만들고 있는 그 노래로 간다
+    fireEvent.click(screen.getByRole('button', { name: '이 유형으로 노래 만들기' }));
+    expect(push).toHaveBeenCalledWith('/create?view=song');
+  });
+
+  it('지난 결과를 다시 보면 그 결과로 만든 노래를 보여 주되 저절로 틀지는 않는다', () => {
+    store.addPending({ taskId: 'old', title, source, mode: 'sample' });
+    store.completePending('old', [track('old-song')]);
+    search = `result=${result.id}`;
+    render(<TestScreen testId={test.id} />);
+    expect(screen.getByRole('region', { name: '이 유형으로 만든 노래' })).toHaveTextContent(title);
+    expect(nowPlaying()).toHaveTextContent('없음');
+  });
+
+  it('노래가 없는 결과에서 노래 만들기를 누르면 그 자리에서 기다렸다가, 다 되면 결과와 노래가 함께 나온다', async () => {
+    search = `result=${result.id}`;
+    render(<TestScreen testId={test.id} />);
+    fireEvent.click(screen.getByRole('button', { name: '이 유형으로 노래 만들기' }));
+    await act(async () => {});
+    expect(startSong).toHaveBeenCalledWith(source, []);
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: '결과에 어울리는 노래를 만들고 있어요' })).toBeInTheDocument();
+
+    act(() => store.completePending('task-1', [track('live-1')]));
+    act(() => vi.advanceTimersByTime(700));
+    expect(resultHeading()).toBeInTheDocument();
+    expect(nowPlaying()).toHaveTextContent(title);
+  });
+
+  it('공유 링크로 처음 온 사람은 노래까지 받은 뒤 아래 버튼으로 앱을 시작한다', async () => {
+    // 공유 링크로 이 탭에 와서 테스트를 했고, 아직 앱을 시작하지 않았다 (lib/sharedTest)
+    sessionStorage.setItem('omok:shared-test', test.id);
+    await finishTest();
+    act(() => store.completePending('task-1', [track('live-1')]));
+    act(() => vi.advanceTimersByTime(700));
+    expect(screen.getByRole('link', { name: '온사이드 아웃 시작하기' })).toHaveAttribute('href', '/');
+  });
+
+  it('작곡을 맡기지 못하면 결과만 보여 준다', async () => {
+    vi.mocked(startSong).mockRejectedValue(new Error('작곡을 맡기지 못했어요.'));
+    await finishTest();
+    act(() => vi.advanceTimersByTime(0));
+    expect(resultHeading()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '이 유형으로 노래 만들기' })).toBeInTheDocument();
   });
 });
