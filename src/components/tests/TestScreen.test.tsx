@@ -61,11 +61,11 @@ function answerUntil(questionIndex: number) {
   fireEvent.click(screen.getByRole('button', { name: '테스트 시작하기' }));
   for (let i = 0; i < questionIndex; i++) {
     fireEvent.click(choices()[0]);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(500));
   }
 }
 
-// 답을 고르면 160ms 뒤 다음 문항으로 넘어간다. 그 사이 뒤로 가거나 화면을 떠나면 넘기기를 취소해야 한다
+// 답을 고르면 450ms 뒤 다음 문항으로 넘어간다. 그 사이 뒤로 가거나 화면을 떠나면 넘기기를 취소해야 한다
 describe('심리테스트: 답을 고른 직후 뒤로·떠나기', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -79,7 +79,7 @@ describe('심리테스트: 답을 고른 직후 뒤로·떠나기', () => {
     expect(progress()).toBe('3');
     fireEvent.click(choices()[2]);
     fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(500));
     expect(progress()).toBe('2');
   });
 
@@ -89,7 +89,7 @@ describe('심리테스트: 답을 고른 직후 뒤로·떠나기', () => {
     answerUntil(test.questions.length - 1);
     fireEvent.click(choices()[3]);
     fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(500));
     expect(replace).not.toHaveBeenCalled();
     expect(getBrowserStore().getState().tests.length).toBe(before);
   });
@@ -99,7 +99,7 @@ describe('심리테스트: 답을 고른 직후 뒤로·떠나기', () => {
     answerUntil(2);
     fireEvent.click(choices()[2]);
     fireEvent.click(screen.getByRole('button', { name: '이전 문항' }));
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(500));
     expect(progress()).toBe('2');
   });
 
@@ -113,12 +113,12 @@ describe('심리테스트: 답을 고른 직후 뒤로·떠나기', () => {
     answerUntil(test.questions.length - 1);
     fireEvent.click(choices()[3]);
     rerender(ui('hidden'));
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(500));
     expect(replace).not.toHaveBeenCalled();
 
     rerender(ui('visible'));
     fireEvent.click(choices()[0]);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(500));
     expect(replace).toHaveBeenCalledTimes(1);
   });
 });
@@ -161,10 +161,10 @@ describe('심리테스트: 이전·다음 문항 버튼과 진행 바', () => {
     fireEvent.click(prevButton());
     // 마지막 바로 앞 문항의 답을 바꾸면 자동으로 마지막 문항으로 간다
     fireEvent.click(choices()[1]);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(500));
     expect(progress()).toBe(String(test.questions.length));
     fireEvent.click(choices()[0]);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(500));
     expect(replace).toHaveBeenCalledTimes(1);
     const saved = getBrowserStore().getState().tests[0];
     const q = test.questions[test.questions.length - 2];
@@ -253,7 +253,7 @@ describe('심리테스트: 결과와 함께 나오는 노래', () => {
     const view = render(<TestScreen testId={test.id} />);
     answerUntil(test.questions.length - 1);
     fireEvent.click(choices()[0]);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(500));
     // 작곡 맡기기 (서버 답)
     await act(async () => {});
     search = String(replace.mock.calls.at(-1)?.[0]).split('?')[1];

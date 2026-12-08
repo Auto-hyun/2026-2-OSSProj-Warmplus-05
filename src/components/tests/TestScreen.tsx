@@ -170,7 +170,7 @@ function Runner({ test }: { test: PsychTest }) {
     pending.current = false;
   }
 
-  /** 선택지를 누르면 잠깐 선택 표시를 보여 주고 바로 다음 문항(마지막이면 결과)으로 */
+  /** 선택지를 누르면 고른 표시를 잠깐(무엇을 골랐는지 보일 만큼) 보여 주고 다음 문항(마지막이면 결과)으로 */
   function pick(i: number) {
     if (pending.current) return;
     // 마지막 답: 노래가 다 되면 저절로 나오게, 누르는 지금 소리를 풀어 둔다 (아이폰)
@@ -182,7 +182,7 @@ function Runner({ test }: { test: PsychTest }) {
     advance.current = setTimeout(() => {
       pending.current = false;
       forward(all);
-    }, 160);
+    }, 450);
   }
 
   /** 이전 문항으로 (고른 답이 그대로 보인다). 위의 뒤로 버튼은 첫 문항에서 시작 화면으로 */
@@ -267,7 +267,7 @@ function Runner({ test }: { test: PsychTest }) {
                   onClick={() => pick(i)}
                   className={cn(
                     'flex min-h-[58px] w-full items-center gap-3 rounded-2xl border px-5 py-3.5 text-left transition-colors',
-                    checked ? 'border-leaf-600 bg-leaf-600/10' : 'border-cream-line bg-surface active:bg-black/[0.03]',
+                    checked ? 'border-leaf-600 bg-leaf-600/15 ring-1 ring-leaf-600' : 'border-cream-line bg-surface active:bg-black/[0.03]',
                   )}
                 >
                   <span className="min-w-0 flex-1 text-[15px] leading-snug font-semibold break-keep text-cocoa-900">{choice.label}</span>
@@ -275,7 +275,7 @@ function Runner({ test }: { test: PsychTest }) {
                     aria-hidden
                     className={cn('grid size-5 shrink-0 place-items-center rounded-full border', checked ? 'border-leaf-600' : 'border-taupe-500/50')}
                   >
-                    {checked && <span className="size-3 rounded-full bg-leaf-600" />}
+                    {checked && <span className="size-3 rounded-full bg-leaf-600 motion-safe:animate-[choice-check_0.25s_ease-out]" />}
                   </span>
                 </button>
               </li>

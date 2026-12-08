@@ -48,6 +48,16 @@ body {
   }
 }
 
+/* 심리테스트 선택지를 고를 때: 동그라미가 톡 커졌다 자리 잡는다 */
+@keyframes choice-check {
+  from {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.35);
+  }
+}
+
 /* 홈 → 마음 마을 도착: 제목이 위에서 살짝 내려오며 나타남 */
 @keyframes village-arrive {
   from {
