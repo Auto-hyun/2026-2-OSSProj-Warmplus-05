@@ -203,20 +203,13 @@ export function OnboardingGate() {
   }
 
   return (
-    <Frame label="온사이드 아웃 시작하기">
-      <div className="my-auto flex flex-col items-center pt-4 text-center">
-        <Image
-          {...FRIENDS}
-          alt=""
-          draggable={false}
-          className="h-auto w-[65%] max-w-[312px] select-none motion-safe:animate-[omok-bob_3.2s_ease-in-out_infinite] [filter:drop-shadow(0_8px_12px_rgba(80,55,20,0.18))]"
-        />
-        <h1 className="mt-7 text-[30px] font-bold text-cocoa-900">온사이드 아웃</h1>
-        <p className="mt-2 text-[15px] text-taupe-500">지금 내 마음을 노래로</p>
-      </div>
+    <Frame label="온사이드 아웃 시작하기" art="/village/screens/login-bg.webp">
+      {/* 제목과 감정 친구들은 배경 그림 안에 있다. 화면에는 안 보이게 두고 스크린 리더만 읽는다 */}
+      <h1 className="sr-only">온사이드 아웃</h1>
+      <p className="sr-only">지금 내 마음을 노래로</p>
 
       {phase === 'login' ? (
-        <div className="pt-8">
+        <div className="mt-auto pt-8">
           {notice && (
             <p role={notice.tone === 'error' ? 'alert' : 'status'} className={cn('mb-3 text-center text-sm', notice.tone === 'error' ? 'text-danger' : 'text-taupe-500')}>
               {notice.message}
@@ -245,7 +238,7 @@ export function OnboardingGate() {
         </div>
       ) : (
         // 로그인을 확인하는 동안: 버튼 자리만 비워 둔다
-        <div aria-hidden className="h-[112px] pt-8" />
+        <div aria-hidden className="mt-auto h-[112px] pt-8" />
       )}
     </Frame>
   );
@@ -341,8 +334,11 @@ function NicknameScreen({ supabase, suggestion, taken, onSaved }: { supabase: Su
   );
 }
 
-/** 앱 화면 전체를 덮는 첫 화면 틀 (사용 안내 z-[60]보다 위) */
-function Frame({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * 앱 화면 전체를 덮는 첫 화면 틀 (사용 안내 z-[60]보다 위).
+ * art: 화면 전체에 깔 배경 그림 (아이폰 화면 비율, 위쪽에 제목·친구들, 아래쪽은 버튼 자리). 스크롤해도 제자리에 있다
+ */
+function Frame({ label, art, children }: { label: string; art?: string; children: ReactNode }) {
   return (
     <div
       role="dialog"
@@ -350,6 +346,18 @@ function Frame({ label, children }: { label: string; children: ReactNode }) {
       aria-label={label}
       className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-bg motion-safe:animate-[omok-fade_0.2s_ease-out]"
     >
+      {art && (
+        <Image
+          src={art}
+          alt=""
+          width={516}
+          height={1123}
+          preload
+          sizes="100vw"
+          draggable={false}
+          className="pointer-events-none fixed inset-0 -z-10 h-full w-full object-cover object-top select-none"
+        />
+      )}
       <div className="mx-auto flex min-h-full max-w-[480px] flex-col px-6 pt-[calc(env(safe-area-inset-top)+32px)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
         {children}
       </div>

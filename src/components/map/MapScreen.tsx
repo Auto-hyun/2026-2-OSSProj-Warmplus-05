@@ -11,6 +11,7 @@ import { TOUR_KEYS } from '@/lib/onboarding';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { type TourStep } from '@/components/layout/SpotlightTour';
 import { VillageGuide } from '@/components/layout/VillageGuide';
+import { MapSky } from './MapSky';
 import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, MAP_FRAME_WIDTH, MAP_H, MAP_W, pct, PLACES, placeStyle, SKY } from './village';
 
 /**
@@ -55,7 +56,7 @@ function WorkshopNotes() {
   );
 }
 
-/** 숨은 관리자 입구: 왼쪽 위 나무 아래 큰 돌(지도 배경 village-map-v4 기준 px). 보이지도 않고 안내하지도 않는다 */
+/** 숨은 관리자 입구: 왼쪽 위 나무 아래 큰 돌(지도 배경 village-map-v5 기준 px). 보이지도 않고 안내하지도 않는다 */
 const STONE = { x: 60, y: 180, w: 105, h: 112 };
 /** 이 간격(ms) 안에 이어서 세 번 눌러야 한다 (천천히 누르면 처음부터 다시 센다) */
 const STONE_TAP_GAP = 600;
@@ -116,7 +117,7 @@ export function MapScreen() {
       {/* 위 띠가 지도 그림(구름·나뭇잎)을 가로로 뚝 자른 것처럼 보이지 않게, 띠 아래에서 하늘색이 그림 속으로 서서히 흐려진다 */}
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-10 h-12"
+        className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-10 h-16"
         style={{ background: `linear-gradient(${SKY}, ${SKY}00)` }}
       />
       {/* 제목은 누르는 곳이 아니라 터치가 아래 지도로 지나간다 (짧은 화면에서 제목 밑에 깔린 오목이네도 눌리게). 내 기록 · 내 정보 버튼만 받는다 */}
@@ -153,12 +154,14 @@ export function MapScreen() {
 
       {/* 지도: 아래 여백 위에 붙여 폭에 맞추되, 화면이 짧으면 위 하늘을 잘라 내고 그래도 모자라면 작아진다 (MAP_BOX_STYLE) */}
       <nav aria-label="마음 마을 장소" className="absolute left-1/2 isolate -translate-x-1/2" style={MAP_BOX_STYLE}>
-        <Image src="/village/village-map-v4.webp" alt="" fill preload sizes="480px" draggable={false} className="no-save -z-10 object-cover" />
+        <Image src="/village/village-map-v5.webp" alt="" fill preload sizes="480px" draggable={false} className="no-save -z-10 object-cover" />
+        {/* 그림 위로 이어지는 하늘: 지도를 내려서 생긴 위쪽 빈틈과 상태 표시줄 띠가 단색 줄로 보이지 않게 한다 */}
+        <MapSky />
         {/* 지도 아래 여백: 그림 아랫부분을 거울처럼 뒤집어 이어 붙여 바닥(개울·풀)이 끊기지 않게 한다 (전환 화면에도 같은 것이 있다) */}
         <span aria-hidden className="absolute inset-x-0 top-full -z-10 overflow-hidden" style={{ height: MAP_BOTTOM }}>
           <span className="absolute top-0 left-0 w-full -scale-y-100" style={{ aspectRatio: MAP_BOX_STYLE.aspectRatio }}>
             {/* 첫 화면에 보이고 위 지도 그림과 같은 주소라 lazy면 Next가 지도 그림을 LCP 경고로 잘못 본다 */}
-            <Image src="/village/village-map-v4.webp" alt="" fill loading="eager" sizes="480px" draggable={false} className="no-save object-cover" />
+            <Image src="/village/village-map-v5.webp" alt="" fill loading="eager" sizes="480px" draggable={false} className="no-save object-cover" />
           </span>
         </span>
 
