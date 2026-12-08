@@ -1,10 +1,15 @@
 import { act, render } from '@testing-library/react';
+import { toast } from '@/components/ui/Toast';
+import { TESTS } from '@/data/tests';
 import { checkSong, startSong } from '@/lib/music/client';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { SongWatcher } from './SongWatcher';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/create' }));
+/** 지금 보고 있는 화면 (주소의 ? 앞) */
+let pathname = '/create';
+vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
 vi.mock('@/lib/music/client', () => ({ checkSong: vi.fn(), startSong: vi.fn() }));
+vi.mock('@/components/ui/Toast', () => ({ toast: vi.fn() }));
 
 const store = getBrowserStore();
 const words = { kind: 'words' as const, words: ['happy'] };
@@ -104,5 +109,55 @@ describe('실시간 작곡이 실패했을 때 (곡 풀 노래로 대신 받기)
     expect(startSong).not.toHaveBeenCalled();
     expect(store.getState().pending).toEqual([]);
     expect(store.getState().outcome).toEqual({ error: '작곡 작업을 찾지 못했어요.' });
+  });
+});
+
+// 테스트를 마치면 결과 화면이 노래가 다 될 때까지 기다렸다가 결과와 함께 노래를 튼다: 그 화면에서는 완성 알림이 필요 없다
+describe('심리테스트로 만든 노래가 다 됐을 때 알림', () => {
+  const test = TESTS[0];
+  const result = test.results[0];
+  const source = { kind: 'test' as const, testId: test.id, resultId: result.id };
+  const done = { state: 'done' as const, tracks: [{ id: 'live-1', audioUrl: '/samples/happy-3.mp3', duration: null, temporary: false }] };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    for (const left of store.getState().pending) store.failPending(left.taskId, '');
+    store.dismissOutcome();
+    vi.mocked(toast).mockClear();
+    vi.mocked(checkSong).mockReset().mockResolvedValue(done);
+    store.addPending({ taskId: 'sample-happy-3-1', title: `${result.name}의 노래`, source, mode: 'sample' });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    pathname = '/create';
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('그 결과 화면에 있으면 알리지 않는다', async () => {
+    pathname = `/tests/${test.id}`;
+    window.history.replaceState(null, '', `/tests/${test.id}?result=${result.id}`);
+    render(<SongWatcher />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2000)));
+    expect(store.getState().pending).toEqual([]);
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('다른 화면에 있으면 알리고, 들어 보기는 결과와 노래가 함께 있는 결과 화면으로 간다', async () => {
+    pathname = '/map';
+    window.history.replaceState(null, '', '/map');
+    render(<SongWatcher />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2000)));
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('완성했어요'), {
+      action: { label: '들어 보기', href: `/tests/${test.id}?result=${result.id}` },
+    });
+  });
+
+  it('같은 테스트의 다른 결과 화면이면 알린다', async () => {
+    const other = test.results[1];
+    pathname = `/tests/${test.id}`;
+    window.history.replaceState(null, '', `/tests/${test.id}?result=${other.id}`);
+    render(<SongWatcher />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2000)));
+    expect(toast).toHaveBeenCalledTimes(1);
   });
 });
