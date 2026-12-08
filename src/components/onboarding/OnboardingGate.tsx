@@ -16,7 +16,7 @@ import { NICKNAME_MAX } from '@/lib/storage/store';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { accountOf, finishKakaoLogin, startKakaoLogin } from '@/lib/supabase/kakao';
 import { useSupabase } from '@/lib/supabase/useSupabase';
-import { isSharedOpenPath, startGuestTrial } from '@/lib/sharedTest';
+import { isSharedOpenPath, startFirstTest, startGuestTrial } from '@/lib/sharedTest';
 
 /** 첫 화면이 덮지 않는 주소(와 그 아래): 첫 화면에서 여는 개인정보 처리방침, 링크로 받은 편지, 링크로 받은 테스트 노래 */
 const OPEN_PATHS = ['/privacy', '/letter', '/song'];
@@ -166,9 +166,23 @@ export function OnboardingGate() {
     setGatePhase('done');
   }
 
+  // 카카오로 처음 가입한 사람: 닉네임을 정하면 홈 대신 체험 테스트를 한 번 하고, 결과 아래 홈으로 가기로 홈에 간다
+  // (게스트로 쓰던 이름을 다시 정하는 경우와, 공유 링크·게스트 체험으로 이미 테스트를 하고 온 사람은 그대로 홈)
+  function enterNew(who: string, retaken: boolean) {
+    enter(who);
+    const first = retaken ? null : startFirstTest();
+    if (first) router.push(first);
+  }
+
   if (phase === 'nickname' && entrant) {
     return (
-      <NicknameScreen key={entrant.who} supabase={supabase} suggestion={entrant.suggestion} taken={entrant.taken ?? false} onSaved={() => enter(entrant.who)} />
+      <NicknameScreen
+        key={entrant.who}
+        supabase={supabase}
+        suggestion={entrant.suggestion}
+        taken={entrant.taken ?? false}
+        onSaved={() => enterNew(entrant.who, entrant.taken ?? false)}
+      />
     );
   }
 

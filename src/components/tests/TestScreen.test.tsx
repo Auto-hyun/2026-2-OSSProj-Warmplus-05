@@ -347,6 +347,14 @@ describe('심리테스트: 결과와 함께 나오는 노래', () => {
     expect(screen.getByRole('button', { name: '홈으로 들어가기' })).toBeInTheDocument();
   });
 
+  it('카카오로 처음 가입해 하는 첫 테스트는 노래까지 받은 뒤 아래 버튼으로 홈에 간다', async () => {
+    sessionStorage.setItem('omok:first-test', test.id);
+    await finishTest();
+    act(() => store.completePending('task-1', [track('live-1')]));
+    act(() => vi.advanceTimersByTime(700));
+    expect(screen.getByRole('link', { name: '홈으로 가기' })).toHaveAttribute('href', '/');
+  });
+
   it('작곡을 맡기지 못하면 결과만 보여 준다', async () => {
     vi.mocked(startSong).mockRejectedValue(new Error('작곡을 맡기지 못했어요.'));
     await finishTest();

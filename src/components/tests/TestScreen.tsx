@@ -11,7 +11,7 @@ import { MiniPlayer } from '@/components/audio/MiniPlayer';
 import { requestSong, SONG_VIEW, useCompose, useStartingSong } from '@/components/create/useCompose';
 import { toast } from '@/components/ui/Toast';
 import type { SongSource } from '@/lib/music/types';
-import { isSharedNewcomer } from '@/lib/sharedTest';
+import { endFirstTest, isFirstTest, isSharedNewcomer } from '@/lib/sharedTest';
 import { ownSongRef } from '@/lib/songs';
 import { saveResultCard } from './resultCard';
 import { ResultSong, ResultSongComposing, SongWait } from './ResultSong';
@@ -323,9 +323,11 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
     played.current = fresh.id;
     audio.autoplay({ title: fresh.title, url: fresh.audioUrl, song: ownSongRef(fresh), id: fresh.id });
   }, [fresh, waiting, audio]);
-  // 아래 고정 버튼: 노래가 없으면 노래 만들기. 공유 링크로 처음 온 사람은 노래까지 받은 뒤 앱 시작하기 (전에는 공방 완성 화면에 있던 버튼)
+  // 아래 고정 버튼: 노래가 없으면 노래 만들기. 공유 링크·게스트로 처음 온 사람은 노래까지 받은 뒤 카카오로 로그인하고 홈으로,
+  // 카카오로 처음 가입해 첫 테스트를 한 사람은 노래까지 받은 뒤 홈으로 가기
   const newcomer = useSyncExternalStore(noopSubscribe, isSharedNewcomer, () => false);
-  const bottom = composing ? null : !song ? 'make' : newcomer ? 'start' : null;
+  const firstTest = useSyncExternalStore(noopSubscribe, () => isFirstTest(test.id), () => false);
+  const bottom = composing ? null : !song ? 'make' : newcomer ? 'start' : firstTest ? 'home' : null;
 
   /** 노래가 없는 결과(지난 결과 다시 보기 등): 이 자리에서 맡기고 다 될 때까지 기다린다. 다른 노래를 만들고 있으면 공방의 그 노래로 */
   function makeSong() {
@@ -421,6 +423,10 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
             <button type="button" onClick={makeSong} className={primary}>
               이 유형으로 노래 만들기
             </button>
+          ) : bottom === 'home' ? (
+            <Link href="/" onClick={endFirstTest} className={primary}>
+              홈으로 가기
+            </Link>
           ) : (
             // 공유 링크로 처음 온 사람: 결과와 노래는 로그인 없이 보고, 홈은 카카오로 로그인하고 들어간다 (돌아오면 닉네임과 사용 안내)
             <>

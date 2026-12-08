@@ -181,6 +181,19 @@ describe('첫 화면: 카카오 로그인 · 게스트 체험 · 닉네임', () 
     expect(localStorage.getItem(ONBOARDED_KEY)).toBe('u1');
     expect(localStorage.getItem(TOUR_KEYS.home)).toBeNull();
     expect(getGatePhase()).toBe('done');
+    // 홈 대신 체험 테스트를 한 번 한다
+    expect(push).toHaveBeenCalledWith('/tests/life-bgm');
+    expect(sessionStorage.getItem('omok:first-test')).toBe('life-bgm');
+  });
+
+  it('공유 링크·게스트 체험으로 테스트를 하고 와서 카카오로 처음 가입하면, 닉네임을 정하고 그대로 홈으로 간다', async () => {
+    sessionStorage.setItem('omok:shared-test', 'life-bgm');
+    fakeSupabase(KAKAO_USER, { nickname: null });
+    render(<OnboardingGate />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '시작하기' }));
+    expect(getGatePhase()).toBe('done');
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('카카오 닉네임이 12자보다 길면 12자까지만 채워 둔다', async () => {

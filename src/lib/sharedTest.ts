@@ -23,6 +23,39 @@ export function startGuestTrial(): string {
   return sharedTestUrl('', GUEST_TEST_ID);
 }
 
+/** 카카오로 처음 가입한 사람이 첫 화면 다음에 하는 첫 테스트 (이 탭에 남긴다) */
+const FIRST_KEY = 'omok:first-test';
+
+/**
+ * 카카오로 처음 가입하고 닉네임을 정한 뒤: 홈 대신 체험 테스트(내 인생 BGM)를 한 번 하게 한다. 갈 주소를 돌려준다.
+ * 공유 링크나 게스트 체험으로 이미 테스트를 하고 온 사람(이 탭에 기록)은 null (그대로 홈으로)
+ */
+export function startFirstTest(): string | null {
+  try {
+    if (sessionStorage.getItem(KEY) !== null) return null;
+    sessionStorage.setItem(FIRST_KEY, GUEST_TEST_ID);
+  } catch {
+    return null;
+  }
+  return `/tests/${GUEST_TEST_ID}`;
+}
+
+/** 지금 테스트가 처음 가입한 사람의 첫 테스트인지: 결과 아래에 홈으로 가기를 둔다 */
+export function isFirstTest(testId: string): boolean {
+  try {
+    return sessionStorage.getItem(FIRST_KEY) === testId;
+  } catch {
+    return false;
+  }
+}
+
+/** 첫 테스트를 마치고 홈으로 갈 때 */
+export function endFirstTest(): void {
+  try {
+    sessionStorage.removeItem(FIRST_KEY);
+  } catch {}
+}
+
 /** 공유할 링크 */
 export function sharedTestUrl(origin: string, testId: string): string {
   return `${origin}/tests/${testId}?shared=1`;
