@@ -1,10 +1,10 @@
 /** 마음 마을 지도 데이터: 지도 화면(MapScreen)과 홈→지도 전환(VillageTransition)이 같은 구도를 쓰도록 한곳에 둔다 */
 
-/** 지도 배경(public/village/village-map-v4.webp, 황금빛 초원길 그림)의 가로 941 기준 크기. 아래 좌표는 모두 이 그림 기준 px라 화면 폭이 달라도 구도가 유지된다 */
+/** 지도 배경(public/village/village-map-v5.webp, 황금빛 초원길 그림)의 가로 941 기준 크기. 아래 좌표는 모두 이 그림 기준 px라 화면 폭이 달라도 구도가 유지된다 */
 export const MAP_W = 941;
 export const MAP_H = 1672;
 /** 그림 맨 위 하늘색: 키 큰 휴대폰에서 그림 위로 남는 자리를 이 색으로 이어 칠한다 */
-export const SKY = '#d3d4ea';
+export const SKY = '#b5c3e7';
 
 /** 지도 아래 여백: 맨 아래 우체국 이름표·준비 중이 휴대폰 아래 가장자리(홈 바)에 잘리지 않게 지도를 이만큼 올린다 */
 export const MAP_BOTTOM = 'calc(env(safe-area-inset-bottom) + 20px)';
@@ -19,11 +19,17 @@ export const MAP_WIDTH = `min(max(100%, calc(${MAP_VISIBLE} * ${MAP_W / MAP_H}))
 /** 지도 화면의 틀 폭: 지도가 작아지면 틀도 좁혀 양옆에 하늘색 띠가 안 남게, 지도가 화면보다 넓어지면(양옆이 잘리는 경우) 화면 폭까지만 */
 export const MAP_FRAME_WIDTH = `min(100%, ${MAP_WIDTH})`;
 
-/** 지도 상자 크기·자리: 아래 여백(MAP_BOTTOM) 위에 붙인다 */
+/**
+ * 지도를 아래로 내린 만큼: 위(제목·안내 버튼 줄 아래)에 오목이네가 들어갈 자리를 내주려고, 그림 아랫부분(개울·풀)을 이만큼 화면 밖으로 내린다.
+ * 위에 생기는 빈틈은 하늘색 바탕과 MapScreen의 흐려지는 띠가 이어 준다
+ */
+export const MAP_SHIFT = '32px';
+
+/** 지도 상자 크기·자리: 아래 여백(MAP_BOTTOM) 위에 붙이되 MAP_SHIFT만큼 내린다 */
 export const MAP_BOX_STYLE = {
   aspectRatio: `${MAP_W} / ${MAP_H}`,
   width: MAP_WIDTH,
-  bottom: MAP_BOTTOM,
+  bottom: `calc(${MAP_BOTTOM} - ${MAP_SHIFT})`,
 } as const;
 
 export type Place = {
