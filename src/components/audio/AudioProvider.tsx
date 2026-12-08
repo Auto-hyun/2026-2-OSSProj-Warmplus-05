@@ -16,6 +16,10 @@ type AudioState = {
   playing: boolean;
   /** 같은 곡이면 재생/일시정지, 다른 곡이면 바꿔서 재생 */
   toggle(track: PlayableTrack): void;
+  /** 누르지 않아도 저절로 틀기 (노래가 다 되면). 이미 이 곡이 나오고 있으면 그대로. 브라우저가 막으면 곡을 내려 두고 재생 버튼으로 듣게 한다 */
+  autoplay(track: PlayableTrack): void;
+  /** 나중에 저절로 틀 수 있게 누르는 순간 미리 소리를 풀어 둔다 (아이폰 사파리). 누를 때(이벤트 핸들러 안에서) 불러야 한다 */
+  unlock(): void;
   stop(): void;
   /** 듣고 있는 노래(id)의 이름이 바뀌면 구슬 플레이어 이름도 바꾼다. 재생은 그대로 */
   rename(id: string, title: string): void;
@@ -23,20 +27,34 @@ type AudioState = {
 
 const AudioContext = createContext<AudioState | null>(null);
 
+/**
+ * 아주 짧은 무음 (8kHz 8비트 0.1초 WAV). 아이폰 사파리는 사람이 누를 때 한 번 재생해 본 소리 요소만 나중에 스스로 재생할 수 있어서,
+ * 노래가 다 되기 전에 누르는 순간 이걸 한 번 틀어 둔다 (unlock)
+ */
+const SILENCE = `data:audio/wav;base64,UklGRkMDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YR8DAACA${'gICA'.repeat(266)}`;
+
 /** 앱 전체에서 소리는 한 곡만: 탭을 옮겨도 계속 들린다 */
 export function AudioProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [current, setCurrent] = useState<PlayableTrack | null>(null);
   const [playing, setPlaying] = useState(false);
+  // 이 소리 요소로 재생해 본 적이 있는지: 있으면 이후로는 누르지 않아도 재생된다 (unlock이 따로 할 일이 없다)
+  const unlocked = useRef(false);
 
   useEffect(() => {
     const audio = new Audio();
     audio.preload = 'none';
-    const onPlay = () => setPlaying(true);
-    const onPause = () => setPlaying(false);
+    // 소리를 풀려고 잠깐 튼 무음은 재생 중으로 치지 않는다
+    const silent = () => audio.getAttribute('src') === SILENCE;
+    const onPlay = () => {
+      if (!silent()) setPlaying(true);
+    };
+    const onPause = () => {
+      if (!silent()) setPlaying(false);
+    };
     const onError = () => {
       // src를 비울 때(stop)도 error가 나서, 재생할 곡이 있을 때만 알린다
-      if (!audio.getAttribute('src')) return;
+      if (!audio.getAttribute('src') || silent()) return;
       setPlaying(false);
       toast('곡을 재생하지 못했어요. 곡 파일이 사라졌을 수 있어요.', { tone: 'error' });
     };
@@ -56,7 +74,12 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
   function play(audio: HTMLAudioElement) {
     // 브라우저가 막으면(자동 재생 제한 등) 재생 버튼을 다시 누를 수 있게 둔다
-    audio.play().catch(() => setPlaying(false));
+    audio.play().then(
+      () => {
+        unlocked.current = true;
+      },
+      () => setPlaying(false),
+    );
   }
 
   const value: AudioState = {
@@ -76,6 +99,52 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       audio.src = track.url;
       setCurrent(track);
       play(audio);
+    },
+    autoplay(track) {
+      const audio = audioRef.current;
+      if (!audio) return;
+      if (audio.getAttribute('src') === track.url && !audio.paused) {
+        setCurrent(track);
+        return;
+      }
+      audio.src = track.url;
+      setCurrent(track);
+      audio.play().then(
+        () => {
+          unlocked.current = true;
+        },
+        (error: unknown) => {
+          setPlaying(false);
+          // 브라우저가 소리 자동 재생을 막았다: 구슬에 멈춘 곡을 남기지 않고 내려 둔다 (노래 카드의 재생 버튼으로 듣는다).
+          // 그새 다른 곡을 눌렀으면 그 곡은 그대로 둔다
+          if (error instanceof DOMException && error.name === 'NotAllowedError' && audio.getAttribute('src') === track.url) {
+            audio.removeAttribute('src');
+            audio.load();
+            setCurrent(null);
+          }
+        },
+      );
+    },
+    unlock() {
+      const audio = audioRef.current;
+      // 재생해 본 적이 있거나 지금 나오고 있으면 이미 풀려 있다
+      if (!audio || unlocked.current || !audio.paused) return;
+      const before = audio.getAttribute('src');
+      const restore = () => {
+        // 그새 다른 곡을 틀었으면 그대로 둔다
+        if (audio.getAttribute('src') !== SILENCE) return;
+        audio.pause();
+        if (before) audio.setAttribute('src', before);
+        else {
+          audio.removeAttribute('src');
+          audio.load();
+        }
+      };
+      audio.src = SILENCE;
+      audio.play().then(() => {
+        unlocked.current = true;
+        restore();
+      }, restore);
     },
     stop() {
       const audio = audioRef.current;
