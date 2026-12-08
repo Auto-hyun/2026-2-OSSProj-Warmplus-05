@@ -21,7 +21,7 @@ const SONG_KIND_LABEL: Record<string, string> = {
   words: '감정 단어로',
 };
 
-/** 관리자 화면의 대시보드 탭: 팀 기기를 뺀 이용 숫자 */
+/** 관리자 화면의 대시보드 탭: 맨 위 회원가입한 사용자 수(카카오 회원 + 게스트, 팀원 계정 포함)와 팀 기기를 뺀 이용 숫자 */
 export function AdminDashboardView({ data }: { data: AdminDashboard }) {
   const { totals } = data;
   const maxDaily = Math.max(1, ...data.daily.map((d) => d.devices));
@@ -30,6 +30,9 @@ export function AdminDashboardView({ data }: { data: AdminDashboard }) {
   return (
     <div className="space-y-4 pt-2">
       <div className="grid grid-cols-2 gap-2">
+        <div className="col-span-2">
+          <Tile label="회원가입한 사용자" value={data.members} note={`카카오 ${data.kakaoMembers} · 게스트 ${data.guestMembers} · 오늘 가입 ${data.membersToday}`} />
+        </div>
         <Tile label="전체 기기" value={totals.devices} />
         <Tile label="오늘 온 기기" value={totals.today} />
         <Tile label="둘러본 기기" value={totals.engaged} note={`첫 화면만 보고 나감 ${totals.devices - totals.engaged}`} />

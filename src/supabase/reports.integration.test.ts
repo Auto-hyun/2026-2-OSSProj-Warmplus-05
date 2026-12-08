@@ -5,7 +5,7 @@
  * SUPABASE_TEST_URL=http://127.0.0.1:54321 SUPABASE_TEST_KEY=<publishable key> SUPABASE_TEST_SECRET=<secret key> npx vitest run supabase/reports
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { loadReportQueue, loadSongTasks, resolveReport, type AdminItem, type AdminSongTasks } from '@/lib/admin';
+import { loadDashboard, loadReportQueue, loadSongTasks, resolveReport, type AdminDashboard, type AdminItem, type AdminSongTasks } from '@/lib/admin';
 import { createPost, listPosts } from '@/lib/community';
 import { createFreePost, listFreePosts, listMyFreePosts } from '@/lib/freeBoard';
 import { songLog } from '@/lib/music/taskLog';
@@ -237,5 +237,39 @@ describe.skipIf(!url || !key || !secret)('작곡 기록과 관리자 화면의 �
 
   it('비밀번호가 틀리면 작곡 기록을 주지 않는다', async () => {
     expect(await loadSongTasks(visitor, 'nope')).toEqual({ status: 'wrong' });
+  });
+});
+
+/** 관리자 화면 대시보드 탭의 회원 수 (20261209101500_admin_dashboard_members.sql, 20261209103000_admin_dashboard_guests.sql) */
+describe.skipIf(!url || !key || !secret)('관리자 화면의 대시보드 탭 (Supabase 연결)', () => {
+  let visitor: SupabaseClient;
+
+  async function dashboard(): Promise<AdminDashboard> {
+    const result = await loadDashboard(visitor, PASSWORD);
+    if (result.status !== 'ok') throw new Error(`대시보드를 열지 못함: ${result.status}`);
+    return result;
+  }
+
+  /** 카카오 회원 대신 이메일로 가입한 회원 (익명이 아닌 계정) */
+  async function member() {
+    const { data, error } = await newClient().auth.signUp({ email: `admin-${crypto.randomUUID()}@example.com`, password: 'password-1234' });
+    if (error || !data.user) throw error ?? new Error('가입 실패');
+  }
+
+  beforeAll(async () => {
+    visitor = newClient();
+    const { error } = await newClient(secret!).rpc('admin_set_password', { p_password: PASSWORD });
+    if (error) throw error;
+  });
+
+  it('회원가입한 사용자 수는 카카오 회원과 게스트(익명) 계정을 모두 세고, 나눠서도 준다', async () => {
+    const before = await dashboard();
+    await Promise.all([member(), anonymous(), anonymous()]);
+
+    const after = await dashboard();
+    expect(after.members - before.members).toBe(3);
+    expect(after.kakaoMembers - before.kakaoMembers).toBe(1);
+    expect(after.guestMembers - before.guestMembers).toBe(2);
+    expect(after.membersToday - before.membersToday).toBe(3);
   });
 });
