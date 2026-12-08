@@ -14,6 +14,7 @@ import type { ComposeOutcome } from '@/lib/storage/types';
 import { isSharedNewcomer } from '@/lib/sharedTest';
 import type { Song } from '@/lib/storage/types';
 import { useApp, useStore } from '@/lib/storage/useApp';
+import { EnterHomeButton } from '@/components/onboarding/EnterHomeButton';
 import { SongCard } from './SongCard';
 
 const noopSubscribe = () => () => {};
@@ -39,7 +40,7 @@ export async function shareSong(song: Song) {
 export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
   const store = useStore();
   const allSongs = useApp((s) => s.songs) ?? [];
-  // 공유 링크로 처음 온 사람: 글쓰기 대신 앱을 시작하게 (홈에서 닉네임을 정하고 사용 안내가 이어진다)
+  // 공유 링크로 처음 온 사람: 글쓰기 대신 카카오로 로그인하고 홈으로 (돌아오면 첫 화면이 닉네임을 묻고 사용 안내가 이어진다)
   const newcomer = useSyncExternalStore(noopSubscribe, isSharedNewcomer, () => false);
 
   if ('error' in outcome) {
@@ -95,9 +96,8 @@ export function Outcome({ outcome }: { outcome: ComposeOutcome }) {
       )}
       {newcomer ? (
         <div className="flex flex-col items-center gap-3">
-          <ButtonLink href="/" className="w-full rounded-full! bg-leaf-600! text-white!">
-            온사이드 아웃 시작하기
-          </ButtonLink>
+          <p className="text-sm text-taupe-500">홈은 카카오로 로그인하면 들어갈 수 있어요</p>
+          <EnterHomeButton className="flex h-[52px] w-full items-center justify-center rounded-full bg-leaf-600 text-base font-semibold text-white active:brightness-95 disabled:opacity-60" />
           <Link href="/tests" className="text-sm text-taupe-500 underline underline-offset-2">
             다른 테스트도 해 보기 ›
           </Link>

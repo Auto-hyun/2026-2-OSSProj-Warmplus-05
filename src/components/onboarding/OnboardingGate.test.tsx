@@ -9,7 +9,8 @@ import { OnboardingGate } from './OnboardingGate';
 
 const supabase = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock('@/lib/supabase/useSupabase', () => ({ useSupabase: () => supabase.current }));
-vi.mock('next/navigation', () => ({ usePathname: vi.fn() }));
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ usePathname: vi.fn(), useRouter: () => ({ push }) }));
 vi.mock('@/lib/supabase/kakao', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supabase/kakao')>()),
   finishKakaoLogin: vi.fn(),
@@ -57,21 +58,23 @@ function fakeSupabase(user: User | null, account: { nickname?: string | null; er
 
 const store = getBrowserStore();
 
-describe('첫 화면: 카카오 로그인 · 게스트 로그인 · 닉네임', () => {
+describe('첫 화면: 카카오 로그인 · 게스트 체험 · 닉네임', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
+    push.mockReset();
     store.clearRecords();
     setGatePhase('checking');
     vi.mocked(usePathname).mockReturnValue('/');
     vi.mocked(finishKakaoLogin).mockReset().mockResolvedValue('none');
   });
 
-  it('처음 온 손님에게 카카오 로그인과 게스트 로그인을 보여 준다', async () => {
+  it('처음 온 손님에게 카카오 로그인과 게스트 체험을 보여 준다', async () => {
     fakeSupabase(null);
     render(<OnboardingGate />);
 
     expect(await screen.findByRole('button', { name: '카카오 로그인' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '게스트 로그인' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '게스트로 체험하기' })).toBeInTheDocument();
     expect(getGatePhase()).toBe('login');
   });
 
@@ -83,37 +86,24 @@ describe('첫 화면: 카카오 로그인 · 게스트 로그인 · 닉네임', 
     expect(client.auth.signInWithOAuth).toHaveBeenCalledWith({ provider: 'kakao', options: { redirectTo: `${window.location.origin}/` } });
   });
 
-  it('게스트 로그인: 닉네임이 없으면 정하고 들어가며, 이 기기를 게스트로 기억한다', async () => {
+  it('게스트로 체험하기: 닉네임 없이 체험 테스트(내 인생 BGM)로 바로 가고, 이 기기를 시작한 것으로 남기지 않는다', async () => {
     fakeSupabase(null);
     render(<OnboardingGate />);
 
-    await userEvent.click(await screen.findByRole('button', { name: '게스트 로그인' }));
-    await userEvent.type(screen.getByRole('textbox', { name: '닉네임' }), '동글이');
-    await userEvent.click(screen.getByRole('button', { name: '시작하기' }));
-
-    expect(store.getState().profile.nickname).toBe('동글이');
-    expect(localStorage.getItem(ONBOARDED_KEY)).toBe('guest');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(getGatePhase()).toBe('done');
-  });
-
-  it('게스트 로그인: 이미 닉네임이 있으면 바로 들어간다', async () => {
-    store.setNickname('동현');
-    fakeSupabase(null);
-    render(<OnboardingGate />);
-
-    await userEvent.click(await screen.findByRole('button', { name: '게스트 로그인' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(localStorage.getItem(ONBOARDED_KEY)).toBe('guest');
-    expect(getGatePhase()).toBe('done');
+    await userEvent.click(await screen.findByRole('button', { name: '게스트로 체험하기' }));
+    expect(push).toHaveBeenCalledWith('/tests/life-bgm?shared=1');
+    expect(sessionStorage.getItem('omok:shared-test')).toBe('life-bgm');
+    expect(localStorage.getItem(ONBOARDED_KEY)).toBeNull();
+    expect(screen.queryByRole('textbox', { name: '닉네임' })).not.toBeInTheDocument();
   });
 
   it('닉네임이 비어 있으면 들어가지 않고 알려 준다', async () => {
-    fakeSupabase(null);
+    fakeSupabase(KAKAO_USER);
     render(<OnboardingGate />);
 
-    await userEvent.click(await screen.findByRole('button', { name: '게스트 로그인' }));
-    await userEvent.type(screen.getByRole('textbox', { name: '닉네임' }), '   ');
+    const input = await screen.findByRole('textbox', { name: '닉네임' });
+    await userEvent.clear(input);
+    await userEvent.type(input, '   ');
     await userEvent.click(screen.getByRole('button', { name: '시작하기' }));
 
     expect(screen.getByText('이름은 1~12자로 적어 주세요.')).toBeInTheDocument();
@@ -122,11 +112,12 @@ describe('첫 화면: 카카오 로그인 · 게스트 로그인 · 닉네임', 
   });
 
   it('다른 사람이 쓰는 이름이면 들어가지 않고 알려 준다', async () => {
-    fakeSupabase(null, {}, ['동글이']);
+    fakeSupabase(KAKAO_USER, {}, ['동글이']);
     render(<OnboardingGate />);
 
-    await userEvent.click(await screen.findByRole('button', { name: '게스트 로그인' }));
-    await userEvent.type(screen.getByRole('textbox', { name: '닉네임' }), '동글이');
+    const input = await screen.findByRole('textbox', { name: '닉네임' });
+    await userEvent.clear(input);
+    await userEvent.type(input, '동글이');
     await userEvent.click(screen.getByRole('button', { name: '시작하기' }));
 
     expect(await screen.findByText(NICKNAME_TAKEN)).toBeInTheDocument();
@@ -136,11 +127,10 @@ describe('첫 화면: 카카오 로그인 · 게스트 로그인 · 닉네임', 
   });
 
   it('추천받기를 누르면 추천 닉네임 3개가 보이고, 하나를 고르면 이름 칸에 들어간다', async () => {
-    fakeSupabase(null);
+    fakeSupabase(KAKAO_USER);
     render(<OnboardingGate />);
 
-    await userEvent.click(await screen.findByRole('button', { name: '게스트 로그인' }));
-    await userEvent.click(screen.getByRole('button', { name: '추천받기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '추천받기' }));
     const picks = within(await screen.findByRole('group', { name: '추천 닉네임' })).getAllByRole('button');
     expect(picks).toHaveLength(3);
 
@@ -150,11 +140,10 @@ describe('첫 화면: 카카오 로그인 · 게스트 로그인 · 닉네임', 
 
   it('추천 닉네임에는 다른 사람이 쓰는 이름이 나오지 않는다', async () => {
     // 서버에 물어본 이름 가운데 마지막 3개만 빼고 모두 다른 사람이 쓰는 이름
-    const { rpc } = fakeSupabase(null, {}, (sent) => sent.slice(0, -3));
+    const { rpc } = fakeSupabase(KAKAO_USER, {}, (sent) => sent.slice(0, -3));
     render(<OnboardingGate />);
 
-    await userEvent.click(await screen.findByRole('button', { name: '게스트 로그인' }));
-    await userEvent.click(screen.getByRole('button', { name: '추천받기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '추천받기' }));
     const picks = within(await screen.findByRole('group', { name: '추천 닉네임' })).getAllByRole('button');
 
     const asked = rpc.mock.calls.find(([fn]) => fn === 'taken_nicknames')![1].p_names!;
@@ -162,12 +151,22 @@ describe('첫 화면: 카카오 로그인 · 게스트 로그인 · 닉네임', 
     expect(picks.map((pick) => pick.textContent)).toEqual(asked.slice(-3));
   });
 
-  it('게스트로 시작한 기기는 다음에 첫 화면 없이 바로 들어간다', async () => {
+  it('예전에 게스트로 시작한 기기도 첫 화면이 다시 뜬다 (게스트는 체험 테스트만 쓴다)', async () => {
     localStorage.setItem(ONBOARDED_KEY, 'guest');
     fakeSupabase(null);
     render(<OnboardingGate />);
 
-    await waitFor(() => expect(getGatePhase()).toBe('done'));
+    expect(await screen.findByRole('button', { name: '카카오 로그인' })).toBeInTheDocument();
+    expect(getGatePhase()).toBe('login');
+  });
+
+  it('게스트 체험 중인 체험 테스트 화면은 덮지 않는다', async () => {
+    sessionStorage.setItem('omok:shared-test', 'life-bgm');
+    vi.mocked(usePathname).mockReturnValue('/tests/life-bgm');
+    fakeSupabase(null);
+    render(<OnboardingGate />);
+
+    await waitFor(() => expect(getGatePhase()).toBe('login'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -275,15 +274,6 @@ describe('첫 화면: 카카오 로그인 · 게스트 로그인 · 닉네임', 
     await waitFor(() => expect(getGatePhase()).toBe('done'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(localStorage.getItem(ONBOARDED_KEY)).toBe('u1');
-  });
-
-  it('게스트가 내 정보에서 카카오 로그인을 하다 돌아오면, 그 결과(취소·실패)는 첫 화면이 가져가지 않고 계정 카드에 남긴다', async () => {
-    localStorage.setItem(ONBOARDED_KEY, 'guest');
-    fakeSupabase(null);
-    render(<OnboardingGate />);
-
-    await waitFor(() => expect(getGatePhase()).toBe('done'));
-    expect(finishKakaoLogin).not.toHaveBeenCalled();
   });
 
   it.each(['/privacy', '/letter'])('%s(개인정보 처리방침, 링크로 받은 편지)는 덮지 않는다', async (path) => {

@@ -15,7 +15,7 @@ import { isSharedNewcomer } from '@/lib/sharedTest';
 import { ownSongRef } from '@/lib/songs';
 import { saveResultCard } from './resultCard';
 import { ResultSong, ResultSongComposing, SongWait } from './ResultSong';
-import { SharedSignup } from './SharedSignup';
+import { EnterHomeButton } from '@/components/onboarding/EnterHomeButton';
 import { FAMILY_FRIEND, studioArt } from '@/components/ui/FriendAvatar';
 import { MapButton } from '@/components/ui/RoundButton';
 import { cn } from '@/lib/cn';
@@ -354,8 +354,6 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
     <>
       {/* 맨 위 제목은 테스트 이름 (캐릭터 위 작은 이름은 빼서 유형까지 한 화면에 들어오게) */}
       <TestHeader title={test.title} back="/tests" />
-      {/* 공유 링크로 와서 처음 하는 사람은 결과 전에 카카오 가입 */}
-      <SharedSignup>
       {waiting ? (
         <SongWait
           source={source}
@@ -415,7 +413,7 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
         <ResultDetails test={test} result={result} />
       </Body>
       {/* 아래 고정 버튼(또는 재생 구슬) 자리만큼 비워서, 끝까지 내리면 다시 하기·그림 저장이 가려지지 않는다 */}
-      <div aria-hidden className="h-[84px]" />
+      <div aria-hidden className={bottom === 'start' ? 'h-[112px]' : 'h-[84px]'} />
       {/* 결과를 읽는 동안 늘 화면 아래에 보이는 버튼 */}
       {bottom && (
         <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[480px] bg-gradient-to-t from-bg via-bg/95 to-bg/0 px-6 pt-5 pb-[calc(env(safe-area-inset-bottom)+16px)]">
@@ -424,16 +422,16 @@ function ResultView({ test, result }: { test: PsychTest; result: TestResult }) {
               이 유형으로 노래 만들기
             </button>
           ) : (
-            // 홈에서 닉네임을 정하고 사용 안내가 이어진다
-            <Link href="/" className={primary}>
-              온사이드 아웃 시작하기
-            </Link>
+            // 공유 링크로 처음 온 사람: 결과와 노래는 로그인 없이 보고, 홈은 카카오로 로그인하고 들어간다 (돌아오면 닉네임과 사용 안내)
+            <>
+              <p className="mb-2 text-center text-sm text-taupe-500">홈은 카카오로 로그인하면 들어갈 수 있어요</p>
+              <EnterHomeButton className={primary} />
+            </>
           )}
         </div>
       )}
       </>
       )}
-      </SharedSignup>
       {/* 저절로 나온 노래를 결과를 읽다가도 멈출 수 있게 재생 구슬: 맨 아래 구석에 (아래 고정 버튼이 있으면 그 위로 띄운다) */}
       <MiniPlayer above={bottom ? 'tabs' : 'bottom'} />
     </>

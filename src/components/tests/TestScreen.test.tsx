@@ -337,13 +337,14 @@ describe('심리테스트: 결과와 함께 나오는 노래', () => {
     expect(nowPlaying()).toHaveTextContent(title);
   });
 
-  it('공유 링크로 처음 온 사람은 노래까지 받은 뒤 아래 버튼으로 앱을 시작한다', async () => {
+  it('공유 링크로 처음 온 사람은 로그인 없이 결과와 노래를 받고, 아래 버튼으로 홈에 들어간다 (카카오 로그인 안내)', async () => {
     // 공유 링크로 이 탭에 와서 테스트를 했고, 아직 앱을 시작하지 않았다 (lib/sharedTest)
     sessionStorage.setItem('omok:shared-test', test.id);
     await finishTest();
     act(() => store.completePending('task-1', [track('live-1')]));
     act(() => vi.advanceTimersByTime(700));
-    expect(screen.getByRole('link', { name: '온사이드 아웃 시작하기' })).toHaveAttribute('href', '/');
+    expect(screen.getByText('홈은 카카오로 로그인하면 들어갈 수 있어요')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '홈으로 들어가기' })).toBeInTheDocument();
   });
 
   it('작곡을 맡기지 못하면 결과만 보여 준다', async () => {

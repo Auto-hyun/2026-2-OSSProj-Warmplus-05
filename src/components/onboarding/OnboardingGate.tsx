@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { SparkleIcon } from '@phosphor-icons/react';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
@@ -16,7 +16,7 @@ import { NICKNAME_MAX } from '@/lib/storage/store';
 import { getBrowserStore } from '@/lib/storage/useApp';
 import { accountOf, finishKakaoLogin, startKakaoLogin } from '@/lib/supabase/kakao';
 import { useSupabase } from '@/lib/supabase/useSupabase';
-import { isSharedOpenPath } from '@/lib/sharedTest';
+import { isSharedOpenPath, startGuestTrial } from '@/lib/sharedTest';
 
 /** 첫 화면이 덮지 않는 주소(와 그 아래): 첫 화면에서 여는 개인정보 처리방침, 링크로 받은 편지, 링크로 받은 테스트 노래 */
 const OPEN_PATHS = ['/privacy', '/letter', '/song'];
@@ -45,7 +45,7 @@ const noopSubscribe = () => () => {};
 const clip = (name: string | null) => Array.from(name?.trim() ?? '').slice(0, NICKNAME_MAX).join('');
 
 /**
- * 첫 화면: 카카오 로그인(아래에 작게 게스트 로그인) → 처음이면 닉네임 → 홈 사용 안내.
+ * 첫 화면: 카카오 로그인 → 처음이면 닉네임 → 홈 사용 안내. 게스트로 체험하기는 체험 테스트(내 인생 BGM)로 바로 간다 (lib/sharedTest).
  * - 이 기기에서 시작한 사람(게스트 또는 그 회원)은 다시 묻지 않는다 (lib/onboarding의 기기 표시)
  * - 카카오 회원이 이 기기에서 처음이면 계정에 닉네임이 있는지 본다. 있으면 다른 기기에서 이미 시작한 계정이라
  *   닉네임을 묻지 않고 사용 안내도 본 것으로 한다. 없으면(처음 가입) 카카오 닉네임을 채워 둔 닉네임 화면
@@ -54,12 +54,13 @@ const clip = (name: string | null) => Array.from(name?.trim() ?? '').slice(0, NI
 export function OnboardingGate() {
   const supabase = useSupabase();
   const pathname = usePathname();
+  const router = useRouter();
   const phase = useSyncExternalStore(subscribeGate, getGatePhase, () => 'checking' as const);
   const onboarded = useSyncExternalStore(noopSubscribe, readOnboarded, () => null);
   const [entrant, setEntrant] = useState<Entrant | null>(null);
   const [anonymous, setAnonymous] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  // 공유 링크로 온 테스트와 그 결과로 맡긴 노래 화면은 첫 화면 없이 (결과 전 카카오 가입은 테스트 화면이 받는다, components/tests/SharedSignup)
+  // 공유 링크로 온 테스트와 그 결과로 맡긴 노래 화면은 첫 화면 없이 (카카오 로그인은 노래 완성 화면의 '홈으로 들어가기'에서, components/create/Outcome)
   const sharedTest = useSyncExternalStore(noopSubscribe, () => isSharedOpenPath(pathname), () => false);
 
   useEffect(() => {
@@ -79,9 +80,10 @@ export function OnboardingGate() {
       seen = memberId;
       const device = readOnboarded();
       if (!memberId) {
-        // 이 기기에서 시작한 적이 있으면 막지 않는다: 게스트이거나, 회원인데 만료된 로그인을 네트워크 때문에 새로 받지 못해
-        // 세션이 잠깐 안 보이는 경우다. 로그아웃하면 표시를 지우므로(AccountCard) 그때는 다시 첫 화면이 뜬다
-        if (device !== null) {
+        // 회원으로 시작한 기기면 막지 않는다: 만료된 로그인을 네트워크 때문에 새로 받지 못해 세션이 잠깐 안 보이는 경우다.
+        // 로그아웃하면 표시를 지우므로(AccountCard) 그때는 다시 첫 화면이 뜬다.
+        // 게스트로 시작한 기기는 막는다: 게스트는 체험 테스트만 쓰고, 나머지는 카카오로 로그인하고 쓴다
+        if (device !== null && device !== GUEST) {
           setGatePhase('done');
           return;
         }
@@ -155,8 +157,8 @@ export function OnboardingGate() {
     };
   }, [supabase]);
 
-  // 이 기기에서 시작한 적이 있으면 로그인을 확인하는 동안에는 가리지 않는다
-  const covering = phase === 'login' || phase === 'nickname' || (phase === 'checking' && onboarded === null);
+  // 회원으로 시작한 기기면 로그인을 확인하는 동안에는 가리지 않는다 (게스트로 시작한 기기는 가린다)
+  const covering = phase === 'login' || phase === 'nickname' || (phase === 'checking' && (onboarded === null || onboarded === GUEST));
   if (!supabase || !covering || isOpenPath(pathname) || sharedTest) return null;
 
   function enter(who: string) {
@@ -183,10 +185,9 @@ export function OnboardingGate() {
     }
   }
 
-  function enterAsGuest() {
-    if (getBrowserStore().getState().profile.nickname !== null) return enter(GUEST);
-    setEntrant({ who: GUEST, suggestion: '' });
-    setGatePhase('nickname');
+  // 게스트는 닉네임 없이 체험 테스트로 바로 간다 (그 테스트와 결과로 맡긴 노래 화면만 첫 화면이 가리지 않는다)
+  function tryAsGuest() {
+    router.push(startGuestTrial());
   }
 
   return (
@@ -226,9 +227,14 @@ export function OnboardingGate() {
             에 따라 기록을 계정에 저장해요.
           </p>
           {anonymous && <p className="mt-1 text-center text-xs text-taupe-500">로그인 전에 이 기기에서 쓴 글은 카카오 계정으로 옮겨지지 않아요.</p>}
-          <button type="button" onClick={enterAsGuest} className="mx-auto mt-4 block px-3 py-2 text-[13px] text-ink-400 active:opacity-70">
-            게스트 로그인
+          <button
+            type="button"
+            onClick={tryAsGuest}
+            className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-cream-line bg-surface text-[15px] font-semibold text-cocoa-900 active:brightness-95"
+          >
+            게스트로 체험하기
           </button>
+          <p className="mt-2 text-center text-xs text-taupe-500">게스트는 내 인생 BGM 장르 테스트와 노래 만들기를 해 볼 수 있어요.</p>
         </div>
       ) : (
         // 로그인을 확인하는 동안: 버튼 자리만 비워 둔다
