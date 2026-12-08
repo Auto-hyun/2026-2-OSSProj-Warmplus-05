@@ -9,7 +9,8 @@ import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { TOUR_KEYS } from '@/lib/onboarding';
 import { useLockScroll } from '@/lib/useLockScroll';
-import { SpotlightTour, type TourStep } from '@/components/layout/SpotlightTour';
+import { type TourStep } from '@/components/layout/SpotlightTour';
+import { VillageGuide } from '@/components/layout/VillageGuide';
 import { ENTER_HOME_EVENT, justArrivedInVillage, MAP_BOTTOM, MAP_BOX_STYLE, MAP_FRAME_WIDTH, MAP_H, MAP_W, pct, PLACES, placeStyle, SKY } from './village';
 
 /**
@@ -126,11 +127,13 @@ export function MapScreen() {
           'group-data-[arrived]:motion-safe:animate-[village-arrive_0.5s_ease-out_both]',
         )}
       >
-        {/* 그림 위 글씨가 잘 보이게: 글씨를 두루마리(public/village/title-scroll.webp, 304px) 위에 얹는다. 오른쪽 내 기록 버튼(64px)과 겹치지 않게
-            (버튼 + 사이 8px = 72px): 자리가 넉넉하면 화면 가운데, 모자라면 버튼 왼쪽까지 비켜서고, 그래도 모자라면(짧은 화면에서 지도 틀이 좁아질 때) 글씨와 함께 작아진다 */}
+        {/* 홈과 같은 왼쪽 위 ? 버튼: 처음 온 사람에겐 장소 안내가 한 번 저절로 열리고, 누르면 다시 볼 수 있다 */}
+        <VillageGuide steps={MAP_STEPS} storageKey={TOUR_KEYS.map} finishLabel="둘러보기" className="pointer-events-auto -mt-1 shrink-0" />
+        {/* 그림 위 글씨가 잘 보이게: 글씨를 두루마리(public/village/title-scroll.webp, 304px) 위에 얹는다. 양옆 버튼(? 56px, 내 기록 64px)과 사이 여백을 뺀
+            자리의 가운데에 두고, 모자라면(짧은 화면에서 지도 틀이 좁아질 때) 글씨와 함께 작아진다 */}
         <div
-          className="@container relative isolate flex aspect-[720/190] flex-col items-center justify-center text-center"
-          style={{ width: 'min(304px, 100% - 72px)', marginLeft: 'clamp(0px, 50% - 152px, 100% - 376px)' }}
+          className="@container relative isolate mx-auto flex aspect-[720/190] flex-col items-center justify-center text-center"
+          style={{ width: 'min(304px, 100% - 136px)' }}
         >
           <Image
             src="/village/title-scroll.webp"
@@ -146,7 +149,7 @@ export function MapScreen() {
           <p className="mt-0.5 text-[clamp(10px,3.95cqw,12px)] leading-tight whitespace-nowrap text-cocoa-900/90">마음이 가는 곳으로, 천천히 걸어봐요</p>
         </div>
         {/* 홈과 같은 보라색 버튼: 누르면 내 기록 · 내 정보 아래 시트가 올라온다 (시트는 body에 떠서 헤더 움직임과 상관없다) */}
-        <MeButton className="pointer-events-auto -mt-2 ml-auto" />
+        <MeButton className="pointer-events-auto -mt-2 shrink-0" />
       </header>
 
       {/* 지도: 아래 여백 위에 붙여 폭에 맞추되, 화면이 짧으면 위 하늘을 잘라 내고 그래도 모자라면 작아진다 (MAP_BOX_STYLE) */}
@@ -230,8 +233,6 @@ export function MapScreen() {
         <HiddenStone />
       </nav>
 
-      {/* 처음 지도에 오면 장소 안내 (한 번) */}
-      <SpotlightTour steps={MAP_STEPS} storageKey={TOUR_KEYS.map} finishLabel="둘러보기" />
     </section>
   );
 }

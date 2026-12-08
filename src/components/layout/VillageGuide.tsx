@@ -16,17 +16,27 @@ const HOME_STEPS: TourStep[] = [
 ];
 
 /**
- * 홈 왼쪽 위 ? 버튼과 홈 사용 안내. 처음 온 사람에게 한 번 저절로 보여 주고, ? 버튼으로 다시 볼 수 있다
- * (지도 화면 안내는 MapScreen에서 따로)
+ * 왼쪽 위 ? 버튼과 사용 안내. 처음 온 사람에게 한 번 저절로 보여 주고, ? 버튼으로 다시 볼 수 있다.
+ * 기본은 홈 안내, 지도는 steps·storageKey를 넘겨 같은 버튼을 쓴다
  */
-export function VillageGuide({ className }: { className?: string }) {
+export function VillageGuide({
+  className,
+  steps = HOME_STEPS,
+  storageKey = TOUR_KEYS.home,
+  finishLabel,
+}: {
+  className?: string;
+  steps?: TourStep[];
+  storageKey?: string;
+  finishLabel?: string;
+}) {
   const [replay, setReplay] = useState(0);
   return (
     <>
       <button type="button" aria-label="사용 안내 다시 보기" onClick={() => setReplay(replay + 1)} className={cn(ART_BUTTON, 'size-14', className)}>
         <ArtIcon name="guide" />
       </button>
-      <SpotlightTour steps={HOME_STEPS} storageKey={TOUR_KEYS.home} replay={replay} />
+      <SpotlightTour steps={steps} storageKey={storageKey} replay={replay} finishLabel={finishLabel} />
     </>
   );
 }
