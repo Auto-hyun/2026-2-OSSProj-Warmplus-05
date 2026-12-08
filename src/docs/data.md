@@ -46,7 +46,7 @@
 
 ## KPI 뽑기 (Supabase 대시보드 › SQL Editor)
 
-날짜는 한국 시간으로 자른다.
+날짜는 한국 시간으로 자른다. 관리자 화면 대시보드의 숫자마다 쓰는 SQL은 그 숫자를 누르면 보인다 (`src/components/admin/dashboardSql.ts`, `admin_dashboard`를 고치면 같이 고친다).
 
 ```sql
 -- 유입: 날마다 들어온 기기 수

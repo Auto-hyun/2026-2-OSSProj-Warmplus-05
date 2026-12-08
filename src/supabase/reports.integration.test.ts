@@ -5,6 +5,7 @@
  * SUPABASE_TEST_URL=http://127.0.0.1:54321 SUPABASE_TEST_KEY=<publishable key> SUPABASE_TEST_SECRET=<secret key> npx vitest run supabase/reports
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { DASHBOARD_SQL } from '@/components/admin/dashboardSql';
 import { loadDashboard, loadReportQueue, loadSongTasks, resolveReport, type AdminDashboard, type AdminItem, type AdminSongTasks } from '@/lib/admin';
 import { createPost, listPosts } from '@/lib/community';
 import { createFreePost, listFreePosts, listMyFreePosts } from '@/lib/freeBoard';
@@ -240,7 +241,7 @@ describe.skipIf(!url || !key || !secret)('작곡 기록과 관리자 화면의 �
   });
 });
 
-/** 관리자 화면 대시보드 탭의 회원 수 (20261209101500_admin_dashboard_members.sql, 20261209103000_admin_dashboard_guests.sql) */
+/** 관리자 화면 대시보드 탭의 회원 수 (20261209101500_admin_dashboard_members.sql, 20261209103000_admin_dashboard_guests.sql)와 숫자를 누르면 보이는 SQL (components/admin/dashboardSql.ts) */
 describe.skipIf(!url || !key || !secret)('관리자 화면의 대시보드 탭 (Supabase 연결)', () => {
   let visitor: SupabaseClient;
 
@@ -255,6 +256,19 @@ describe.skipIf(!url || !key || !secret)('관리자 화면의 대시보드 탭 (
     const { data, error } = await newClient().auth.signUp({ email: `admin-${crypto.randomUUID()}@example.com`, password: 'password-1234' });
     if (error || !data.user) throw error ?? new Error('가입 실패');
   }
+
+  /** 로컬 스택의 pg-meta(/pg/query)로 SQL을 SQL Editor처럼 그대로 돌린다. 줄마다 열 값만, 글자로 오는 정수(bigint)는 숫자로 */
+  async function rows(query: string): Promise<unknown[][]> {
+    const res = await fetch(`${url}/pg/query`, {
+      method: 'POST',
+      headers: { apikey: secret!, authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ query }),
+    });
+    if (!res.ok) throw new Error(`SQL을 돌리지 못함: ${await res.text()}`);
+    const data: Record<string, unknown>[] = await res.json();
+    return data.map((row) => Object.values(row).map((v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v)));
+  }
+  const sorted = (list: unknown[][]) => [...list].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 
   beforeAll(async () => {
     visitor = newClient();
@@ -271,5 +285,37 @@ describe.skipIf(!url || !key || !secret)('관리자 화면의 대시보드 탭 (
     expect(after.kakaoMembers - before.kakaoMembers).toBe(1);
     expect(after.guestMembers - before.guestMembers).toBe(2);
     expect(after.membersToday - before.membersToday).toBe(3);
+  });
+
+  it('숫자를 누르면 보이는 SQL을 그대로 돌리면 대시보드와 같은 숫자가 나온다', async () => {
+    // 팀 기기(관리자 화면을 연 기기), 사흘 전에 왔다가 오늘 또 온 기기, 첫 화면만 보고 나간 기기
+    const [teamDevice, returning, bounced] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    // 앱은 기록 시각을 정하지 못하고 서버 키도 이용 기록에 쓰지 못해서 SQL로 넣는다
+    await rows(`insert into events (device_id, name, props, created_at) values
+      ('${teamDevice}', 'page_view', '{"path": "/admin"}', now()),
+      ('${teamDevice}', 'test_complete', '{"testId": "team-only"}', now()),
+      ('${returning}', 'page_view', '{"path": "/"}', now() - interval '3 days'),
+      ('${returning}', 'page_view', '{"path": "/map?from=home"}', now()),
+      ('${returning}', 'test_complete', '{"testId": "fluffy-friend", "resultId": "a"}', now()),
+      ('${returning}', 'mood_record', '{"mood": "joy", "source": "daily"}', now()),
+      ('${returning}', 'song_create', '{"kind": "test"}', now()),
+      ('${bounced}', 'page_view', '{"path": "/"}', now())`);
+    await member();
+
+    const d = await dashboard();
+    const t = d.totals;
+    expect(await rows(DASHBOARD_SQL.members)).toEqual([[d.members, d.kakaoMembers, d.guestMembers, d.membersToday]]);
+    expect(await rows(DASHBOARD_SQL.devices)).toEqual([[t.devices]]);
+    expect(await rows(DASHBOARD_SQL.today)).toEqual([[t.today]]);
+    expect(await rows(DASHBOARD_SQL.engaged)).toEqual([[t.engaged, t.devices - t.engaged]]);
+    expect(await rows(DASHBOARD_SQL.returning)).toEqual([[t.returning, t.devices]]);
+    // 최근 14일은 화면처럼 가장 최근 날부터
+    expect(await rows(DASHBOARD_SQL.daily)).toEqual([...d.daily].reverse().map((x) => [x.day, x.devices, x.newDevices]));
+    expect(sorted(await rows(DASHBOARD_SQL.funnel))).toEqual(sorted(d.funnel.map((f) => [f.name, f.devices])));
+    expect(sorted(await rows(DASHBOARD_SQL.tests))).toEqual(sorted(d.tests.map((x) => [x.id, x.count])));
+    expect(sorted(await rows(DASHBOARD_SQL.moods))).toEqual(sorted(d.moods.map((x) => [x.id, x.count])));
+    expect(sorted(await rows(DASHBOARD_SQL.songKinds))).toEqual(sorted(d.songKinds.map((x) => [x.id, x.count])));
+    // 많이 연 화면은 연 기기 수가 같은 화면끼리 순서가 정해져 있지 않아 기기 수만 견준다
+    expect((await rows(DASHBOARD_SQL.paths)).map((r) => r[1])).toEqual(d.paths.map((x) => x.devices));
   });
 });
