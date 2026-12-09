@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CaretDownIcon, SunIcon } from '@phosphor-icons/react';
+import { SunIcon } from '@phosphor-icons/react';
 import { todayKey } from '@/lib/date';
 import { fortuneFor, zodiacRanking, type Birth } from '@/lib/fortune';
 import { cn } from '@/lib/cn';
@@ -59,8 +59,6 @@ export function FortuneSection() {
 function FortuneCard({ birth }: { birth: Birth }) {
   const today = todayKey();
   const f = fortuneFor(birth, today);
-  const [open, setOpen] = useState(false);
-
   return (
     <div className="space-y-2.5">
       <div className="flex items-center gap-4 rounded-2xl bg-cream p-4">
@@ -112,32 +110,22 @@ function FortuneCard({ birth }: { birth: Birth }) {
         ))}
       </div>
 
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-center gap-1 py-1 text-sm font-semibold text-ink-600"
-      >
-        전체 순위
-        <CaretDownIcon size={14} weight="bold" className={cn('transition-transform', open && 'rotate-180')} aria-hidden />
-      </button>
-      {open && (
-        <ol className="grid animate-[omok-fade_0.2s_ease-out] grid-flow-col grid-cols-2 grid-rows-6 gap-x-2 gap-y-1">
-          {zodiacRanking(today).map((z, i) => (
-            <li
-              key={z.id}
-              className={cn(
-                'flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm',
-                z.id === f.zodiac.id ? 'bg-cream font-bold' : 'text-taupe-500',
-              )}
-            >
-              <span className="w-5 text-right font-bold tabular-nums">{i + 1}</span>
-              <span aria-hidden>{z.emoji}</span>
-              {z.name}
-            </li>
-          ))}
-        </ol>
-      )}
+      <p className="pt-1 text-center text-sm font-semibold text-ink-600">전체 순위</p>
+      <ol className="grid grid-flow-col grid-cols-2 grid-rows-6 gap-x-2 gap-y-1">
+        {zodiacRanking(today).map((z, i) => (
+          <li
+            key={z.id}
+            className={cn(
+              'flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm',
+              z.id === f.zodiac.id ? 'bg-cream font-bold' : 'text-taupe-500',
+            )}
+          >
+            <span className="w-5 text-right font-bold tabular-nums">{i + 1}</span>
+            <span aria-hidden>{z.emoji}</span>
+            {z.name}
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
