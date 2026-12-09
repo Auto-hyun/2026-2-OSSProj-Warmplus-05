@@ -1,9 +1,9 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { ChatCircleIcon, HeartIcon, PaperPlaneRightIcon, XIcon } from '@phosphor-icons/react';
-import { Omok } from '@/components/omok/Omok';
 import { Button } from '@/components/ui/Button';
 import { FRIEND_TINTS, FriendAvatar, friendFor } from '@/components/ui/FriendAvatar';
 import { toast } from '@/components/ui/Toast';
@@ -276,7 +276,8 @@ function CommentSheet({ board, postId, ownerId, onClose }: Target & { onClose: (
   else if (comments.length === 0)
     body = (
       <div className="flex flex-col items-center py-8 text-center">
-        <Omok pose="heart" height={64} />
+        {/* 댓글 없음: 폰을 들고 말풍선이 뜬 분홍 별 친구 (public/village/screens/comment-empty.webp) */}
+        <Image src="/village/screens/comment-empty.webp" alt="" width={246} height={256} sizes="80px" draggable={false} className="h-20 w-auto select-none" />
         <p className="mt-3 font-bold text-cocoa-900">아직 댓글이 없어요</p>
         <p className="mt-1 text-[13px] text-taupe-500">따뜻한 첫 마디를 건네 보세요.</p>
       </div>
