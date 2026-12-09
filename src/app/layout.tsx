@@ -18,6 +18,14 @@ export const metadata: Metadata = {
   applicationName: '온사이드 아웃',
   // capable: false = 지금처럼 브라우저로 열기 (빼면 true가 되어 주소창 없는 앱 화면으로 열림)
   appleWebApp: { title: '온사이드 아웃', capable: false },
+  // 카톡·인스타 등에 링크를 보낼 때 미리보기 제목과 설명. 그림은 app/opengraph-image.jpg (주소는 Vercel 배포 주소로 채워진다)
+  openGraph: {
+    title: '온사이드 아웃',
+    description: '지금 내 마음을 노래로. 오목이가 감정에 맞는 곡을 만들어 주는 사운드 테라피 앱이에요.',
+    siteName: '온사이드 아웃',
+    locale: 'ko_KR',
+    type: 'website',
+  },
 };
 
 export const viewport: Viewport = {
