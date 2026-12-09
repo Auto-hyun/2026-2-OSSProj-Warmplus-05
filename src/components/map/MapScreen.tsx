@@ -26,10 +26,11 @@ const SIGN_STYLE: CSSProperties = {
 
 /** 지도 안내 순서: 처음 지도에 오면 장소마다 밝게 비추며 하나씩 알려 준다 */
 const MAP_STEPS: TourStep[] = [
+  { target: 'nav[aria-label="마음 마을 장소"] a[href="/"]', title: '오목이네', desc: '오목이가 사는 집이에요. 누르면 홈으로 돌아가요.' },
   { target: 'a[href="/create"]', title: '음악 공방', desc: '내 마음과 테스트 결과로 노래를 만들어요.' },
   { target: 'a[href="/community"]', title: '이야기 광장', desc: '만든 노래와 함께 이야기를 나눠요.' },
   { target: 'a[href="/top10"]', title: 'Music Top 10', desc: '좋아요를 많이 받은 노래를 들어요.' },
-  { target: 'button[aria-label="내 기록과 내 정보"]', title: '내 기록 · 내 정보', desc: '만든 노래와 테스트 결과를 보고, 이름을 바꾸거나 카카오로 로그인해요.' },
+  { target: 'button[aria-label="내 기록과 내 정보"]', title: '내 기록 · 내 정보', desc: '만든 노래와 테스트 결과를 보고, 이름을 바꿀 수 있어요.' },
 ];
 
 /** 음악 공방 음표: 나오는 자리(공방 그림 기준 %), 흘러가는 거리(옆 drift, 위 rise), 색, 시작 시각. 하나씩 번갈아 나와 살짝씩 흘러나온다 */
