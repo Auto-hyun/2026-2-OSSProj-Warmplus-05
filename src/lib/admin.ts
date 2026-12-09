@@ -59,6 +59,13 @@ type Count = { id: string | null; count: number };
 /** 대시보드 탭 숫자 (20261205120000_admin_dashboard.sql). 팀 기기는 모두 뺀 값 */
 export type AdminDashboard = {
   teamDevices: number;
+  /** 회원가입한 사용자: 모든 계정 = 카카오 회원 + 게스트 (20261209103000_admin_dashboard_guests.sql). 계정과 기기를 잇는 기록이 없어 팀원 계정도 들어 있다 */
+  members: number;
+  kakaoMembers: number;
+  /** 예전 게스트 로그인으로 글·좋아요 등을 쓸 때 생긴 익명 계정 */
+  guestMembers: number;
+  /** 그중 오늘(한국 시간) 생긴 계정 수 */
+  membersToday: number;
   totals: { devices: number; engaged: number; returning: number; today: number };
   /** 최근 14일, 오래된 날부터. bounced: 그날 처음 와서 기록이 하나뿐인 기기 */
   daily: { day: string; devices: number; newDevices: number; bounced: number }[];

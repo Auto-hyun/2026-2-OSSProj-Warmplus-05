@@ -51,6 +51,10 @@ const fake = vi.hoisted(() => {
         data: {
           status: 'ok',
           teamDevices: 3,
+          members: 25,
+          kakaoMembers: 20,
+          guestMembers: 5,
+          membersToday: 3,
           totals: { devices: 40, engaged: 12, returning: 4, today: 7 },
           daily: [
             { day: '2026-12-04', devices: 3, newDevices: 1, bounced: 0 },
@@ -233,6 +237,38 @@ describe('관리자 화면', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: '신고' }));
     expect(await screen.findAllByRole('article')).toHaveLength(2);
+  });
+
+  it('대시보드 맨 위에서 회원가입한 사용자 수(카카오 회원과 게스트)와 오늘 가입한 수를 본다', async () => {
+    render(<AdminScreen />);
+    await enter('pw');
+    await screen.findAllByRole('article');
+
+    await userEvent.click(screen.getByRole('tab', { name: '대시보드' }));
+    const members = (await screen.findByText('회원가입한 사용자')).parentElement!;
+    expect(within(members).getByText('25')).toBeInTheDocument();
+    expect(members).toHaveTextContent('카카오 20 · 게스트 5 · 오늘 가입 3');
+    // 기기 숫자들보다 위
+    expect(members.compareDocumentPosition(screen.getByText('전체 기기')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('대시보드의 숫자를 누르면 그 숫자를 뽑는 SQL을 보여 준다', async () => {
+    render(<AdminScreen />);
+    await enter('pw');
+    await screen.findAllByRole('article');
+    await userEvent.click(screen.getByRole('tab', { name: '대시보드' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: /회원가입한 사용자/ }));
+    expect(screen.getByRole('dialog', { name: '회원가입한 사용자 SQL' })).toHaveTextContent('from auth.users');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // 카드는 안쪽 어디를 눌러도 열리고, 닫기를 누르면 다시 열리지 않는다
+    await userEvent.click(screen.getByText('나랑 닮은 털뭉치 친구는?'));
+    const tests = screen.getByRole('dialog', { name: '심리테스트 완료 SQL' });
+    expect(tests).toHaveTextContent("where name = 'test_complete'");
+    await userEvent.click(within(tests).getByRole('button', { name: '닫기' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('작곡 탭에서 실시간 작곡이 켜져 있는지, 오늘 맡긴 곡과 실패 수, 실패한 까닭을 본다', async () => {
