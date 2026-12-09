@@ -94,6 +94,22 @@ function FortuneCard({ birth }: { birth: Birth }) {
             <p className="truncate font-bold">{f.color.name}</p>
           </div>
         </div>
+        {(
+          [
+            ['점심 추천', f.lunch],
+            ['저녁 추천', f.dinner],
+          ] as const
+        ).map(([label, meal]) => (
+          <div key={label} className="flex items-center gap-2.5 rounded-2xl border border-cream-line px-3 py-2.5">
+            <span className="text-2xl" aria-hidden>
+              {meal.emoji}
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-ink-400">{label}</p>
+              <p className="truncate font-bold">{meal.name}</p>
+            </div>
+          </div>
+        ))}
       </div>
 
       <button

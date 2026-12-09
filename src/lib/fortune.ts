@@ -1,4 +1,4 @@
-import { COLORS, ITEMS, TIERS, ZODIACS, type LuckyColor, type LuckyItem, type Zodiac } from '@/data/fortune';
+import { COLORS, DINNERS, ITEMS, LUNCHES, TIERS, ZODIACS, type LuckyColor, type LuckyItem, type Meal, type Zodiac } from '@/data/fortune';
 import type { DayKey } from './date';
 import { hashString, mulberry32, seededShuffle } from './random';
 
@@ -15,6 +15,9 @@ export type Fortune = {
   advice: string;
   item: LuckyItem;
   color: LuckyColor;
+  /** 오늘의 점심·저녁 메뉴 추천 */
+  lunch: Meal;
+  dinner: Meal;
 };
 
 /** 생일의 별자리 */
@@ -41,6 +44,8 @@ export function fortuneFor(birth: Birth, day: DayKey): Fortune {
   // 운세·조언은 별자리마다 같고, 럭키 아이템·컬러는 생일·태어난 시각으로 나만의 것을 고른다
   const bySign = mulberry32(hashString(`${zodiac.id}|${day}`));
   const mine = mulberry32(hashString(`${birth.date}|${birth.time ?? '-'}|${day}`));
+  // 메뉴는 따로 뽑아 기존 럭키 아이템·컬러 결과를 바꾸지 않는다
+  const meal = mulberry32(hashString(`meal|${birth.date}|${birth.time ?? '-'}|${day}`));
   const pick = <T>(items: readonly T[], random: () => number): T => items[Math.floor(random() * items.length)];
   return {
     zodiac,
@@ -50,5 +55,7 @@ export function fortuneFor(birth: Birth, day: DayKey): Fortune {
     advice: pick(tier.advice, bySign),
     item: pick(ITEMS, mine),
     color: pick(COLORS, mine),
+    lunch: pick(LUNCHES, meal),
+    dinner: pick(DINNERS, meal),
   };
 }

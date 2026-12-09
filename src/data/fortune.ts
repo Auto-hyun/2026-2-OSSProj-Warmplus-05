@@ -124,3 +124,49 @@ export const TIERS: readonly { maxRank: number; label: string; luck: readonly st
     advice: ['좋아하는 노래가 운을 돌려줘요', '따뜻한 음료로 마음을 달래요', '오늘은 일찍 푹 쉬어요'],
   },
 ];
+
+export type Meal = { name: string; emoji: string };
+
+/** 오늘의 점심 메뉴 후보 (가볍고 빨리 먹는 것 위주) */
+export const LUNCHES: readonly Meal[] = [
+  { name: '김치찌개', emoji: '🍲' },
+  { name: '된장찌개', emoji: '🍲' },
+  { name: '제육볶음', emoji: '🍛' },
+  { name: '비빔밥', emoji: '🥗' },
+  { name: '돈가스', emoji: '🍱' },
+  { name: '칼국수', emoji: '🍜' },
+  { name: '냉면', emoji: '🍜' },
+  { name: '쌀국수', emoji: '🍜' },
+  { name: '김밥', emoji: '🍙' },
+  { name: '떡볶이', emoji: '🌶️' },
+  { name: '샌드위치', emoji: '🥪' },
+  { name: '덮밥', emoji: '🍚' },
+  { name: '카레라이스', emoji: '🍛' },
+  { name: '우동', emoji: '🍜' },
+  { name: '햄버거', emoji: '🍔' },
+  { name: '순두부찌개', emoji: '🍲' },
+  { name: '오므라이스', emoji: '🍳' },
+  { name: '포케', emoji: '🥗' },
+];
+
+/** 오늘의 저녁 메뉴 후보 (든든하거나 함께 먹기 좋은 것 위주) */
+export const DINNERS: readonly Meal[] = [
+  { name: '삼겹살', emoji: '🥓' },
+  { name: '치킨', emoji: '🍗' },
+  { name: '피자', emoji: '🍕' },
+  { name: '파스타', emoji: '🍝' },
+  { name: '초밥', emoji: '🍣' },
+  { name: '족발', emoji: '🍖' },
+  { name: '마라탕', emoji: '🌶️' },
+  { name: '샤브샤브', emoji: '🍲' },
+  { name: '부대찌개', emoji: '🍲' },
+  { name: '닭갈비', emoji: '🍗' },
+  { name: '감자탕', emoji: '🍲' },
+  { name: '곱창', emoji: '🔥' },
+  { name: '갈비찜', emoji: '🍖' },
+  { name: '스테이크', emoji: '🥩' },
+  { name: '짜장면', emoji: '🍜' },
+  { name: '해물파전', emoji: '🥞' },
+  { name: '라멘', emoji: '🍜' },
+  { name: '훠궈', emoji: '🍲' },
+];

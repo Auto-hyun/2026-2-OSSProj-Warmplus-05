@@ -1,4 +1,4 @@
-import { ZODIACS } from '@/data/fortune';
+import { DINNERS, LUNCHES, ZODIACS } from '@/data/fortune';
 import { fortuneFor, zodiacOf, zodiacRanking } from './fortune';
 
 describe('zodiacOf', () => {
@@ -47,6 +47,14 @@ describe('fortuneFor', () => {
     expect(fortune.rank).toBe(rank);
     expect(fortune.luck.length).toBeGreaterThan(0);
     expect(fortune.advice.length).toBeGreaterThan(0);
+  });
+
+  it('점심·저녁 메뉴를 하나씩 추천하고, 날이 바뀌면 메뉴도 바뀔 수 있다', () => {
+    const fortune = fortuneFor(birth, '2026-10-18');
+    expect(LUNCHES).toContainEqual(fortune.lunch);
+    expect(DINNERS).toContainEqual(fortune.dinner);
+    const lunches = new Set(Array.from({ length: 30 }, (_, i) => fortuneFor(birth, `2026-11-${String(i + 1).padStart(2, '0')}`).lunch.name));
+    expect(lunches.size).toBeGreaterThan(1);
   });
 
   it('같은 별자리면 운세·조언이 같다 (오하아사처럼)', () => {
