@@ -1,17 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { SunIcon } from '@phosphor-icons/react';
+import { ShareNetworkIcon, SunIcon } from '@phosphor-icons/react';
 import { todayKey } from '@/lib/date';
 import { fortuneFor, zodiacRanking, type Birth } from '@/lib/fortune';
 import { cn } from '@/lib/cn';
 import { useApp } from '@/lib/storage/useApp';
 import { BirthForm } from './BirthForm';
+import { shareFortuneCard } from './fortuneCard';
 
 /** 오하아사: 생년월일·태어난 시각을 받으면 오늘의 별자리 순위, 운세, 럭키 아이템을 보여 준다 (Figma 카드 모양) */
 export function FortuneSection() {
   const birth = useApp((s) => s.profile.birth);
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   if (birth === undefined) return <div className="h-80 rounded-[24px] bg-surface/60" />;
 
@@ -47,9 +49,23 @@ export function FortuneSection() {
         <h2 id="fortune-title" className="text-lg font-bold text-cocoa-900">
           오늘({todayLabel()})의 별자리 순위
         </h2>
-        <button type="button" onClick={() => setEditing(true)} className="text-xs font-medium text-taupe-500 underline underline-offset-2">
-          생일 바꾸기
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" onClick={() => setEditing(true)} className="text-xs font-medium text-taupe-500 underline underline-offset-2">
+            생일 바꾸기
+          </button>
+          <button
+            type="button"
+            aria-label="오하아사 공유하기"
+            disabled={sharing}
+            onClick={() => {
+              setSharing(true);
+              void shareFortuneCard(birth).finally(() => setSharing(false));
+            }}
+            className="grid size-8 place-items-center rounded-full text-taupe-500 active:bg-cream disabled:opacity-50"
+          >
+            <ShareNetworkIcon size={18} weight="bold" aria-hidden />
+          </button>
+        </div>
       </div>
       <FortuneCard birth={birth} />
     </section>
