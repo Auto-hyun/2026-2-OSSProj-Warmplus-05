@@ -37,7 +37,7 @@ export async function drawFortuneCard(birth: Birth): Promise<Blob> {
   const font = getComputedStyle(document.body).fontFamily;
   await document.fonts.ready;
   // 글꼴(Pretendard)은 글자 묶음별로 받으므로 그림에 들어갈 글자를 먼저 받아 둔다 (resultCard.ts와 같은 이유)
-  const texts = [heading, f.luck, f.advice, f.rankLabel, f.item.name, f.color.name, f.lunch.name, f.dinner.name, ...ranking.map((z) => z.name), '오하아사위럭키 아이템컬러점심 추천저녁 추천전체 순위온사이드 아웃·…0123456789'].join('');
+  const texts = [heading, f.luck, f.advice, f.rankLabel, f.item.name, f.color.name, f.lunch.name, f.dinner.name, ...ranking.map((z) => z.name), '오하아사위럭키 아이템컬러점심 추천저녁 추천전체 별자리 순위온사이드 아웃·…0123456789'].join('');
   await Promise.all([400, 600, 700].map((weight) => document.fonts.load(`${weight} 36px ${font}`, texts).catch(() => [])));
 
   const canvas = document.createElement('canvas');
@@ -120,7 +120,7 @@ export async function drawFortuneCard(birth: Birth): Promise<Blob> {
   ctx.textAlign = 'center';
   ctx.fillStyle = COLOR.ink;
   ctx.font = `700 36px ${font}`;
-  ctx.fillText('전체 순위', W / 2, 1140);
+  ctx.fillText('전체 별자리 순위', W / 2, 1140);
   const rowH = 76;
   ranking.forEach((z, i) => {
     const x = boxX + Math.floor(i / 6) * (cellW + gap);

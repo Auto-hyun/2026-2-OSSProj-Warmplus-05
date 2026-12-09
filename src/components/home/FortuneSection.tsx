@@ -132,7 +132,7 @@ function FortuneCard({ birth }: { birth: Birth }) {
         ))}
       </div>
 
-      <p className="pt-1 text-center text-sm font-semibold text-ink-600">전체 순위</p>
+      <p className="pt-1 text-center text-sm font-semibold text-ink-600">전체 별자리 순위</p>
       <ol className="grid grid-flow-col grid-cols-2 grid-rows-6 gap-x-2 gap-y-1">
         {zodiacRanking(today).map((z, i) => (
           <li
