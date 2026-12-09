@@ -74,7 +74,7 @@ export function FortuneNote({ className, style }: { className?: string; style?: 
           {/* 쪽지가 펼쳐지는 패널 */}
           <div className="relative max-h-[82dvh] w-full max-w-[420px] overflow-y-auto rounded-[28px] bg-bg p-5 shadow-[0_18px_48px_rgba(40,25,10,0.35)] motion-safe:animate-[note-unfold_0.45s_ease-out]">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-cocoa-900">오늘 나에게 온 쪽지 💌</h2>
+              <h2 className="text-lg font-bold text-cocoa-900">오하아사 💌</h2>
               <button
                 type="button"
                 onClick={() => setOpen(false)}

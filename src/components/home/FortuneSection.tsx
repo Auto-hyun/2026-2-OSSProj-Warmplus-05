@@ -45,7 +45,7 @@ export function FortuneSection() {
     <section aria-labelledby="fortune-title" className="rounded-[24px] border border-cream-line bg-surface p-4 shadow-[0_6px_18px_rgba(75,46,32,0.05)]">
       <div className="mb-3 flex items-center justify-between">
         <h2 id="fortune-title" className="text-lg font-bold text-cocoa-900">
-          오늘의 별자리 순위
+          오늘({todayLabel()})의 별자리 순위
         </h2>
         <button type="button" onClick={() => setEditing(true)} className="text-xs font-medium text-taupe-500 underline underline-offset-2">
           생일 바꾸기
@@ -54,6 +54,12 @@ export function FortuneSection() {
       <FortuneCard birth={birth} />
     </section>
   );
+}
+
+/** 오늘 날짜를 '12/9'처럼 */
+function todayLabel() {
+  const [, m, d] = todayKey().split('-').map(Number);
+  return `${m}/${d}`;
 }
 
 function FortuneCard({ birth }: { birth: Birth }) {
