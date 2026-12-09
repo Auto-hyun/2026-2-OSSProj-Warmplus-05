@@ -118,7 +118,7 @@ export const LIFE_BGM: PsychTest = {
       ],
       tip: '아침 준비할 때 들을 "출발 플리" 3곡을 정해 둬. 네 하루는 첫 곡이 분위기를 다 정하거든.',
       match: { good: 'd', bad: 'c' },
-      music: { family: 'happy', style: 'city pop, sparkling synth, groovy bass, summer drive' },
+      music: { family: 'happy', card: 'joy-citypop' },
       stats: { energy: 85, drive: 60, express: 75, feel: 35, ease: 55 },
     },
     {
@@ -135,7 +135,7 @@ export const LIFE_BGM: PsychTest = {
       ],
       tip: '이번 주엔 안 가 본 길로 산책하면서 한 번도 안 들어 본 장르를 틀어 봐. 익숙한 템포에 새 악기 하나 더하는 느낌으로!',
       match: { good: 'c', bad: 'd' },
-      music: { family: 'calm', style: 'lofi cafe jazz, soft brushes, mellow electric piano' },
+      music: { family: 'calm', card: 'calm-jazz' },
       stats: { energy: 40, drive: 35, express: 40, feel: 55, ease: 95 },
     },
     {
@@ -152,7 +152,7 @@ export const LIFE_BGM: PsychTest = {
       ],
       tip: '새벽 플리의 마지막 곡을 밝은 노래 하나로 바꿔 둬. 하루를 끝내는 곡이 다음 날 아침 기분을 정하거든.',
       match: { good: 'b', bad: 'a' },
-      music: { family: 'sad', style: 'late night ballad, solo piano, soft rain, emotional strings' },
+      music: { family: 'sad', card: 'sad-piano' },
       stats: { energy: 25, drive: 35, express: 45, feel: 95, ease: 45 },
     },
     {
@@ -169,7 +169,7 @@ export const LIFE_BGM: PsychTest = {
       ],
       tip: '답답한 날엔 제일 신나는 곡 하나 틀어 놓고 3분만 방에서 마음껏 몸을 흔들어 봐. 소리 지르는 대신 리듬으로 날리는 거야.',
       match: { good: 'a', bad: 'b' },
-      music: { family: 'stress', style: 'band rock, driving guitars, powerful drums, open road' },
+      music: { family: 'stress', card: 'angry-rock' },
       stats: { energy: 70, drive: 90, express: 60, feel: 35, ease: 25 },
     },
   ],

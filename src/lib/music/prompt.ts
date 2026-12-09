@@ -1,4 +1,5 @@
 import { MOOD_OF_FAMILY, type MoodFamily } from '@/data/music';
+import { styleCard } from '@/data/styles';
 import { getTest, getTestResult } from '@/data/tests';
 import { getWord, MAX_WORDS, type EmotionWord } from '@/data/words';
 import { josa } from '@/lib/josa';
@@ -26,12 +27,13 @@ export function songRequestFor(source: SongSource): SongRequest | null {
   if (source.kind === 'test') {
     const test = getTest(source.testId);
     const result = test && getTestResult(test, source.resultId);
-    if (!result) return null;
+    const card = result && styleCard(result.music.card);
+    if (!result || !card) return null;
     return {
       title: `${result.name}의 노래`,
       family: result.music.family,
       mood: result.mood ?? MOOD_OF_FAMILY[result.music.family],
-      theme: result.music.style,
+      theme: card.style,
       nuance: [],
     };
   }

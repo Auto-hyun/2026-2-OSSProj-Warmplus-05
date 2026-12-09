@@ -20,8 +20,8 @@ const test: PsychTest = {
     ],
   })),
   results: [
-    { id: 'x', name: 'X', emoji: '', summary: '', description: '', traits: [], tip: '', music: { family: 'calm', style: '' }, stats },
-    { id: 'y', name: 'Y', emoji: '', summary: '', description: '', traits: [], tip: '', music: { family: 'happy', style: '' }, stats },
+    { id: 'x', name: 'X', emoji: '', summary: '', description: '', traits: [], tip: '', music: { family: 'calm', card: '' }, stats },
+    { id: 'y', name: 'Y', emoji: '', summary: '', description: '', traits: [], tip: '', music: { family: 'happy', card: '' }, stats },
   ],
 };
 

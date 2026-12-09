@@ -5,6 +5,7 @@ import { resultFor } from '@/lib/tests';
 import { MIND_AXES, TESTS } from './tests';
 import { FAMILIES } from './music';
 import { MOODS } from './moods';
+import { styleCard } from './styles';
 
 const FAMILY_IDS = Object.keys(FAMILIES);
 const MOOD_IDS = MOODS.map((m) => m.id as string);
@@ -59,7 +60,7 @@ describe('마음 탐색 숲 시그니처 테스트 6개', () => {
       it('음악 갈래·mood 값 유효, 카드 그림 파일이 있다', () => {
         for (const r of t.results) {
           expect(FAMILY_IDS).toContain(r.music.family);
-          expect(r.music.style.length).toBeGreaterThan(3);
+          expect(styleCard(r.music.card), `${r.name}의 스타일 카드 ${r.music.card}`).toBeDefined();
           if (r.mood) expect(MOOD_IDS).toContain(r.mood);
         }
         expect(t.thumb).toBe(`/village/tests/${t.id}.webp`);

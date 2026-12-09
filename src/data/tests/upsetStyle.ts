@@ -117,7 +117,7 @@ export const UPSET_STYLE: PsychTest = {
       ],
       tip: '서운함을 말할 땐 "너는 왜 그래?" 대신 "나는 이래서 서운했어"로 시작해 봐. 같은 말도 싸움이 아니라 대화가 돼.',
       match: { good: 'c', bad: 'd' },
-      music: { family: 'happy', style: 'honest and clear, bright piano pop, light and open' },
+      music: { family: 'happy', card: 'joy-piano-pop' },
       stats: { energy: 70, drive: 75, express: 95, feel: 30, ease: 65 },
     },
     {
@@ -134,7 +134,7 @@ export const UPSET_STYLE: PsychTest = {
       ],
       tip: '서운함에 점수를 매겨 봐. 10점 만점에 3점일 때 말하기! "이 정도로 말하긴 좀…" 싶은 바로 그때가 말할 타이밍이야.',
       match: { good: 'a', bad: 'd' },
-      music: { family: 'stress', style: 'pressure building then release, big drums, cathartic' },
+      music: { family: 'stress', card: 'angry-taiko' },
       stats: { energy: 60, drive: 55, express: 55, feel: 70, ease: 30 },
     },
     {
@@ -151,7 +151,7 @@ export const UPSET_STYLE: PsychTest = {
       ],
       tip: '"아니 괜찮아" 대신 "사실 좀 서운했는데, 얘기해도 돼?"라고 딱 한 번만 말해 봐. 생각보다 상대는 정말 몰랐던 경우가 훨씬 많아.',
       match: { good: 'a', bad: 'b' },
-      music: { family: 'calm', style: 'unspoken feelings, soft muted keys, quiet afternoon' },
+      music: { family: 'calm', card: 'tired-rhodes' },
       stats: { energy: 50, drive: 40, express: 45, feel: 60, ease: 55 },
     },
     {
@@ -168,7 +168,7 @@ export const UPSET_STYLE: PsychTest = {
       ],
       tip: '정말 소중한 사람한테만큼은 금고를 한 번 열어 봐. "그때 사실 좀 서운했어"라고 지나간 일처럼 가볍게 꺼내는 것부터 시작해도 충분해.',
       match: { good: 'c', bad: 'a' },
-      music: { family: 'sad', style: 'locked heart, lonely cello, slow and gentle' },
+      music: { family: 'sad', card: 'sad-cello' },
       stats: { energy: 40, drive: 50, express: 25, feel: 60, ease: 70 },
     },
   ],

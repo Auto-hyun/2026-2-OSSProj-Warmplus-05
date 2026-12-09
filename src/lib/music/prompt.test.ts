@@ -1,3 +1,4 @@
+import { styleCard } from '@/data/styles';
 import { isSongSource, songRequestFor, wordsTitle } from './prompt';
 
 describe('wordsTitle', () => {
@@ -46,12 +47,12 @@ describe('songRequestFor: 감정 단어', () => {
 });
 
 describe('songRequestFor: 심리테스트 유형', () => {
-  it('유형에 적힌 음악을 곡의 뼈대로 쓴다', () => {
+  it('유형에 정해 둔 스타일 카드의 문장을 곡의 뼈대로 쓴다', () => {
     expect(songRequestFor({ kind: 'test', testId: 'stress-type', resultId: 'd' })).toEqual({
       title: '속앓이 곱씹기형의 노래',
       family: 'sad',
       mood: 'sad',
-      theme: 'late night piano, soft rain, gentle strings',
+      theme: styleCard('sad-piano')!.style,
       nuance: [],
     });
   });

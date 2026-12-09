@@ -118,7 +118,7 @@ export const FLUFFY_FRIEND: PsychTest = {
       ],
       tip: '오늘은 분위기 메이커 역할을 잠깐 내려놓고, "나 오늘은 좀 조용히 있을래"라고 말해 봐. 그래도 다들 너를 좋아해.',
       match: { good: 'b', bad: 'c' },
-      music: { family: 'happy', style: 'sunny ukulele, handclaps, warm and bouncy' },
+      music: { family: 'happy', card: 'joy-ukulele' },
       stats: { energy: 85, drive: 55, express: 95, feel: 45, ease: 50 },
     },
     {
@@ -135,7 +135,7 @@ export const FLUFFY_FRIEND: PsychTest = {
       ],
       tip: '이번 주엔 메뉴든 장소든 하나는 꼭 "나는 이게 좋아"라고 먼저 골라 봐. 초록이의 취향을 궁금해하는 사람도 많아.',
       match: { good: 'c', bad: 'd' },
-      music: { family: 'calm', style: 'forest breeze, soft piano, gentle and spacious' },
+      music: { family: 'calm', card: 'calm-ambient' },
       stats: { energy: 45, drive: 35, express: 50, feel: 50, ease: 95 },
     },
     {
@@ -152,7 +152,7 @@ export const FLUFFY_FRIEND: PsychTest = {
       ],
       tip: '요즘 마음에 오래 남아 있는 장면 하나를 오목이한테 들려줘. 말로 꺼내면 파랑이 마음도 한결 가벼워져.',
       match: { good: 'b', bad: 'a' },
-      music: { family: 'sad', style: 'raindrops on window, soft piano, warm cello' },
+      music: { family: 'sad', card: 'sad-lofi' },
       stats: { energy: 25, drive: 35, express: 35, feel: 95, ease: 50 },
     },
     {
@@ -169,7 +169,7 @@ export const FLUFFY_FRIEND: PsychTest = {
       ],
       tip: '오늘 밤엔 폰을 다른 방에 두고 10분만 아무것도 안 해 봐. 보라도 회오리를 멈춰야 다음 바람을 탈 수 있거든.',
       match: { good: 'a', bad: 'b' },
-      music: { family: 'stress', style: 'whirlwind synth, steady drums, focused and driving' },
+      music: { family: 'stress', card: 'angry-dnb' },
       stats: { energy: 65, drive: 95, express: 40, feel: 30, ease: 25 },
     },
   ],

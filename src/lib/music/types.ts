@@ -10,7 +10,7 @@ export type SongRequest = {
   family: MoodFamily;
   /** 7가지 감정: 이 감정의 스타일 카드에서 곡의 뼈대를 뽑는다 */
   mood: MoodId;
-  /** 곡의 뼈대로 쓸 음악 (심리테스트 유형에 적힌 것). null이면 감정의 스타일 카드에서 뽑는다 */
+  /** 곡의 뼈대로 쓸 음악 (심리테스트 유형에 정해 둔 스타일 카드의 문장). null이면 감정의 스타일 카드에서 뽑는다 */
   theme: string | null;
   /** 뼈대에 더하는 느낌 (고른 감정 단어마다 하나) */
   nuance: string[];

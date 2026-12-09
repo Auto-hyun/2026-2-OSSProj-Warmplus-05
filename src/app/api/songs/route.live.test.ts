@@ -1,4 +1,4 @@
-import { STYLE_CARDS, VARIATIONS } from '@/data/styles';
+import { STYLE_CARDS, styleCard, VARIATIONS } from '@/data/styles';
 import { createLiveTask } from '@/lib/music/live';
 import type { SongBucket } from '@/lib/music/persist';
 import { GET } from './[taskId]/route';
@@ -126,13 +126,13 @@ describe('실시간 작곡 맡기기 (POST /api/songs)', () => {
     });
   });
 
-  it('심리테스트 노래는 스타일 카드 없이 유형에 적힌 음악으로 맡긴다', async () => {
+  it('심리테스트 노래는 카드를 뽑지 않고 유형에 정해 둔 카드의 문장으로 맡긴다', async () => {
     const recent = VARIATIONS.map((v) => v.id).filter((id) => id !== 'v-tape');
     const body = await (await post({ source: { kind: 'test', testId: 'stress-type', resultId: 'a' }, recent })).json();
 
     expect(body.style).toEqual({ card: null, variation: 'v-tape' });
     expect(body.taskId).toMatch(/^live-\d{13}-anxious-task-1$/);
-    expect(suno.sent[0].style).toBe('instrumental, no vocals, driving drums, fast band rock, cathartic release, warm analog tape texture');
+    expect(suno.sent[0].style).toBe(`instrumental, no vocals, ${styleCard('angry-punk')!.style}, warm analog tape texture`);
   });
 
   it('Suno가 받지 않으면(크레딧 부족) 실패로 답하지 않고 곡 풀 노래를 주고, 까닭을 기록한다', async () => {

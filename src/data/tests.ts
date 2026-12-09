@@ -34,8 +34,8 @@ export type TestResult = {
   tip: string;
   /** 잘 맞는 유형·안 맞는 유형 (같은 테스트의 결과 id). 단계형 테스트(배터리)처럼 궁합이 어색하면 없다 */
   match?: { good: string; bad: string };
-  /** 이 유형으로 노래를 만들 때 쓰는 음악: 감정 갈래 + 더할 느낌(Suno style) */
-  music: { family: MoodFamily; style: string };
+  /** 이 유형으로 노래를 만들 때 쓰는 음악: 감정 갈래 + 곡의 뼈대로 쓸 스타일 카드 id (data/styles.ts, 곡 풀로 들어 보고 고른 프롬프트) */
+  music: { family: MoodFamily; card: string };
   /** 마음 오각형 점수: 이 유형이 다섯 축에서 각각 몇 점인지 (0~100). 한 테스트 안 네 유형의 축별 평균은 같게 맞춘다 (tests.validate가 검사) */
   stats: MindStats;
   /** 이 결과를 오늘 기분(유리병 구슬)으로도 기록할 때의 감정. 없으면 기록 안 함 */

@@ -1,7 +1,6 @@
 import { MOODS } from '@/data/moods';
 import { BASE_STYLE } from '@/data/music';
-import { STYLE_CARDS, VARIATIONS } from '@/data/styles';
-import { TESTS } from '@/data/tests';
+import { STYLE_CARDS, styleCard, VARIATIONS } from '@/data/styles';
 import { WORDS } from '@/data/words';
 import { songRequestFor } from './prompt';
 import { pickStyle, RECENT_MAX, recentStyles, rememberStyle } from './style';
@@ -33,7 +32,7 @@ describe('스타일 카드 목록 (data/styles.ts)', () => {
 
   it('가장 긴 조합도 Suno 스타일 길이 제한(1000자) 안이다', () => {
     const longest = (texts: string[], n = 1) => [...texts].sort((a, b) => b.length - a.length).slice(0, n);
-    const leads = [...cards.map((c) => c.style), ...TESTS.flatMap((t) => t.results.map((r) => r.music.style))];
+    const leads = cards.map((c) => c.style);
     const parts = [BASE_STYLE, ...longest(leads), ...longest(WORDS.map((w) => w.style), 3), ...longest(VARIATIONS.map((v) => v.style))];
     expect(parts.join(', ').length).toBeLessThanOrEqual(1000);
   });
@@ -79,13 +78,13 @@ describe('pickStyle (Suno에 보낼 스타일 문장 고르기)', () => {
     for (let i = 0; i < 20; i++) expect(angry).toContain(pickStyle(mixed, []).card);
   });
 
-  it('심리테스트 유형: 카드 대신 유형에 적힌 음악을 쓰고 변주만 바꾼다', () => {
+  it('심리테스트 유형: 뽑지 않고 유형에 정해 둔 카드의 문장을 쓰고 변주만 바꾼다', () => {
     const req = songRequestFor({ kind: 'test', testId: 'stress-type', resultId: 'd' })!;
     const pick = pickStyle(req, allBut(variationIds, VARIATIONS[0].id));
     expect(pick).toEqual({
       card: null,
       variation: VARIATIONS[0].id,
-      style: `instrumental, no vocals, late night piano, soft rain, gentle strings, ${VARIATIONS[0].style}`,
+      style: `instrumental, no vocals, ${styleCard('sad-piano')!.style}, ${VARIATIONS[0].style}`,
     });
   });
 });

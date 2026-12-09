@@ -81,6 +81,13 @@ export const STYLE_CARDS: Record<MoodId, readonly StyleCard[]> = {
   ],
 };
 
+/** id로 스타일 카드 찾기 (심리테스트 유형의 음악). 없으면 undefined */
+export function styleCard(id: string): StyleCard | undefined {
+  return Object.values(STYLE_CARDS)
+    .flat()
+    .find((card) => card.id === id);
+}
+
 /**
  * 변주: 어떤 카드나 심리테스트 유형의 음악에도 어울리는, 곡의 짜임새에 대한 한마디.
  * 같은 카드(또는 같은 테스트 유형)로 만들어도 곡이 달라지게 요청마다 하나를 덧붙인다
