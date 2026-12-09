@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ShareNetworkIcon, SunIcon } from '@phosphor-icons/react';
+import { ShareNetworkIcon, SunIcon, XIcon } from '@phosphor-icons/react';
 import { todayKey } from '@/lib/date';
 import { fortuneFor, zodiacRanking, type Birth } from '@/lib/fortune';
 import { cn } from '@/lib/cn';
@@ -9,66 +9,100 @@ import { useApp } from '@/lib/storage/useApp';
 import { BirthForm } from './BirthForm';
 import { shareFortuneCard } from './fortuneCard';
 
-/** 오하아사: 생년월일·태어난 시각을 받으면 오늘의 별자리 순위, 운세, 럭키 아이템을 보여 준다 (Figma 카드 모양) */
-export function FortuneSection() {
+/**
+ * 오하아사: 생년월일·태어난 시각을 받으면 오늘의 별자리 순위, 운세, 럭키 아이템을 보여 준다 (Figma 카드 모양).
+ * onClose를 주면(홈 쪽지 팝업) 맨 위에 '오늘(날짜)의 오하아사' 제목과 닫기 버튼도 그린다
+ */
+export function FortuneSection({ onClose }: { onClose?: () => void }) {
   const birth = useApp((s) => s.profile.birth);
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(false);
 
-  if (birth === undefined) return <div className="h-80 rounded-[24px] bg-surface/60" />;
+  // 생일 바꾸기·공유: 오하아사를 보는 중에만
+  const actions = birth && !editing && (
+    <div className="flex shrink-0 items-center gap-1">
+      <button type="button" onClick={() => setEditing(true)} className="text-xs font-medium text-taupe-500 underline underline-offset-2">
+        생일 바꾸기
+      </button>
+      <button
+        type="button"
+        aria-label="오하아사 공유하기"
+        disabled={sharing}
+        onClick={() => {
+          setSharing(true);
+          void shareFortuneCard(birth).finally(() => setSharing(false));
+        }}
+        className="grid size-7 place-items-center rounded-full text-taupe-500 active:bg-cream disabled:opacity-50"
+      >
+        <ShareNetworkIcon size={18} weight="bold" aria-hidden />
+      </button>
+    </div>
+  );
+  // 팝업 맨 위 줄: 제목 오른쪽에 조금 띄워 생일 바꾸기·공유, 끝에 닫기 (폭이 모자란 좁은 폰에서는 버튼이 제목 아래 줄로)
+  const topRow = onClose ? (
+    <header className="mb-3 flex items-start gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="text-base font-bold whitespace-nowrap text-cocoa-900">오늘({todayLabel()})의 오하아사 💌</h2>
+        {actions}
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="쪽지 닫기"
+        className="shrink-0 rounded-full bg-cream p-1.5 text-cocoa-900 transition-transform active:scale-[0.92]"
+      >
+        <XIcon size={18} aria-hidden />
+      </button>
+    </header>
+  ) : (
+    actions && <div className="mb-3 flex justify-end">{actions}</div>
+  );
+
+  if (birth === undefined) {
+    return (
+      <>
+        {topRow}
+        <div className="h-80 rounded-[24px] bg-surface/60" />
+      </>
+    );
+  }
 
   // 생일을 아직 모르거나 바꾸는 중: 생일 입력 카드
   if (!birth || editing) {
     return (
-      <section aria-labelledby="fortune-title" className="rounded-[24px] border border-cream-line bg-surface p-[18px]">
-        <div className="mb-4 flex items-start gap-3">
-          <SunIcon size={34} weight="light" className="shrink-0 text-[#c9a46b]" aria-hidden />
-          <div>
-            <h2 id="fortune-title" className="text-lg font-bold text-cocoa-900">
-              생일 정보를 알려주세요
-            </h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-taupe-500">정확한 별자리 풀이를 위해 생년월일과
-              <br />
-              태어난 시각을 입력해 주세요.</p>
+      <>
+        {topRow}
+        <section aria-labelledby="fortune-title" className="rounded-[24px] border border-cream-line bg-surface p-[18px]">
+          <div className="mb-4 flex items-start gap-3">
+            <SunIcon size={34} weight="light" className="shrink-0 text-[#c9a46b]" aria-hidden />
+            <div>
+              <h2 id="fortune-title" className="text-lg font-bold text-cocoa-900">
+                생일 정보를 알려주세요
+              </h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-taupe-500">정확한 별자리 풀이를 위해 생년월일과
+                <br />
+                태어난 시각을 입력해 주세요.</p>
+            </div>
           </div>
-        </div>
-        <BirthForm
-          initial={birth}
-          submitLabel="오늘의 순위 보기"
-          onDone={() => setEditing(false)}
-          onCancel={birth ? () => setEditing(false) : undefined}
-        />
-        <p className="mt-4 text-center text-xs text-taupe-500">재미로 즐기는 오늘의 별자리 콘텐츠예요.</p>
-      </section>
+          <BirthForm
+            initial={birth}
+            submitLabel="오늘의 순위 보기"
+            onDone={() => setEditing(false)}
+            onCancel={birth ? () => setEditing(false) : undefined}
+          />
+          <p className="mt-4 text-center text-xs text-taupe-500">재미로 즐기는 오늘의 별자리 콘텐츠예요.</p>
+        </section>
+      </>
     );
   }
 
   return (
-    <section aria-labelledby="fortune-title" className="rounded-[24px] border border-cream-line bg-surface p-4 shadow-[0_6px_18px_rgba(75,46,32,0.05)]">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 id="fortune-title" className="text-lg font-bold text-cocoa-900">
-          오늘({todayLabel()})의 별자리 순위
-        </h2>
-        <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={() => setEditing(true)} className="text-xs font-medium text-taupe-500 underline underline-offset-2">
-            생일 바꾸기
-          </button>
-          <button
-            type="button"
-            aria-label="오하아사 공유하기"
-            disabled={sharing}
-            onClick={() => {
-              setSharing(true);
-              void shareFortuneCard(birth).finally(() => setSharing(false));
-            }}
-            className="grid size-8 place-items-center rounded-full text-taupe-500 active:bg-cream disabled:opacity-50"
-          >
-            <ShareNetworkIcon size={18} weight="bold" aria-hidden />
-          </button>
-        </div>
-      </div>
-      <FortuneCard birth={birth} />
-    </section>
+    <>
+      {topRow}
+      <section className="rounded-[24px] border border-cream-line bg-surface p-4 shadow-[0_6px_18px_rgba(75,46,32,0.05)]">
+        <FortuneCard birth={birth} />
+      </section>
+    </>
   );
 }
 

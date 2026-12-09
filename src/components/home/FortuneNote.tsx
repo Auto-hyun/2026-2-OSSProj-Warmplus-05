@@ -1,7 +1,6 @@
 'use client';
 
 import { useLayoutEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { XIcon } from '@phosphor-icons/react';
 import { ArtIcon } from '@/components/ui/RoundButton';
 import { todayKey, type DayKey } from '@/lib/date';
 import { useToday } from '@/lib/useToday';
@@ -73,18 +72,8 @@ export function FortuneNote({ className, style }: { className?: string; style?: 
           <button type="button" aria-label="닫기" onClick={() => setOpen(false)} className="absolute inset-0 bg-black/45" />
           {/* 쪽지가 펼쳐지는 패널 */}
           <div className="relative max-h-[82dvh] w-full max-w-[420px] overflow-y-auto rounded-[28px] bg-bg p-5 shadow-[0_18px_48px_rgba(40,25,10,0.35)] motion-safe:animate-[note-unfold_0.45s_ease-out]">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-cocoa-900">오하아사 💌</h2>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="쪽지 닫기"
-                className="rounded-full bg-cream p-2 text-cocoa-900 transition-transform active:scale-[0.92]"
-              >
-                <XIcon size={18} aria-hidden />
-              </button>
-            </div>
-            <FortuneSection />
+            {/* 맨 위 제목('오늘(날짜)의 오하아사')·생일 바꾸기·공유·닫기 줄도 FortuneSection이 그린다 */}
+            <FortuneSection onClose={() => setOpen(false)} />
           </div>
         </div>
       )}
